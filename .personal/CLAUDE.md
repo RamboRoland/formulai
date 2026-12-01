@@ -185,7 +185,7 @@ One step (`GameEngine.step` → `tickPlayer` per car):
 3. The 8 rays
 4. Checkpoints / laps, completedMeters, direction
 5. `stepped` → Lobby: announce restarts, push agent/player state, push
-   viewer frames (20/s: every 3rd step, fast ≤ 20/s of real time; a
+   viewer frames (10/s: every 6th step, fast ≤ 10/s of real time; a
    player watching its own lobby: every step), re-send members on a stage change
 
 Controls are whatever each car got last. The race starts at the first join;
@@ -709,13 +709,15 @@ its own copy in `app/src/tracks/vector/grid.ts`):
   (outline rings, walls, grid lines, checkpoints, paint, tyres, props —
   built once per Track by `server/src/formulai/renderTrack.ts`, `key` =
   track::layoutId::sha1 of the file the Track was built from) and
-  `evt:view/frame` (cars on the watched stage, followed car, HUD): 20/s
-  to watchers (every 3rd step, `VIEW_FRAME_TICKS`), every step to a player
-  watching its own lobby (Player mode). `DrawTrack` wraps a RenderTrack for
-  the Renderer; `ServerRacingView` draws every browser frame, the cars
-  blended between the two frames around now − `interpDelayMs` (Player mode
-  25 ms, `LobbyViewerView` 200 ms — over the internet a frame now and then
-  comes ~140 ms after the one before).
+  `evt:view/frame` (cars on the watched stage, followed car, HUD): 10/s
+  to watchers (every 6th step, `VIEW_FRAME_TICKS`; 2026-12-01, was 20/s),
+  every step to a player watching its own lobby (Player mode). `DrawTrack`
+  wraps a RenderTrack for the Renderer; `ServerRacingView` draws every
+  browser frame (`LobbyViewerView`: at most 30 fps, `maxFps` → `FrameLoop`;
+  Player mode uncapped), the cars blended between the two frames around
+  now − `interpDelayMs` (Player mode 25 ms, `LobbyViewerView` 250 ms — 100
+  ms between frames, and over the internet a frame now and then comes ~90
+  ms late).
 - Game canvas 1000 × 700 CSS px at `devicePixelRatio` (Retina 2000 × 1400);
   zoom stays CSS px, `Renderer` scales by its `pixelRatio`.
 - Isometric: the track on the 2D canvas every frame (vector, sharp) + the

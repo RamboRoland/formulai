@@ -23,12 +23,12 @@ const AGENT_TIMEOUT_MS = 5000;
 const IDLE_RETRY_MS = 100;
 
 // Viewer frames: a driver watching its own lobby (Player mode) gets every
-// step (60/s); everyone else watches at 20/s — every VIEW_FRAME_TICKS-th
+// step (60/s); everyone else watches at 10/s — every VIEW_FRAME_TICKS-th
 // step, fast training at most one per VIEW_FRAME_MS of real time. The App
-// blends between frames (ServerRacingView: frames ≤ FAST_TICKS = 3 apart
+// blends between frames (ServerRacingView: frames ≤ FAST_TICKS = 6 apart
 // are timed by tick — keep them in step).
-const VIEW_FRAME_TICKS = 3;
-const VIEW_FRAME_MS = 1000 / 20;
+const VIEW_FRAME_TICKS = 6;
+const VIEW_FRAME_MS = 1000 / 10;
 
 // Normal lobbies: an agent gets the state every `stateMs` of real time
 // (chosen in its join; whole ms in this range).
@@ -302,7 +302,7 @@ export class Lobby {
     }
 
     // Watch the lobby: the render track now, then the frames (a driver
-    // every step, others at 20/s).
+    // every step, others at 10/s).
     public watch(viewerId: string, follow: Follow | null, send: (message: Message) => void, driver = false): void {
         const viewer: Viewer = { follow, trackKey: null, timesSent: null, carId: null, driver, send };
         this.viewers.set(viewerId, viewer);

@@ -263,7 +263,7 @@ gets `res:lobby/createError` — run fast training against a local server
   connection is closed (code 4000) and your cars leave. Rejoin with your
   token (see 8).
 - Agents only: the App's keyboard player can't join. Viewers (the App's
-  `/lobbies`) can watch; they get at most 20 frames per second.
+  `/lobbies`) can watch; they get at most 10 frames per second.
 
 ### GameState (per car)
 ```

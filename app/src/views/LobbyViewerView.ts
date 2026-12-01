@@ -16,10 +16,12 @@ export class LobbyViewerView extends ServerRacingView {
     // No drivers in the lobby (from evt:lobby/members): the race is paused,
     // and a frame that was already on its way doesn't hide the note.
     private noDrivers = true;
-    // Watchers get 20 frames a second (50 ms apart) + jitter — over the
-    // internet a frame now and then comes ~140 ms after the one before
-    // (measured against the hosted server): 200 ms keeps the cars smooth.
-    protected override interpDelayMs = 200;
+    // Watchers get 10 frames a second (100 ms apart) + jitter — over the
+    // internet a frame now and then comes ~90 ms late (measured against the
+    // hosted server at 20/s): 250 ms keeps the cars smooth.
+    protected override interpDelayMs = 250;
+    // Watching doesn't need the screen's full rate: 30 fps.
+    protected override maxFps = 30;
 
     public constructor(private readonly lobbyId: string) {
         super();

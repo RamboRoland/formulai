@@ -83,7 +83,7 @@ const FAST_TAIL_PX = fromMetersToPixels(1.2);
 const SLOW_KMH = 40;
 const FAST_KMH = 100;
 const SIDE_FULL_G = 1.2;       // sideways acceleration at which all the scrub is sideways
-const SIDE_SMOOTH_SECONDS = 0.15; // the path's turn, smoothed (viewer frames come 20/s)
+const SIDE_SMOOTH_SECONDS = 0.15; // the path's turn, smoothed (viewer frames come 10/s)
 const SIDE_FROM = 0.1;         // below: no clear outside of a turn
 // Lock debris (Robin's notes): ~30 % shavings along the skid, ~70 % a clump
 // at the release point; short skids keep almost all in the clump, long ones
