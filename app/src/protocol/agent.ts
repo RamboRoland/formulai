@@ -59,10 +59,13 @@ export type ReqAgentNextStage = Envelope<'req:agent', 'nextStage', { completed: 
 // evt:agent/state until resumed. Viewers see them grey. Restart / nextStage
 // respawn a paused car but it stays paused. Resume: it carries on exactly
 // where it was; after the next step the agent gets evt:agent/state at once
-// (its stateMs schedule continues from then). Fast training: still answer
-// every tick (all cars paused → cars: []).
+// (its stateMs schedule continues from then). Resume's `stateMs` (optional,
+// as in join): the agent's new interval from then on (a rejoin without
+// stateMs keeps it) — set only when a listed car was paused; a bad one →
+// evt:system/error and nothing resumes. Fast training: still answer every
+// tick (all cars paused → cars: []).
 export type ReqAgentPause = Envelope<'req:agent', 'pause', { carIds: string[] }>;
-export type ReqAgentResume = Envelope<'req:agent', 'resume', { carIds: string[] }>;
+export type ReqAgentResume = Envelope<'req:agent', 'resume', { carIds: string[]; stateMs?: number }>;
 export type EvtAgentStage = Envelope<'evt:agent', 'stage', { stage: StageInfo }>;
 export type EvtAgentCompleted = Envelope<'evt:agent', 'completed'>;
 

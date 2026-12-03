@@ -395,7 +395,7 @@ req:agent/restart  { cars: [{ carId: "<carId>", startPosition?: "grid" | "random
 
 ```
 req:agent/pause   { carIds: ["<carId>", …] }
-req:agent/resume  { carIds: ["<carId>", …] }
+req:agent/resume  { carIds: ["<carId>", …], stateMs?: 16–1000 }
 ```
 - Pauses / resumes **only the listed cars that are yours** (other ids are
   ignored); list several to pause or resume them together. No answer.
@@ -406,6 +406,10 @@ req:agent/resume  { carIds: ["<carId>", …] }
 - While paused it is **left out** of `evt:agent/state`.
 - After a resume: one tick later you get `evt:agent/state` at once (not
   waiting for `stateMs`); the schedule carries on from there.
+- `stateMs` on resume (optional, as in the join): your new interval from
+  then on, e.g. after measuring your latency while paused. Kept for a
+  rejoin without `stateMs`. Used only when a listed car was paused. A bad
+  value → `evt:system/error` and nothing resumes. Pause ignores it.
 - Restart / next stage put a paused car back in its grid box, but it
   stays paused until you resume it.
 - A rejoin (after leaving or a lost connection) brings your cars back
@@ -489,7 +493,7 @@ req:agent/nextStage  { completed: true | false }   // true = done, false = skipp
 | → | `req:agent/restart` | `{ cars: [{ carId, startPosition?, startSpeed? }] }` |
 | ← | `evt:agent/restarted` | `{ carIds }` |
 | → | `req:agent/pause` | `{ carIds }` (left out of the state until resumed) |
-| → | `req:agent/resume` | `{ carIds }` → `evt:agent/state` after the next tick |
+| → | `req:agent/resume` | `{ carIds, stateMs? }` → `evt:agent/state` after the next tick (then every stateMs) |
 | → | `req:agent/nextStage` | `{ completed }` |
 | ← | `evt:agent/stage` | `{ stage }` |
 | ← | `evt:agent/completed` | — |

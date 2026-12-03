@@ -175,10 +175,21 @@ export class FormulaiServer {
                 if (conn.agent && Array.isArray(d.cars)) conn.agent.lobby.restart(conn.agent.id, d.cars.map((c: any) => ({ carId: String(c?.carId), start: toRestartStart(c) })));
                 return;
             case 'req:agent/pause':
-            case 'req:agent/resume':
-                // Only the listed cars that are this agent's own.
-                if (conn.agent && Array.isArray(d.carIds)) conn.agent.lobby.setPaused(conn.agent.id, d.carIds.map(String), m.action === 'pause');
+            case 'req:agent/resume': {
+                // Only the listed cars that are this agent's own. Resume's
+                // `stateMs` (optional): the agent's new interval, kept for a
+                // rejoin; a bad one → nothing resumes.
+                if (!conn.agent || !Array.isArray(d.carIds)) return;
+                const resume = m.action === 'resume';
+                if (resume && d.stateMs != null && !validStateMs(d.stateMs)) return this.error(conn, m, STATE_MS_ERROR);
+                const stateMs = resume ? d.stateMs ?? undefined : undefined;
+                const agentId = conn.agent.id;
+                const changed = conn.agent.lobby.setPaused(agentId, d.carIds.map(String), !resume, stateMs);
+                if (changed && stateMs !== undefined) {
+                    for (const record of this.tokens.values()) if (record.agentId === agentId) record.stateMs = stateMs;
+                }
                 return;
+            }
             case 'req:agent/nextStage':
                 if (!conn.agent || typeof d.completed !== 'boolean') {
                     this.error(conn, m, 'nextStage needs { completed: true | false } and a joined lobby.');
