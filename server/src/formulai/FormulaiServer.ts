@@ -200,7 +200,8 @@ export class FormulaiServer {
                 conn.watching?.unwatch(conn.id);
                 conn.watching = lobby;
                 const follow = d.follow && typeof d.follow.client === 'string' ? { client: d.follow.client }
-                    : d.follow && typeof d.follow.stage === 'number' ? { stage: d.follow.stage } : null;
+                    : d.follow && typeof d.follow.stage === 'number' ? { stage: d.follow.stage }
+                    : d.follow && typeof d.follow.car === 'string' ? { car: d.follow.car } : null;
                 lobby.watch(conn.id, follow, message => this.send(conn, message), conn.player?.lobby === lobby);
                 return;
             }

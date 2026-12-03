@@ -3,14 +3,15 @@ import { LobbyGame } from '../LobbyGame';
 import type { SessionJSON } from '../game/sessions/types';
 import { SessionProgress } from '../game/sessions/SessionProgress';
 import type { Track } from '../game/tracks/Track';
-import type { CarControls, Follow, HudStats, LapTimeEntry, LobbyMember, LobbySummary, Message, RenderCar, StageInfo } from '../protocol';
+import type { CarControls, Follow, HudStats, LapDelta, LapTimeEntry, LobbyMember, LobbySummary, Message, RenderCar, StageInfo } from '../protocol';
 import type { Player, RestartStart } from '../game/Player';
 import { fromPixelsToMeters } from '../game/helper';
 import { buildGameState } from './gameState';
 import { IncidentRecorder, SAMPLE_TICKS } from './incidentLog';
 import { config } from '../config';
 import { renderTrack } from './renderTrack';
-import { offerLap, worldRecord } from '../recordStore';
+import { offerLap, worldRecord, worldRecordSplits } from '../recordStore';
+import { SplitRecorder, type Splits } from './lapSplits';
 
 // Car colours, in join order (as the old multiplayer host).
 const COLORS = ['#FF0000', '#00FF00', '#0000FF', '#FFFF00', '#FF00FF', '#00FFFF'];
@@ -61,6 +62,7 @@ type Owner = {
 // track it has (a new one is sent when the followed layout changes).
 type Viewer = {
     follow: Follow | null; // null = the first client
+    carOwner: string | null; // following a car: its client (followed instead once the car is gone)
     trackKey: string | null;
     timesSent: string | null; // the lap records it has (JSON of what was sent)
     carId: string | null; // the car it showed last (kept while all of a client's cars are crashed)
@@ -90,9 +92,12 @@ export class Lobby {
     public emptySince: number | null = Date.now();
     // Restarted cars, announced after the next step (state is then real).
     private pendingRestarts: { ownerId: string; carIds: string[] }[] = [];
-    // Session best by stage: the fastest lap per kart class. Gone with the
-    // lobby.
-    private readonly fastest = new Map<number, Map<string, LapTimeEntry>>();
+    // Session best by stage: the fastest lap per kart class, with its splits
+    // (the live delta's reference; null if its lap wasn't fully recorded).
+    // Gone with the lobby.
+    private readonly fastest = new Map<number, Map<string, { entry: LapTimeEntry; splits: Splits | null }>>();
+    // Every car's lap in progress, for the live delta.
+    private readonly splits = new SplitRecorder();
     // Fast training (lockstep): the agents that still owe controls for this
     // tick, the timeout that drops them, a step already on its way, and when
     // viewers last got a frame.
@@ -158,6 +163,7 @@ export class Lobby {
         this.owners.delete(ownerId);
         for (const carId of owner.carIds) {
             this.members.delete(carId);
+            this.splits.forget(carId);
             this.game.removePlayer(carId);
         }
         if (this.fast) {
@@ -302,7 +308,8 @@ export class Lobby {
     // Watch the lobby: the render track now, then the frames (a driver
     // every step, others at 10/s).
     public watch(viewerId: string, follow: Follow | null, send: (message: Message) => void, driver = false): void {
-        const viewer: Viewer = { follow, trackKey: null, timesSent: null, carId: null, driver, send };
+        const carOwner = follow && 'car' in follow ? this.members.get(follow.car)?.ownerId ?? null : null;
+        const viewer: Viewer = { follow, carOwner, trackKey: null, timesSent: null, carId: null, driver, send };
         this.viewers.set(viewerId, viewer);
         this.updateEmpty();
         this.sendTrackIfNew(viewer);
@@ -356,6 +363,7 @@ export class Lobby {
             this.announceRestarts();
             // Fast training: wait for every agent's answer to this state.
             if (this.fast) this.armWait();
+            for (const player of this.game.players.values()) this.splits.sample(player);
             this.pushState();
             this.pushFrames();
             if (this.incidents && this.game.tick % SAMPLE_TICKS === 0) {
@@ -407,13 +415,14 @@ export class Lobby {
         const member = this.members.get(carId);
         const lapTime = Math.round(seconds * 1000) / 1000;
         if (!player || !member || !(lapTime > 0)) return;
+        const splits = this.splits.finish(carId, lapTime);
         const track = player.progress.stage().track;
-        if (!this.fast) offerLap(track.name, track.layoutId, member.kart, { name: member.name, client: member.client, lapTime });
+        if (!this.fast) offerLap(track.name, track.layoutId, member.kart, { name: member.name, client: member.client, lapTime }, splits);
         let karts = this.fastest.get(player.currentStageId);
         if (!karts) this.fastest.set(player.currentStageId, karts = new Map());
         const best = karts.get(member.kart);
-        if (best && best.lapTime <= lapTime) return;
-        karts.set(member.kart, { carId, name: member.name, client: member.client, ownerId: member.ownerId, lapTime });
+        if (best && best.entry.lapTime <= lapTime) return;
+        karts.set(member.kart, { entry: { carId, name: member.name, client: member.client, ownerId: member.ownerId, lapTime }, splits });
     }
 
     // Players: every tick. Agents: every tick in fast training, else when
@@ -450,6 +459,9 @@ export class Lobby {
     //   for nextStage) → stay on its stage. The client left → the first
     //   client.
     // - follow a stage: that stage; the leader on it (`front`).
+    // - follow a car: that car on its stage, crashed or paused too; none
+    //   while it's finished (its stage stays). Gone from the lobby → its
+    //   client as above (`carOwner`), else the first client.
     // Front = more laps done, then less of the lap left (lapDistance); still
     // behind the start line (all at 1) → nearer to it.
     // `kart` (whose lap records are shown): the followed car's — a followed
@@ -477,7 +489,17 @@ export class Lobby {
             const leader = front([...this.game.players.values()].filter(p => p.currentStageId === stage && onTrack(p)));
             return { stage, player: leader, ownerId: leader ? this.members.get(leader.id)?.ownerId ?? null : null, kart: kartOf(leader?.id) };
         }
-        const want = viewer.follow && 'client' in viewer.follow ? viewer.follow.client : null;
+        if (viewer.follow && 'car' in viewer.follow) {
+            const car = this.game.players.get(viewer.follow.car);
+            const member = this.members.get(viewer.follow.car);
+            if (car && member) {
+                const shown = onTrack(car) ? car : null;
+                viewer.carId = shown?.id ?? null;
+                return { stage: car.currentStageId, player: shown, ownerId: member.ownerId, kart: member.kart };
+            }
+        }
+        const want = viewer.follow && 'client' in viewer.follow ? viewer.follow.client
+            : viewer.follow && 'car' in viewer.follow ? viewer.carOwner : null;
         const owners = [...this.owners.values()];
         const owner = owners.find(o => o.id === want) ?? owners[0];
         if (!owner) return { stage: this.game.progress.currentStage, player: null, ownerId: null, kart: null };
@@ -503,7 +525,7 @@ export class Lobby {
     // in a fast lobby): sent when they differ from what it has (another
     // stage or kart, a new record).
     private sendTimesIfNew(viewer: Viewer, stage: number, kart: string | null): void {
-        const session = (kart && this.fastest.get(stage)?.get(kart)) || null;
+        const session = (kart && this.fastest.get(stage)?.get(kart)?.entry) || null;
         const track = this.game.session.stages[stage].track;
         const wr = kart ? worldRecord(track.name, track.layoutId, kart) : null;
         const data = this.fast ? { stage, kart, session } : { stage, kart, session, wr };
@@ -542,9 +564,33 @@ export class Lobby {
                         kart: view.kart,
                     },
                     hud: view.player ? this.hud(view.player) : null,
+                    // Player mode's own viewer shows no lap records.
+                    deltas: viewer.driver ? [] : this.deltas(view.stage, view.kart),
                 },
             });
         }
+    }
+
+    // The live delta of every car of `kart` on `stage`, ahead first, "–"
+    // (null) last: against the session best's splits, else the WR's (not in
+    // a fast lobby); null when the car isn't in a timed lap (before the
+    // line, crashed, paused, finished) or there's no reference. wrPace =
+    // ahead of the WR's splits at that point.
+    private deltas(stage: number, kart: string | null): LapDelta[] {
+        if (!kart) return [];
+        const track = this.game.session.stages[stage].track;
+        const wrSplits = this.fast ? null : worldRecordSplits(track.name, track.layoutId, kart);
+        const reference = this.fastest.get(stage)?.get(kart)?.splits ?? wrSplits;
+        const rows: LapDelta[] = [];
+        for (const m of this.members.values()) {
+            const player = this.game.players.get(m.carId);
+            if (m.kart !== kart || !player || player.currentStageId !== stage) continue;
+            const timed = !player.car.hasCollision && !player.paused;
+            const delta = timed ? this.splits.delta(player, reference) : null;
+            const toWr = timed ? this.splits.delta(player, wrSplits) : null;
+            rows.push({ carId: m.carId, ownerId: m.ownerId, name: m.name, client: m.client, delta, wrPace: toWr !== null && toWr < 0 });
+        }
+        return rows.sort((a, b) => (a.delta ?? Infinity) - (b.delta ?? Infinity) || a.name.localeCompare(b.name));
     }
 
     // The followed car's HUD (as the App's StatsBox + steering wheel showed).

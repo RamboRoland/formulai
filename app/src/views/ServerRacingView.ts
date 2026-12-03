@@ -83,6 +83,9 @@ export abstract class ServerRacingView extends RacingView {
     protected beforeFrame(): void {}
     // The watched stage's fastest laps box (top right).
     protected showsFastestLaps(): boolean { return true; }
+    // A click on a live delta row: follow that car (null = rows can't be
+    // clicked; the lobby viewer sets it).
+    protected followCar: ((carId: string) => void) | null = null;
     // A new frame was drawn (e.g. to update a "no car running" note).
     protected afterFrame(_frame: Frame): void {}
 
@@ -108,7 +111,7 @@ export abstract class ServerRacingView extends RacingView {
         this.statsBox = new StatsBox();
         this.mountHud(this.statsBox, 'topLeft');
         if (this.showsFastestLaps()) {
-            this.fastestLaps = new FastestLaps();
+            this.fastestLaps = new FastestLaps(this.followCar && (carId => this.followCar?.(carId)));
             this.mountHud(this.fastestLaps, 'topRight');
         }
     }
@@ -198,7 +201,7 @@ export abstract class ServerRacingView extends RacingView {
             }
             // The records for what this frame follows (a switch: none until they come).
             const times = this.times?.stage === frame.followed.stage && this.times.kart === frame.followed.kart ? this.times : null;
-            this.fastestLaps?.update(times, frame.followed.kart, frame.followed.carId);
+            this.fastestLaps?.update(times, frame.followed.kart, frame.followed.carId, frame.deltas);
         }
         this.afterFrame(frame);
     }

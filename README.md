@@ -227,7 +227,7 @@ every save — run ONE server per bucket.
 | Page | What |
 |---|---|
 | `/racing/player` | Player mode — drive yourself (your own lobby on the server) |
-| `/lobbies` | Watch lobbies — follow a client (its front car; a crashed car hands over to the next in line), or a stage (its leader), in a running lobby; shows the world record (kept in S3; not in fast training lobbies) and the stage's session best for the followed kart class; delete an empty lobby (nobody driving in it) |
+| `/lobbies` | Watch lobbies — follow a client (its front car; a crashed car hands over to the next in line), a stage (its leader) or one car, in a running lobby; shows the world record (kept in S3; not in fast training lobbies), the stage's session best and every car's live delta (against the session best's split times, else the WR's; click a row to follow that car) for the followed kart class; delete an empty lobby (nobody driving in it) |
 | `/lobby/create` | Create a lobby fast from an existing session — optionally **fast training** (lockstep: as fast as the agents answer, agents only); gives the lobby id for agents |
 | `/session/editor` | Build, edit, save and delete sessions; create a lobby with an unsaved one |
 | `/track/editor` | The track editor — opens, saves and publishes tracks on the game server (asks for `EDITOR_PASSWORD`) |

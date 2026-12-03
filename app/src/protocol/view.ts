@@ -71,9 +71,11 @@ export type HudStats = {
     brake: number;
 };
 
-export type Follow = { client: string } | { stage: number };
+export type Follow = { client: string } | { stage: number } | { car: string };
 
-// Watch a lobby: follow a client (default: the first) or a stage.
+// Watch a lobby: follow a client (default: the first), a stage, or one car
+// (by carId; crashed / paused it stays on it; gone → its client, else the
+// first).
 export type ReqViewWatch = Envelope<'req:view', 'watch', { lobbyId: string; follow?: Follow }>;
 export type ResViewWatchError = Envelope<'res:view', 'watchError', { reason: string }>;
 export type ReqViewStop = Envelope<'req:view', 'stop'>;
@@ -85,7 +87,16 @@ export type EvtViewFrame = Envelope<'evt:view', 'frame', {
     // kart: the followed car's (a followed client's first car when none runs) — whose lap records are shown
     followed: { carId: string | null; ownerId: string | null; stage: number; kart: string | null };
     hud: HudStats | null; // the followed car (null = none on the track)
+    deltas: LapDelta[];   // the live delta of the followed kart's cars on this stage (Player mode: [])
 }>;
+
+// One car's live delta, worked out by the server from split times (the
+// lap's time at every point along it): its time at the last point it passed
+// − the reference's there, the reference = the session best's splits, else
+// the WR's. delta in s (− = ahead); null = none (not in a timed lap —
+// before the line, crashed, paused, finished — or no reference). wrPace =
+// ahead of the WR's splits at that point. Sorted: ahead first, null last.
+export type LapDelta = { carId: string; ownerId: string; name: string; client: string; delta: number | null; wrPace: boolean };
 
 // A lap record (one-way stages: the run, start → finish). name = the car's,
 // client = its agent's / player's.

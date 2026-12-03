@@ -64,10 +64,10 @@ sequenceDiagram
 
     rect rgb(20, 40, 65)
         Note over A,V: Watch (follow a client or a stage)
-        V->>S: req:view/watch {lobbyId, follow?: {client} | {stage}}
+        V->>S: req:view/watch {lobbyId, follow?: {client} | {stage} | {car}}
         S-->>V: evt:view/track {RenderTrack} (only when the layout changes)
         S-->>V: evt:view/times {stage, kart, session, wr} (its stage + followed kart; when they change)
-        S-->>V: evt:view/frame {tick, key, cars, followed, hud} 10/s (every 6th tick; the lobby's own player: every tick)
+        S-->>V: evt:view/frame {tick, key, cars, followed, hud, deltas} 10/s (every 6th tick; the lobby's own player: every tick)
     end
 ```
 
@@ -84,7 +84,9 @@ sequenceDiagram
   crashed (`car.hasCollision`) or paused, all crashed → the car shown last
   (`Viewer.carId`); a stage → its leader (crashed or not). Front = more
   laps, then lower `lapDistance`, then (behind the start line, all at 1)
-  nearer the start line.
+  nearer the start line. A car (`follow: { car }`, the lobby viewer's
+  delta rows / "Cars" in Follow) → exactly that car, crashed or paused
+  too; gone → its client (`Viewer.carOwner`), else the first.
 - A `fast` lobby refuses `req:player/join` (agents only).
 
 ---

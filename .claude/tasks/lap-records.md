@@ -48,7 +48,7 @@ Session  0:43.105  agentY        ← this lobby's best: stage + kart
 
 - [x] 1. Session record line (replace the top 10)
 - [x] 2. WR in S3 (`recordStore.ts`, `records/`, times event, fetch copies it)
-- [ ] 3. Live delta + click to follow + WR indicator
+- [x] 3. Live delta + click to follow + WR indicator
 
 Each task: its own step list checked by Robin first, tested, then the next.
 
@@ -95,3 +95,46 @@ Session best also shows car · client (`LapTimeEntry.client`, Robin).
 fetch copies records/ (local replaced by the Space's). Tested in-process
 (none, first, slower, faster, fast lobby untouched, read back in a new
 process; the test file deleted after) + Robin live ("looks good").
+
+## Task 3 — Live delta + click to follow + WR indicator
+
+Decisions (Robin): ONE delta per car, against the session best; no
+session lap → against the WR; neither → "–". Splits (lap time at 1 000
+points along the lap) for BOTH: the session best's in memory, the WR's in
+S3 with the record (`splits`, never sent to the App; a WR without splits →
+no fallback, no WR pace). On WR pace = ahead of the WR's own splits at
+that point → the row turns PURPLE (no ★). Cars without a delta (before the
+line, crashed, paused, finished, no reference) are listed with "–".
+
+Steps:
+1. Server: per car, the lap time at every 0.1 % of the lap (1 000 points,
+   from `Player.lapDistance`), a fresh list on each new lap / restart /
+   stage. A lap that becomes the session best → its splits = the
+   reference for that stage + kart (memory only, gone with the lobby). A
+   lap that becomes the WR → its splits stored with it (recordStore).
+2. Delta = the car's lap time now − the reference (session best, else WR)
+   at the same place (interpolated); − = ahead. `wrPace` = its lap time −
+   the WR's splits there < 0 (no WR splits / fast lobby → false).
+3. `evt:view/frame` + `deltas: [{ carId, ownerId, name, client, delta:
+   number | null, wrPace }]` — watched stage + followed kart, sorted by
+   the server (ahead first, "–" last); not to Player mode's own viewer.
+   Both protocol copies.
+4. App `FastestLaps`: collapsible "▾ Live delta" under WR / Session; rows
+   "Fast 1 · Fast  −0.212" (green ahead / red behind / PURPLE on WR pace, followed car
+   highlighted, "–" grey); open / closed remembered in the browser.
+5. Click a row → follow its client through `LobbyViewerView.follow()`
+   (the Follow dropdown shows it too).
+
+Test: in-process (same pace as the reference → delta ≈ 0, slower → grows),
+then live: Fast 1 (0.8) vs Fast 2 (0.7), clicks.
+
+Done 2026-12-03. Changed while building (Robin): a click follows the EXACT
+car (new `follow: { car }`, not its client — his first ask; my question
+had offered "its client" as an option, wrongly); WR pace = underlined row
+(purple → white background → "too strong"; no 0.1 s margin); behind =
+white, ahead = green. Tested: in-process with the laptimes driver (run 1:
+lap 1 "–", flying lap −2.1 vs the standing one, 0.7 pace grows +; run 2,
+no session lap: deltas against the WR splits, purple/wrPace independent of
+the reference), follow car over WS (50/50 frames on Fast 2), Robin live
+("looks good"). Scratchpad tools: goodDriver.ts (the laptimes bot over
+the protocol, safe paces 0.7–0.85 on Lycksele; 0.95 crashes at 294 m).
