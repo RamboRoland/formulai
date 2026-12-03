@@ -174,6 +174,16 @@ bucket) is kept but not the way in any more.
   checked after each step, a fixed schedule
   (next = previous + stateMs, more than one interval behind → now +
   stateMs), answered or not. The race doesn't wait. Players get every tick.
+  Input delay (2026-12-03, plan `.claude/tasks/input-delay.md`): an
+  agent's `inputDelay` (ticks 0–60, 0 / not set = off; join / rejoin /
+  resume, kept in the token's record) → `Lobby.agentControls` queues
+  controls answering its tick T for lobby tick tickBase + T + D
+  (`Owner.queue`, set by `applyDueControls` in `stepped`); that tick now →
+  set at once; past → at once + `late`; a tick not in `Owner.sentAt`
+  (cleared at a tick-base change, kept 5 s) → at once, untimed. Restart /
+  nextStage / pause drop the cars' queue; nextStage with a delay also sets
+  the moved cars idle (restart: the agent sends `controls` in it). Every state carries `timing {
+  rttMs, late }` (sentAt → the answer). Fast lobbies: none of it
   A client that reads slower than the server sends (`FormulaiServer.send`,
   `ws.bufferedAmount`): > 1 MB waiting → its states / viewer frames are
   skipped (not in fast training), everything else still goes; > 16 MB →
@@ -645,8 +655,9 @@ Stage flow:
   keeps it; `res:agent/join { repeat }` = the one used). Race lobbies and
   Player mode: always once through.
 - Restart: `req:agent/restart { cars: [{ carId, startPosition?,
-  startSpeed? }] }` (only your own listed cars; breaking since 2026-11-21,
-  was `{ carIds }`) / `req:player/restart` (R / Reset button, always the
+  startSpeed?, controls? }] }` (only your own listed cars; breaking since 2026-11-21,
+  was `{ carIds }`; `controls` 2026-12-03: set at once in `Lobby.restart`,
+  also with an input delay; not set → the last ones) / `req:player/restart` (R / Reset button, always the
   grid) → `LobbyGame.restartCars` → `Player.resetLap(RestartStart)`:
   completedLaps, completedMeters, lap times, checkpoints → 0
   (stage.completed false again), car back to its grid box; keeps the stage
@@ -679,10 +690,11 @@ Stage flow:
   every value kept, resume carries on exactly. Paused cars are left out
   of `evt:agent/state`; a resume sets `Owner.stateNow` → the state after
   the next step, the stateMs schedule from then. `req:agent/resume
-  { carIds, stateMs? }` (2026-12-03): a new interval (agents resync after
-  a latency check while paused) — validated as in join (bad →
-  evt:system/error, nothing resumes), set only when a car resumed, kept
-  in the token's record for a rejoin. Fast lockstep unchanged
+  { carIds, stateMs?, inputDelay? }` (2026-12-03): a new interval / input
+  delay (agents resync after a latency check while paused) — validated as
+  in join (bad → evt:system/error, nothing resumes), set only when a car
+  resumed, kept in the token's record for a rejoin. Pause drops the cars'
+  queued controls. Fast lockstep unchanged
   (all paused → `cars: []`, still answered). `RenderCar.paused` → the
   App draws the body grey (`Scene3D`, `PAUSED_CAR_COLOR`); a viewer
   following a client skips paused cars like crashed ones.

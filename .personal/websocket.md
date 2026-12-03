@@ -55,8 +55,8 @@ sequenceDiagram
 
     rect rgb(40, 25, 60)
         Note over A,V: Join (the race starts at the first join)
-        A->>S: req:agent/join {lobbyId, name?, cars: [{name, kart}], stateMs?}
-        S-->>A: res:agent/join {agentId, token, cars: [{carId, name, kart}], stateMs}
+        A->>S: req:agent/join {lobbyId, name?, cars: [{name, kart}], stateMs?, inputDelay?}
+        S-->>A: res:agent/join {agentId, token, cars: [{carId, name, kart}], stateMs, inputDelay}
         S-->>A: evt:agent/start {stage}
         S-->>A: evt:lobby/members {lobbyId, members}
         S-->>V: evt:lobby/members {lobbyId, members}
@@ -104,12 +104,12 @@ sequenceDiagram
     rect rgb(20, 40, 65)
         Note over A,V: Real time: a step every 1/60 s
         S->>S: step: physics, collision, rays, checkpoints, laps
-        S-->>A: evt:agent/state {tick, cars: [{carId, ...GameState}]} (every stateMs, per agent)
+        S-->>A: evt:agent/state {tick, cars: [{carId, ...GameState}], timing: {rttMs, late}} (every stateMs, per agent)
         S-->>P: evt:player/state {tick, car}
         S-->>V: evt:view/frame
         A->>S: req:agent/controls {tick, cars: [{carId, forward, backward, steering, brake}]} (pedals 0..1)
         P->>S: req:player/controls {forward, backward, steering, brake} (while the ramped keys change)
-        Note over S: controls apply from the next step; the race doesn't wait for an agent (states on its fixed schedule, answered or not)
+        Note over S: controls apply from the next step (an agent's inputDelay D: from its tick + D); the race doesn't wait for an agent (states on its fixed schedule, answered or not)
         Note over A,P: tick = the client's own (Owner.tickBase): 0 at the first step after its join / rejoin / a restart
     end
 
@@ -137,7 +137,7 @@ sequenceDiagram
 
     rect rgb(60, 25, 25)
         Note over A1,S: Restart: only your own listed cars
-        A1->>S: req:agent/restart {cars: [{carId, startPosition?, startSpeed?}]}
+        A1->>S: req:agent/restart {cars: [{carId, startPosition?, startSpeed?, controls?}]}
         S->>S: those cars: stage restarted, in their grid box (standing) or at a random place (loops) at startSpeed
         S-->>A1: evt:agent/restarted {carIds} (after the next step)
     end
@@ -180,7 +180,7 @@ sequenceDiagram
 
     A--xS: connection lost (or req:agent/leave)
     S-->>O: evt:lobby/members (its cars left at once)
-    A->>S: connect + req:agent/rejoin {token, stateMs?}
+    A->>S: connect + req:agent/rejoin {token, stateMs?, inputDelay?}
     S-->>A: res:agent/join {agentId, token, cars} (same agentId + carIds)
     S-->>A: evt:agent/start {stage}
     S-->>O: evt:lobby/members
@@ -203,14 +203,14 @@ sequenceDiagram
 | `req:lobby/list` | anyone | — | `res:lobby/list` |
 | `req:lobby/create` | anyone | new `Lobby` (session name or whole session; `autoAdvance`, `fast`) | `res:lobby/create` / `createError` |
 | `req:lobby/delete` | anyone | `deleteLobby` — only an empty lobby (no agent / player; viewers stop watching); its tokens die | `res:lobby/delete` / `deleteError` |
-| `req:agent/join` | not yet an agent | cars into the lobby (karts checked; `name` = client name ≤ 40; `stateMs` 16–1000, default 150; `repeat` = training: its own endless, default once through) | `res:agent/join` / `joinError`, `evt:agent/start`, `evt:lobby/members` |
-| `req:agent/rejoin` | a token holder | same agent + carIds back (`stateMs` not set → the old one) | as join |
+| `req:agent/join` | not yet an agent | cars into the lobby (karts checked; `name` = client name ≤ 40; `stateMs` 16–1000, default 150; `repeat` = training: its own endless, default once through; `inputDelay` 0–60 ticks, default 0 = off) | `res:agent/join` / `joinError`, `evt:agent/start`, `evt:lobby/members` |
+| `req:agent/rejoin` | a token holder | same agent + carIds back (`stateMs` / `inputDelay` not set → the old ones) | as join |
 | `req:agent/leave` | agent | its cars leave | `evt:lobby/members` |
-| `req:agent/controls` | agent | its listed cars' controls; fast: the tick's answer (its own tick) | — |
-| `req:agent/restart` | agent | its listed own cars restart (`cars: [{ carId, startPosition?: 'grid' \| 'random', startSpeed?: 0..1 }]`; random = loop layouts, one-way → grid) | `evt:agent/restarted` after the next step |
+| `req:agent/controls` | agent | its listed cars' controls (from the next step; with `inputDelay` D: from its tick + D, queued, after it → at once + `late`); fast: the tick's answer (its own tick) | — |
+| `req:agent/restart` | agent | its listed own cars restart (`cars: [{ carId, startPosition?: 'grid' \| 'random', startSpeed?: 0..1, controls? }]`; random = loop layouts, one-way → grid; `controls` = set at once, also with an input delay; not set → its last ones) | `evt:agent/restarted` after the next step |
 | `req:agent/pause` | agent | its listed own cars freeze in place (every value kept; left out of the state; grey to viewers) | — |
-| `req:agent/resume` | agent | its listed own paused cars carry on; `stateMs?` = its new interval (kept for a rejoin; only when a car resumed; bad → error, nothing resumes) | `evt:agent/state` after the next step (off schedule) |
-| `req:agent/nextStage` | agent | training: its cars move on; race: everyone | `evt:agent/stage` (that progress' agents); `evt:agent/completed` |
+| `req:agent/resume` | agent | its listed own paused cars carry on; `stateMs?` / `inputDelay?` = its new interval / input delay (kept for a rejoin; only when a car resumed; bad → error, nothing resumes); pause drops the cars' queued controls | `evt:agent/state` after the next step (off schedule) |
+| `req:agent/nextStage` | agent | training: its cars move on; race: everyone (owners with an input delay: their cars start idle) | `evt:agent/stage` (that progress' agents); `evt:agent/completed` |
 | `req:player/join` | not yet a player | one keyboard car (refused in a fast lobby) | `res:player/join { playerId, carId, handling }` (the kart's values for the keyboard aids) / `joinError` |
 | `req:player/controls` | player | its car's controls | — |
 | `req:player/restart` | player | its car restarts | — |

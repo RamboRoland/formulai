@@ -31,8 +31,9 @@ join, default 150 ms).
 ### Update an agent in 4 steps
 1. Connect with the subprotocol `formulai`.
 2. At start: create or find a lobby and `req:agent/join` it with your car(s)
-   (and `stateMs`, how often you want the state); remember each car's
-   `carId`.
+   (and `stateMs`, how often you want the state; optionally `inputDelay`,
+   a fixed delay for your controls — §5 "Input delay"); remember each
+   car's `carId`.
 3. Turn the loop around: instead of requesting state, wait for
    `evt:agent/state` and answer every one with `req:agent/controls` (copy
    its `tick`; one entry per `carId`).
@@ -127,7 +128,7 @@ curl -s -u <user>:<password> -o /dev/null -w "%{time_total}\n" \
   "data": { "lobbyId": "ABC123", "name": "PPO-run-7",
             "cars": [ { "name": "Bot 1", "kart": "HyrkartCentralen" },
                       { "name": "Bot 2", "kart": "HyrkartCentralen" } ],
-            "stateMs": 150 } }
+            "stateMs": 150, "inputDelay": 6 } }
 ```
 - `name` (optional): your client's name, shown to viewers (the App's
   "Follow" list) — up to 40 characters; not set or empty → `agent <the
@@ -143,11 +144,17 @@ curl -s -u <user>:<password> -o /dev/null -w "%{time_total}\n" \
   `evt:agent/completed`; `false` or not set = once through. A race lobby
   is always once through (one shared progress); a rejoin keeps what the
   join chose.
+- `inputDelay` (optional): your controls for the state at tick T drive
+  from tick T + `inputDelay` — whole ticks 0–60, 0 / not set = off (they
+  drive from the tick after they arrive, as before). See "Input delay"
+  in §5. Ignored in fast training. Change it with a rejoin (§9) or a
+  resume (§7).
 - Answer: `res:agent/join` `{ agentId, token, cars: [{ carId, name, kart }],
-  stateMs, repeat }` (`stateMs`: the one you get; `null` in fast training;
-  `repeat`: the one used) — or `res:agent/joinError` `{ reason }` (unknown
-  lobby, a kart not in the session, no cars, a bad `name`, `stateMs` or
-  `repeat`, already joined).
+  stateMs, repeat, inputDelay }` (`stateMs`: the one you get; `null` in fast
+  training; `repeat`: the one used; `inputDelay`: the one used, 0 = off,
+  always 0 in fast training) — or `res:agent/joinError` `{ reason }`
+  (unknown lobby, a kart not in the session, no cars, a bad `name`,
+  `stateMs`, `repeat` or `inputDelay`, already joined).
 - Then `evt:agent/start` `{ stage: { index, track, layout, loop, laps } }`.
 - `token`: keep it — it brings you back as the same agent after a
   disconnect (see "Disconnects and rejoining" below).
@@ -168,8 +175,9 @@ Rules:
 The race runs at 60 ticks per second (1/60 s of game time each). Every
 `stateMs` (your join's) the server sends the state of **your own** cars:
 ```
-evt:agent/state  { tick, cars: [ { carId, ...GameState } ] }
+evt:agent/state  { tick, cars: [ { carId, ...GameState } ], timing: { rttMs, late } }
 ```
+(`timing`: see "Input delay" below; not in fast training.)
 Answer with controls for them:
 ```
 req:agent/controls  { tick, cars: [ { carId, forward, backward, steering, brake } ] }
@@ -220,7 +228,8 @@ req:agent/controls  { tick, cars: [ { carId, forward, backward, steering, brake 
   state after a restart / new stage shows 1; a completed stage keeps its
   finish value.
 - `tick` in the controls is the tick you answer (copy it from the state).
-  Controls apply from the next tick.
+  Controls apply from the next tick — or, with an input delay, from tick +
+  `inputDelay` (below).
 - The states come on a fixed schedule, `stateMs` apart on average (the
   server's own work doesn't make it drift): with 150 ms the `tick`s are 8
   or 9 apart. The race doesn't wait for you; `tick` says where it is.
@@ -244,6 +253,94 @@ while True:
         await ws.send(json.dumps({"ns": "req:agent", "action": "controls", "data": {"tick": tick,
             "cars": [{"carId": c["carId"], "forward": 1.0, "backward": 0.0,
                       "steering": 0.0, "brake": 0.0} for c in cars]}}))
+```
+
+### Input delay
+**Why.** Without it, your controls drive from the tick after they ARRIVE.
+The network's jitter then changes how long each action lasts — an answer
+that takes 30 ms drives longer than one that takes 90 ms — and nothing in
+the state tells you. With `inputDelay: D` the controls answering the
+state at tick T drive from tick T + D, whenever they arrive in between:
+```
+inputDelay 6, stateMs 100 (a state every 6 ticks):
+state tick 0  → answer in 40 ms → drives from tick 6   (exactly)
+state tick 6  → answer in 65 ms → drives from tick 12  (exactly)
+state tick 12 → answer in 30 ms → drives from tick 18  (exactly)
+```
+Every action lasts the same game time (here exactly 6 ticks), whatever the
+latency does. The cost: a fixed reaction time of D ticks (D × 16.7 ms).
+
+**Turn it on** (whole ticks 0–60; 0 / not set = off, the old behaviour):
+```json
+{ "ns": "req:agent", "action": "join",
+  "data": { "lobbyId": "ABC123", "cars": [ { "name": "Bot 1", "kart": "HyrkartCentralen" } ],
+            "stateMs": 100, "inputDelay": 6 } }
+```
+- `res:agent/join` answers with the `inputDelay` used (0 = off; always 0
+  in fast training, where it's ignored — lockstep is exact already).
+- Change it with `req:agent/rejoin { token, inputDelay }` or
+  `req:agent/resume { carIds, inputDelay }` (§7 — e.g. pause, measure
+  your latency, resume with a new value). Not set in a rejoin → the one
+  you had. A bad value: join / rejoin → `res:agent/joinError`, resume →
+  `evt:system/error` (and nothing resumes): `"inputDelay" must be a whole
+  number of ticks, 0–60 (0 = off).`
+- One value per agent: it applies to all your cars.
+
+**Choosing D.** D must cover your whole round trip: the state's way to
+you + your own work + the controls' way back. In ticks: D ≥ round trip
+ms ÷ 16.7, plus a margin for spikes. Example: 27 ms ping + 19 ms of work
+= 46 ms ≈ 3 ticks → D = 6 (100 ms) leaves a good margin. D = one
+`stateMs` (in ticks) is a natural choice: each answer then takes over
+exactly as the next state goes out. **Keep D fixed while you learn** — a
+changing D is a changing world for the network; use your ping only to
+check D is still large enough.
+
+**What you see.**
+- With D = 6, gas answered at state tick T shows first in the state of
+  tick T + 7 (the controls drive the step from T + 6 to T + 7). Your agent
+  always sees the car one delay behind what it decided last.
+- Until your first answer takes over, during the first D ticks:
+  - after a **restart**: the `controls` you sent in the restart (§6) —
+    not sent → your last controls from before it (idle controls sent
+    just before the restart don't help: they'd be queued and the restart
+    drops them);
+  - after a **next stage**: idle (no gas, brake or steering);
+  - after a **resume**: the controls the car had when paused;
+  - after a **join or rejoin**: none (standing).
+- Each state carries `timing` (not in fast training):
+  ```
+  timing: { rttMs: number | null, late: number }
+  ```
+  - `rttMs`: the round trip of your last answered state, measured by the
+    server (state sent → your controls with that `tick` in), in ms with
+    one decimal. It includes your own processing time. `null` before your
+    first answer. Measured with or without an input delay.
+  - `late`: how many answers came after their tick + D, since your join or
+    rejoin (a resume doesn't reset it). Only counted with an input delay.
+    Rising → D is too small for your connection.
+
+**Rules.**
+- Send the `tick` of the state you answer (copy it). Several answers for
+  the same tick → the last one received wins.
+- An answer that comes after its tick + D drives from the next tick — it
+  is never dropped (stale controls would be worse) — and counts as late.
+- A `tick` the server didn't send you since your last restart (or one
+  older than 5 s) drives at once, untimed: an answer to a state from
+  before a restart can't be placed after it.
+- Restart and pause drop the listed cars' controls that are still
+  waiting for their tick; next stage drops them for all your cars that
+  move on (they were meant for what came before). The next state after
+  it starts the delay again.
+
+```python
+# Joined with "inputDelay": 6 (fixed). Log the server's timing next to your own.
+while True:
+    m = json.loads(await ws.recv())
+    if m["ns"] == "evt:agent" and m["action"] == "state":
+        tick, cars, timing = m["data"]["tick"], m["data"]["cars"], m["data"].get("timing")
+        if timing: log(tick, timing["rttMs"], timing["late"])   # e.g. a CSV
+        await ws.send(json.dumps({"ns": "req:agent", "action": "controls", "data": {"tick": tick,
+            "cars": [{"carId": c["carId"], **decide(c)} for c in cars]}}))
 ```
 
 ### Fast training (lockstep)
@@ -359,7 +456,8 @@ gets `res:lobby/createError` — run fast training against a local server
 ## 6. Restart your cars
 
 ```
-req:agent/restart  { cars: [{ carId: "<carId>", startPosition?: "grid" | "random", startSpeed?: 0..1 }, …] }
+req:agent/restart  { cars: [{ carId: "<carId>", startPosition?: "grid" | "random", startSpeed?: 0..1,
+                             controls?: { forward, backward, steering, brake } }, …] }
 ```
 - Restarts **only the listed cars that are yours**: laps, checkpoints, lap
   times, metres → 0. Other ids are ignored; nobody else is touched; a car
@@ -381,8 +479,15 @@ req:agent/restart  { cars: [{ carId: "<carId>", startPosition?: "grid" | "random
   number → 0, the default). A car at a random place starts rolling
   straight along its nose at that speed. **In the grid box it always
   starts at 0** — `"grid"`, or `"random"` on a one-way layout.
-- Your last controls still apply until you send new ones: send the ones
-  you want right after the restart.
+- `controls` (per car, optional; the same fields and rules as in
+  `req:agent/controls`): what the car drives with from the restart on —
+  set at once, also with an input delay (§5), until your first answer
+  after the restart takes over. E.g. `{ "forward": 0, "backward": 0,
+  "steering": 0, "brake": 0 }` for a clean start, or gas for a rolling
+  one. Not sent → your last controls still apply until you send new ones
+  (without an input delay: send the ones you want right after the
+  restart; with one, they'd only drive D ticks later — send `controls`
+  here instead).
 - **Changed (breaking):** `{ carIds: [...] }` is no longer accepted —
   send `{ cars: [{ carId }] }` for the old behaviour.
 - After one tick: `evt:agent/restarted` `{ carIds }` — the cars restarted.
@@ -396,7 +501,7 @@ req:agent/restart  { cars: [{ carId: "<carId>", startPosition?: "grid" | "random
 
 ```
 req:agent/pause   { carIds: ["<carId>", …] }
-req:agent/resume  { carIds: ["<carId>", …], stateMs?: 16–1000 }
+req:agent/resume  { carIds: ["<carId>", …], stateMs?: 16–1000, inputDelay?: 0–60 }
 ```
 - Pauses / resumes **only the listed cars that are yours** (other ids are
   ignored); list several to pause or resume them together. No answer.
@@ -411,6 +516,11 @@ req:agent/resume  { carIds: ["<carId>", …], stateMs?: 16–1000 }
   then on, e.g. after measuring your latency while paused. Kept for a
   rejoin without `stateMs`. Used only when a listed car was paused. A bad
   value → `evt:system/error` and nothing resumes. Pause ignores it.
+- `inputDelay` on resume (optional, as in the join): the same way —
+  your new input delay, kept for a rejoin, only when a listed car was
+  paused, a bad one → error and nothing resumes.
+- Pausing drops the listed cars' controls still waiting for their tick
+  (input delay, §5).
 - Restart / next stage put a paused car back in its grid box, but it
   stays paused until you resume it.
 - A rejoin (after leaving or a lost connection) brings your cars back
@@ -432,6 +542,10 @@ req:agent/nextStage  { completed: true | false }   // true = done, false = skipp
 - **Race** session: one shared stage — moves EVERY car in the lobby, and
   every agent gets `evt:agent/stage` `{ stage }`.
 - A finished car is removed from the track until then (or a restart).
+- Controls: without an input delay your cars keep your last controls on
+  the new stage (send new ones right away). With an input delay (§5) the
+  cars that move on start **idle** (no gas, brake or steering) until your
+  first answer after it takes over, D ticks later.
 - The session is completed (for you in training, for everyone in a race)
   when every stage was left with `completed: true` → `evt:agent/completed`.
 - Skipped stages come round again: after the last stage it goes back to the
@@ -452,8 +566,8 @@ req:agent/nextStage  { completed: true | false }   // true = done, false = skipp
 ### Disconnects and rejoining
 - When your connection drops, your cars **leave the race at once** (nothing
   is held for you).
-- Connect again and send `req:agent/rejoin` `{ token, stateMs? }` (the
-  token from your `res:agent/join`; `stateMs` as in the join — not set →
+- Connect again and send `req:agent/rejoin` `{ token, stateMs?, inputDelay? }` (the
+  token from your `res:agent/join`; `stateMs` and `inputDelay` as in the join — not set →
   the one you had, the latest from a join, rejoin or resume): you are back as **the same agent (same client name)
   with the same `carId`s** — the answer is a normal `res:agent/join` + `evt:agent/start`.
   Your cars start the current stage in free grid boxes, like any join;
@@ -486,20 +600,20 @@ req:agent/nextStage  { completed: true | false }   // true = done, false = skipp
 | → | `req:lobby/delete` | `{ lobbyId }` |
 | ← | `res:lobby/delete` / `deleteError` | `{ lobbyId }` / `{ reason }` |
 | ← | `evt:lobby/members` | `{ lobbyId, members }` |
-| → | `req:agent/join` | `{ lobbyId, name?, cars: [{ name, kart }], stateMs? }` |
-| ← | `res:agent/join` / `joinError` | `{ agentId, token, cars, stateMs }` / `{ reason }` |
+| → | `req:agent/join` | `{ lobbyId, name?, cars: [{ name, kart }], stateMs?, repeat?, inputDelay? }` |
+| ← | `res:agent/join` / `joinError` | `{ agentId, token, cars, stateMs, repeat, inputDelay }` / `{ reason }` |
 | ← | `evt:agent/start` | `{ stage }` |
-| ← | `evt:agent/state` | `{ tick, cars: [{ carId, …GameState }] }` |
+| ← | `evt:agent/state` | `{ tick, cars: [{ carId, …GameState }], timing?: { rttMs, late } }` |
 | → | `req:agent/controls` | `{ tick, cars: [{ carId, forward, backward, steering, brake }] }` |
 | → | `req:agent/restart` | `{ cars: [{ carId, startPosition?, startSpeed? }] }` |
 | ← | `evt:agent/restarted` | `{ carIds }` |
 | → | `req:agent/pause` | `{ carIds }` (left out of the state until resumed) |
-| → | `req:agent/resume` | `{ carIds, stateMs? }` → `evt:agent/state` after the next tick (then every stateMs) |
+| → | `req:agent/resume` | `{ carIds, stateMs?, inputDelay? }` → `evt:agent/state` after the next tick (then every stateMs) |
 | → | `req:agent/nextStage` | `{ completed }` |
 | ← | `evt:agent/stage` | `{ stage }` |
 | ← | `evt:agent/completed` | — |
 | → | `req:agent/leave` | — |
-| → | `req:agent/rejoin` | `{ token, stateMs? }` → `res:agent/join` + `evt:agent/start` (or `joinError`) |
+| → | `req:agent/rejoin` | `{ token, stateMs?, inputDelay? }` → `res:agent/join` + `evt:agent/start` (or `joinError`) |
 
 ---
 

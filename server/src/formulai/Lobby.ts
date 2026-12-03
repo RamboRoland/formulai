@@ -32,6 +32,18 @@ const VIEW_FRAME_MS = 1000 / 10;
 // Normal lobbies: an agent gets the state every `stateMs` of real time
 // (chosen in its join; whole ms in this range).
 export const STATE_MS = { default: 150, min: 16, max: 1000 };
+// An agent's input delay (ticks): its controls for the state at tick T
+// drive from tick T + inputDelay. 0 = off (from the step after they come).
+export const INPUT_DELAY = { min: 0, max: 60 };
+// How long the send time of a state is kept (the round trip; an answer
+// later than this is applied at once, untimed).
+const SENT_KEEP_MS = 5000;
+
+// No gas, brake or steering.
+const IDLE_CONTROLS: CarControls = { forward: 0, backward: 0, steering: 0, brake: 0 };
+
+// Controls waiting for their lobby tick (input delay).
+type QueuedControls = { due: number; carId: string; controls: CarControls };
 
 // Who owns cars in a lobby: an agent (one or more cars) or the App's
 // keyboard player (one car). `send` reaches its connection.
@@ -56,6 +68,15 @@ type Owner = {
     tickReset?: boolean;
     // Resumed cars: the state goes out after the next step, off schedule.
     stateNow?: boolean;
+    // Agents in a normal lobby: the input delay (ticks, 0 = off), the
+    // controls waiting for their tick, when each state was sent (by its
+    // tick, since the last tick-base change), the last round trip and the
+    // late answers (since join / rejoin).
+    inputDelay?: number;
+    queue?: QueuedControls[];
+    sentAt?: Map<number, number>;
+    rttMs?: number | null;
+    late?: number;
 };
 
 // Someone watching the lobby (the App): what it follows and the render
@@ -139,7 +160,7 @@ export class Lobby {
                 return { reason: `Kart "${car.kart}" is not in this session (karts: ${this.game.session.cars.join(', ')}).` };
             }
         }
-        this.owners.set(owner.id, { ...owner, carIds: cars.map(c => c.carId), tickReset: true });
+        this.owners.set(owner.id, { ...owner, carIds: cars.map(c => c.carId), tickReset: true, queue: [], sentAt: new Map(), rttMs: null, late: 0 });
         const progress = this.progressFor(owner.id, repeat);
         for (const car of cars) {
             this.game.addPlayer(car.carId, car.name, car.kart, COLORS[this.colorIndex++ % COLORS.length], progress);
@@ -239,29 +260,82 @@ export class Lobby {
         this.game.setControls(carId, { ...c, restart: false });
     }
 
+    // An agent's controls answering the state at its `tick` (other car ids
+    // are ignored). Real time: the round trip of that state. With an input
+    // delay they drive from tick + inputDelay: queued until then; that tick
+    // is now → set now (on time); already past → set now, counted late. A
+    // tick it wasn't sent (since its last restart / join, or older than
+    // SENT_KEEP_MS) → set now, untimed. Fast training: set now, as before.
+    public agentControls(ownerId: string, tick: number, cars: { carId: string; controls: CarControls }[]): void {
+        const owner = this.owners.get(ownerId);
+        if (!owner) return;
+        const own = cars.filter(c => owner.carIds.includes(c.carId));
+        const sent = this.fast ? undefined : owner.sentAt?.get(tick);
+        if (sent !== undefined) owner.rttMs = Math.round((performance.now() - sent) * 10) / 10;
+        const delay = owner.inputDelay ?? 0;
+        if (sent !== undefined && delay > 0 && owner.tickBase !== undefined) {
+            const due = owner.tickBase + tick + delay;
+            if (due > this.game.tick) {
+                for (const c of own) owner.queue!.push({ due, carId: c.carId, controls: c.controls });
+                return;
+            }
+            if (due < this.game.tick) owner.late = (owner.late ?? 0) + 1;
+        }
+        for (const c of own) this.game.setControls(c.carId, { ...c.controls, restart: false });
+    }
+
+    // After a step: queued controls whose tick has come drive from now (in
+    // tick order; one car twice → the later tick, same tick → the later one).
+    private applyDueControls(): void {
+        for (const o of this.owners.values()) {
+            if (!o.queue?.length) continue;
+            const due = o.queue.filter(q => q.due <= this.game.tick).sort((a, b) => a.due - b.due);
+            if (due.length === 0) continue;
+            o.queue = o.queue.filter(q => q.due > this.game.tick);
+            for (const q of due) this.game.setControls(q.carId, { ...q.controls, restart: false });
+        }
+    }
+
+    // Queued controls for these cars are dropped (restart, nextStage, pause:
+    // they were meant for what came before).
+    private dropQueued(owner: Owner, carIds: string[]): void {
+        if (owner.queue?.length) owner.queue = owner.queue.filter(q => !carIds.includes(q.carId));
+    }
+
     public ownCarIds(ownerId: string): string[] {
         return this.owners.get(ownerId)?.carIds ?? [];
     }
 
     // Restart some of the owner's own cars (other car ids are ignored);
-    // nobody else is touched; a car listed twice → the last one. Returns the
+    // nobody else is touched; a car listed twice → the last one. `controls`
+    // (agents): set at once — what the car drives with until the owner's
+    // first answer after the restart (not set → its last ones). Returns the
     // cars restarted.
-    public restart(ownerId: string, cars: { carId: string; start: RestartStart }[]): string[] {
+    public restart(ownerId: string, cars: { carId: string; start: RestartStart; controls?: CarControls }[]): string[] {
         const owned = new Set(this.ownCarIds(ownerId));
-        const starts = new Map(cars.filter(c => owned.has(c.carId)).map(c => [c.carId, c.start]));
-        const own = [...starts.keys()];
+        const restarts = new Map(cars.filter(c => owned.has(c.carId)).map(c => [c.carId, c]));
+        const own = [...restarts.keys()];
         if (own.length === 0) return [];
-        this.game.restartCars([...starts].map(([carId, start]) => ({ carId, start })));
+        this.game.restartCars([...restarts.values()].map(({ carId, start }) => ({ carId, start })));
+        for (const { carId, controls } of restarts.values()) {
+            if (controls) this.game.setControls(carId, { ...controls, restart: false });
+        }
         this.pendingRestarts.push({ ownerId, carIds: own });
-        this.owners.get(ownerId)!.tickReset = true;
+        const owner = this.owners.get(ownerId)!;
+        owner.tickReset = true;
+        // Its ticks start again: answers to the states before are applied at
+        // once, untimed (they can't be told from the new ticks).
+        this.dropQueued(owner, own);
+        owner.sentAt?.clear();
         return own;
     }
 
     // Pause / resume some of the owner's own cars (other car ids are
     // ignored). A resume sends the owner its state after the next step, then
-    // every stateMs — the new `stateMs` if given (checked by the caller; set
-    // only when a car actually resumed). Returns whether any car changed.
-    public setPaused(ownerId: string, carIds: string[], paused: boolean, stateMs?: number): boolean {
+    // every stateMs — the new `stateMs` / `inputDelay` if given (checked by
+    // the caller; set only when a car actually resumed). Pausing drops the
+    // cars' queued controls. Returns whether any car changed.
+    public setPaused(ownerId: string, carIds: string[], paused: boolean, settings: { stateMs?: number; inputDelay?: number } = {}): boolean {
         const owner = this.owners.get(ownerId);
         if (!owner) return false;
         let changed = false;
@@ -273,7 +347,9 @@ export class Lobby {
             changed = true;
             if (!paused) owner.stateNow = true;
         }
-        if (changed && !paused && stateMs !== undefined) owner.stateMs = stateMs;
+        if (paused) this.dropQueued(owner, own);
+        if (changed && !paused && settings.stateMs !== undefined) owner.stateMs = settings.stateMs;
+        if (changed && !paused && settings.inputDelay !== undefined) owner.inputDelay = settings.inputDelay;
         return changed;
     }
 
@@ -301,6 +377,10 @@ export class Lobby {
         engine.nextStage(progress, completed);
         if (progress.currentStage !== before || progress.repeat) {
             for (const o of this.ownersOn(progress)) {
+                this.dropQueued(o, o.carIds); // meant for the stage before
+                // With an input delay: idle until its first answer on this
+                // stage takes over (not its last controls from the old one).
+                if (!this.fast && (o.inputDelay ?? 0) > 0) for (const carId of o.carIds) this.game.setControls(carId, { ...IDLE_CONTROLS, restart: false });
                 if (o.kind === 'agent') o.send({ ns: 'evt:agent', action: 'stage', data: { stage: this.stageInfo(o.id) } });
             }
         }
@@ -366,6 +446,7 @@ export class Lobby {
         this.wired = true;
         engine.on('stepped', () => {
             this.resetTicks();
+            this.applyDueControls();
             this.announceRestarts();
             // Fast training: wait for every agent's answer to this state.
             if (this.fast) this.armWait();
@@ -401,6 +482,7 @@ export class Lobby {
             if (!o.tickReset) continue;
             o.tickBase = this.game.tick;
             o.tickReset = false;
+            o.sentAt?.clear();
         }
     }
 
@@ -451,7 +533,16 @@ export class Lobby {
                 return player && !player.paused ? [{ carId, ...buildGameState(player) }] : [];
             });
             const tick = this.game.tick - (o.tickBase ?? this.game.tick);
-            if (o.kind === 'agent') o.send({ ns: 'evt:agent', action: 'state', data: { tick, cars: states } });
+            if (o.kind === 'agent' && !this.fast) {
+                // When each state went out (its answer's round trip).
+                const sentAt = o.sentAt ??= new Map();
+                sentAt.set(tick, now);
+                for (const [t, at] of sentAt) {
+                    if (now - at <= SENT_KEEP_MS) break;
+                    sentAt.delete(t);
+                }
+                o.send({ ns: 'evt:agent', action: 'state', data: { tick, cars: states, timing: { rttMs: o.rttMs ?? null, late: o.late ?? 0 } } });
+            } else if (o.kind === 'agent') o.send({ ns: 'evt:agent', action: 'state', data: { tick, cars: states } });
             else if (states[0]) o.send({ ns: 'evt:player', action: 'state', data: { tick, car: states[0] } });
         }
     }

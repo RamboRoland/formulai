@@ -274,7 +274,8 @@ server `wss://<domain>/ws` behind basic auth, see `docs/agent-protocol.md`),
 join a lobby with their cars, get their cars' `GameState` pushed every
 `stateMs` they choose in the join (default 150 ms; a rejoin or resume can
 change it) and answer with
-controls. The App watches the same races.
+controls (optionally with a fixed `inputDelay`: controls for tick T drive
+from T + inputDelay, whatever the network does). The App watches the same races.
 
 **Everything an agent needs — what changed from the old protocol, every
 message, GameState field by field, the rules — is in
