@@ -556,7 +556,10 @@ the last one out pauses it.
   Delta = the car's time at the last point it passed − the reference's
   there; reference = session best's splits, else the WR's (not fast);
   null ("–") outside a timed lap (before the line, crashed, paused,
-  finished) or with no reference. `wrPace` = ahead of the WR's splits.
+  finished) or with no reference. `wrPace` = the projected lap (the
+  reference lap's time + delta) beats the WR — one reference, so WR pace
+  ⇒ ahead of the session best (never white + underlined; 2026-12-03,
+  was "ahead of the WR's splits", which two different laps can break).
   `evt:view/frame.deltas` (`LapDelta[]`, `Lobby.deltas`: the watched
   stage + followed kart, sorted ahead first, "–" last; [] to Player
   mode). App (`FastestLaps`): collapsible "▾ Live delta" (open / closed

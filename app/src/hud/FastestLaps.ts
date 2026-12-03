@@ -78,7 +78,7 @@ export class FastestLaps {
     }
 
     // "Fast 1 · Fast  −0.212": green ahead, white behind, grey "–" none;
-    // on WR pace (ahead of its splits) underlined; the followed car ▶ + bold.
+    // on WR pace (projected lap beats the WR) underlined; the followed car ▶ + bold.
     // Click → follow that car.
     private deltaRow(d: LapDelta, followed: boolean): HTMLDivElement {
         const row = document.createElement('div');

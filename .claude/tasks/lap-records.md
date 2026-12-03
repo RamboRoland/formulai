@@ -152,3 +152,19 @@ unrounded clock (`Lap.clock`); a list must start at the line (first point
 Tested: pause test (broken before, sane after), 6 loop layouts with a random
 restart + 3 laps (no jumps), the delta test unchanged. WRs in the Space
 reset (Robin).
+
+## Fix 2026-12-03 — WR pace on a car behind the session best
+
+Robin saw rows white (behind the session best) AND underlined (WR pace).
+Cause: the two were measured against different laps, split by split — the
+colour against the session best's splits, the underline against the WR's.
+The WR is only the fastest lap at the line; mid-lap the session best can be
+ahead of it, so a car between them was "behind the session best but ahead of
+the WR". Robin: if the math allows WR pace without session best pace,
+something is wrong. Fix (`Lobby.deltas`): wrPace = the projected lap
+(reference lap's time + delta) < the WR; one reference, WR ≤ session best →
+WR pace ⇒ delta < 0. With the WR as the reference: wrPace = delta < 0.
+Tested in-process (scratchpad wrPace.ts): Robin's case, projected beats WR,
+ahead of the session best only, no session best, session best without
+splits, no WR, fast lobby, 20 000 random laps — new: all pass, 0 underlined
+without green; main: 3 fail, 1 765 of 20 000 white + underlined.

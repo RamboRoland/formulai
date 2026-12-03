@@ -95,7 +95,8 @@ export type EvtViewFrame = Envelope<'evt:view', 'frame', {
 // − the reference's there, the reference = the session best's splits, else
 // the WR's. delta in s (− = ahead); null = none (not in a timed lap —
 // before the line, crashed, paused, finished — or no reference). wrPace =
-// ahead of the WR's splits at that point. Sorted: ahead first, null last.
+// the projected lap (the reference lap's time + delta) beats the WR, so WR
+// pace is always ahead of the reference too. Sorted: ahead first, null last.
 export type LapDelta = { carId: string; ownerId: string; name: string; client: string; delta: number | null; wrPace: boolean };
 
 // A lap record (one-way stages: the run, start → finish). name = the car's,
