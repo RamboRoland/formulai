@@ -135,7 +135,8 @@ curl -s -u <user>:<password> -o /dev/null -w "%{time_total}\n" \
 - `stateMs` (optional): get the state every this many ms of real time — a
   whole number 16–1000, default 150 (≈ every 9th tick); 16 ≈ every tick.
   Pick what your agent can keep up with. Ignored in fast training (every
-  tick there).
+  tick there). Change it later with a rejoin (§9) or when you resume your
+  paused cars (§7).
 - `repeat` (optional, training lobbies): `true` = endless — `nextStage`
   always goes to the next stage in order, after the last one back to
   stage 1 (completed or skipped doesn't matter), and you never get
@@ -395,7 +396,7 @@ req:agent/restart  { cars: [{ carId: "<carId>", startPosition?: "grid" | "random
 
 ```
 req:agent/pause   { carIds: ["<carId>", …] }
-req:agent/resume  { carIds: ["<carId>", …] }
+req:agent/resume  { carIds: ["<carId>", …], stateMs?: 16–1000 }
 ```
 - Pauses / resumes **only the listed cars that are yours** (other ids are
   ignored); list several to pause or resume them together. No answer.
@@ -406,6 +407,10 @@ req:agent/resume  { carIds: ["<carId>", …] }
 - While paused it is **left out** of `evt:agent/state`.
 - After a resume: one tick later you get `evt:agent/state` at once (not
   waiting for `stateMs`); the schedule carries on from there.
+- `stateMs` on resume (optional, as in the join): your new interval from
+  then on, e.g. after measuring your latency while paused. Kept for a
+  rejoin without `stateMs`. Used only when a listed car was paused. A bad
+  value → `evt:system/error` and nothing resumes. Pause ignores it.
 - Restart / next stage put a paused car back in its grid box, but it
   stays paused until you resume it.
 - A rejoin (after leaving or a lost connection) brings your cars back
@@ -449,7 +454,7 @@ req:agent/nextStage  { completed: true | false }   // true = done, false = skipp
   is held for you).
 - Connect again and send `req:agent/rejoin` `{ token, stateMs? }` (the
   token from your `res:agent/join`; `stateMs` as in the join — not set →
-  the one you had): you are back as **the same agent (same client name)
+  the one you had, the latest from a join, rejoin or resume): you are back as **the same agent (same client name)
   with the same `carId`s** — the answer is a normal `res:agent/join` + `evt:agent/start`.
   Your cars start the current stage in free grid boxes, like any join;
   nobody else is touched. Training: you continue at your own stage. Race:
@@ -489,7 +494,7 @@ req:agent/nextStage  { completed: true | false }   // true = done, false = skipp
 | → | `req:agent/restart` | `{ cars: [{ carId, startPosition?, startSpeed? }] }` |
 | ← | `evt:agent/restarted` | `{ carIds }` |
 | → | `req:agent/pause` | `{ carIds }` (left out of the state until resumed) |
-| → | `req:agent/resume` | `{ carIds }` → `evt:agent/state` after the next tick |
+| → | `req:agent/resume` | `{ carIds, stateMs? }` → `evt:agent/state` after the next tick (then every stateMs) |
 | → | `req:agent/nextStage` | `{ completed }` |
 | ← | `evt:agent/stage` | `{ stage }` |
 | ← | `evt:agent/completed` | — |

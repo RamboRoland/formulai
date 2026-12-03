@@ -169,8 +169,9 @@ bucket) is kept but not the way in any more.
 - Real time: a timer that wakes when the next step is due (setTimeout,
   ~60 wakeups/s) + accumulator (at most `MAX_CATCH_UP_STEPS` = 10 in one
   go after a stall). Each agent gets the state every `stateMs` it
-  chose in `req:agent/join` (`STATE_MS`: default 150, 16–1000; `Owner.
-  stateMs` / `nextState`): checked after each step, a fixed schedule
+  chose in `req:agent/join` (a rejoin / resume can change it;
+  `STATE_MS`: default 150, 16–1000; `Owner.stateMs` / `nextState`):
+  checked after each step, a fixed schedule
   (next = previous + stateMs, more than one interval behind → now +
   stateMs), answered or not. The race doesn't wait. Players get every tick.
   A client that reads slower than the server sends (`FormulaiServer.send`,
@@ -674,7 +675,11 @@ Stage flow:
   before `tick++`: no controls, physics, clocks, rays, checkpoints —
   every value kept, resume carries on exactly. Paused cars are left out
   of `evt:agent/state`; a resume sets `Owner.stateNow` → the state after
-  the next step, the stateMs schedule from then. Fast lockstep unchanged
+  the next step, the stateMs schedule from then. `req:agent/resume
+  { carIds, stateMs? }` (2026-12-03): a new interval (agents resync after
+  a latency check while paused) — validated as in join (bad →
+  evt:system/error, nothing resumes), set only when a car resumed, kept
+  in the token's record for a rejoin. Fast lockstep unchanged
   (all paused → `cars: []`, still answered). `RenderCar.paused` → the
   App draws the body grey (`Scene3D`, `PAUSED_CAR_COLOR`); a viewer
   following a client skips paused cars like crashed ones.

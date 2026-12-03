@@ -258,17 +258,23 @@ export class Lobby {
     }
 
     // Pause / resume some of the owner's own cars (other car ids are
-    // ignored). A resume sends the owner its state after the next step.
-    public setPaused(ownerId: string, carIds: string[], paused: boolean): void {
+    // ignored). A resume sends the owner its state after the next step, then
+    // every stateMs — the new `stateMs` if given (checked by the caller; set
+    // only when a car actually resumed). Returns whether any car changed.
+    public setPaused(ownerId: string, carIds: string[], paused: boolean, stateMs?: number): boolean {
         const owner = this.owners.get(ownerId);
-        if (!owner) return;
+        if (!owner) return false;
+        let changed = false;
         const own = owner.carIds.filter(id => carIds.includes(id));
         for (const id of own) {
             const player = this.game.players.get(id);
             if (!player || player.paused === paused) continue;
             player.paused = paused;
+            changed = true;
             if (!paused) owner.stateNow = true;
         }
+        if (changed && !paused && stateMs !== undefined) owner.stateMs = stateMs;
+        return changed;
     }
 
     // Where this client is in the session: race → the lobby's one shared
