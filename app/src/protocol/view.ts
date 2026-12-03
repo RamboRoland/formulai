@@ -82,16 +82,22 @@ export type EvtViewFrame = Envelope<'evt:view', 'frame', {
     tick: number;
     key: string;          // the RenderTrack this frame is on
     cars: RenderCar[];    // the cars on the followed stage
-    // kart: the followed car's (a followed client's first car when none runs) — whose fastest laps to show
+    // kart: the followed car's (a followed client's first car when none runs) — whose lap records are shown
     followed: { carId: string | null; ownerId: string | null; stage: number; kart: string | null };
     hud: HudStats | null; // the followed car (null = none on the track)
 }>;
 
-// One car's best lap on a stage (one-way stages: the run, start → finish).
+// A lap record (one-way stages: the run, start → finish).
 export type LapTimeEntry = { carId: string; name: string; ownerId: string; lapTime: number /* seconds */ };
-// The fastest laps on the watched stage while the lobby runs: a top 10 per
-// kart class (only classes with laps), each car once. Sent when the viewer
-// gets to a stage and when a list changes.
-export type EvtViewTimes = Envelope<'evt:view', 'times', { stage: number; karts: Record<string, LapTimeEntry[]> }>;
+// The lap records the viewer sees, chosen by the server: its stage and the
+// followed kart (`kart`, as the frame's `followed.kart`). `session` = this
+// lobby's best lap there while it runs; `wr` = the world record (null: none
+// yet). Sent when the stage, the kart or a record changes.
+export type EvtViewTimes = Envelope<'evt:view', 'times', {
+    stage: number;
+    kart: string | null;
+    session: LapTimeEntry | null;
+    wr: LapTimeEntry | null;
+}>;
 
 export type ViewMessage = ReqViewWatch | ResViewWatchError | ReqViewStop | EvtViewTrack | EvtViewFrame | EvtViewTimes;

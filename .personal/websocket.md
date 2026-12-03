@@ -66,7 +66,7 @@ sequenceDiagram
         Note over A,V: Watch (follow a client or a stage)
         V->>S: req:view/watch {lobbyId, follow?: {client} | {stage}}
         S-->>V: evt:view/track {RenderTrack} (only when the layout changes)
-        S-->>V: evt:view/times {stage, karts} (stage change / list change)
+        S-->>V: evt:view/times {stage, kart, session, wr} (its stage + followed kart; when they change)
         S-->>V: evt:view/frame {tick, key, cars, followed, hud} 10/s (every 6th tick; the lobby's own player: every tick)
     end
 ```

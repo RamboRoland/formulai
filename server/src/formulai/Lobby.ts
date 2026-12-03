@@ -14,9 +14,6 @@ import { renderTrack } from './renderTrack';
 // Car colours, in join order (as the old multiplayer host).
 const COLORS = ['#FF0000', '#00FF00', '#0000FF', '#FFFF00', '#FF00FF', '#00FFFF'];
 
-// Entries in a fastest-laps list.
-const TOP_LAPS = 10;
-
 // Fast training: an agent without controls for the tick this long is
 // dropped (ms); a finished session (no step) is checked again after (ms).
 const AGENT_TIMEOUT_MS = 5000;
@@ -64,7 +61,7 @@ type Owner = {
 type Viewer = {
     follow: Follow | null; // null = the first client
     trackKey: string | null;
-    timesSent: string | null; // "stage:version" of the fastest laps it has
+    timesSent: string | null; // the lap records it has (JSON of what was sent)
     carId: string | null; // the car it showed last (kept while all of a client's cars are crashed)
     driver: boolean; // drives in this lobby (Player mode): a frame every step
     send: (message: Message) => void;
@@ -92,9 +89,9 @@ export class Lobby {
     public emptySince: number | null = Date.now();
     // Restarted cars, announced after the next step (state is then real).
     private pendingRestarts: { ownerId: string; carIds: string[] }[] = [];
-    // Fastest laps by stage: a top 10 per kart class, each car once (its
-    // best lap); `version` goes up when a list changes. Gone with the lobby.
-    private readonly fastest = new Map<number, { version: number; karts: Map<string, LapTimeEntry[]> }>();
+    // Session best by stage: the fastest lap per kart class. Gone with the
+    // lobby.
+    private readonly fastest = new Map<number, Map<string, LapTimeEntry>>();
     // Fast training (lockstep): the agents that still owe controls for this
     // tick, the timeout that drops them, a step already on its way, and when
     // viewers last got a frame.
@@ -401,24 +398,18 @@ export class Lobby {
         this.pendingRestarts = [];
     }
 
-    // A lap (or a one-way run) is done: into its stage's list for the car's
-    // kart, if it's the car's best and in the top 10.
+    // A lap (or a one-way run) is done: the session best for its stage and
+    // kart if it's faster.
     private recordLap(carId: string, seconds: number): void {
         const player = this.game.players.get(carId);
         const member = this.members.get(carId);
         const lapTime = Math.round(seconds * 1000) / 1000;
         if (!player || !member || !(lapTime > 0)) return;
-        let times = this.fastest.get(player.currentStageId);
-        if (!times) this.fastest.set(player.currentStageId, times = { version: 0, karts: new Map() });
-        const list = times.karts.get(member.kart) ?? [];
-        const own = list.find(e => e.carId === carId);
-        if (own && own.lapTime <= lapTime) return;
-        const next = [...list.filter(e => e.carId !== carId), { carId, name: member.name, ownerId: member.ownerId, lapTime }]
-            .sort((a, b) => a.lapTime - b.lapTime)
-            .slice(0, TOP_LAPS);
-        if (!next.some(e => e.carId === carId)) return;
-        times.karts.set(member.kart, next);
-        times.version++;
+        let karts = this.fastest.get(player.currentStageId);
+        if (!karts) this.fastest.set(player.currentStageId, karts = new Map());
+        const best = karts.get(member.kart);
+        if (best && best.lapTime <= lapTime) return;
+        karts.set(member.kart, { carId, name: member.name, ownerId: member.ownerId, lapTime });
     }
 
     // Players: every tick. Agents: every tick in fast training, else when
@@ -457,7 +448,7 @@ export class Lobby {
     // - follow a stage: that stage; the leader on it (`front`).
     // Front = more laps done, then less of the lap left (lapDistance); still
     // behind the start line (all at 1) → nearer to it.
-    // `kart` (the fastest laps shown): the followed car's — a followed
+    // `kart` (whose lap records are shown): the followed car's — a followed
     // client's first car when none runs.
     private view(viewer: Viewer): { stage: number; player: Player | null; ownerId: string | null; kart: string | null } {
         const kartOf = (carId: string | undefined) => (carId && this.members.get(carId)?.kart) || null;
@@ -504,19 +495,15 @@ export class Lobby {
         return track.key;
     }
 
-    // The watched stage's fastest laps: when the viewer gets to the stage
-    // and when a list on it changes.
-    private sendTimesIfNew(viewer: Viewer, stage: number): void {
-        const times = this.fastest.get(stage);
-        const sent = `${stage}:${times?.version ?? 0}`;
+    // The lap records the viewer sees (its stage + the followed kart): sent
+    // when they differ from what it has (another stage or kart, a new record).
+    private sendTimesIfNew(viewer: Viewer, stage: number, kart: string | null): void {
+        const session = (kart && this.fastest.get(stage)?.get(kart)) || null;
+        const data = { stage, kart, session, wr: null };
+        const sent = JSON.stringify(data);
         if (viewer.timesSent === sent) return;
         viewer.timesSent = sent;
-        const karts: Record<string, LapTimeEntry[]> = {};
-        for (const kart of this.game.session.cars) {
-            const list = times?.karts.get(kart);
-            if (list) karts[kart] = list;
-        }
-        viewer.send({ ns: 'evt:view', action: 'times', data: { stage, karts } });
+        viewer.send({ ns: 'evt:view', action: 'times', data });
     }
 
     private pushFrames(): void {
@@ -534,7 +521,7 @@ export class Lobby {
         for (const viewer of due) {
             const view = this.view(viewer);
             const key = this.sendTrackIfNew(viewer, view.stage);
-            this.sendTimesIfNew(viewer, view.stage);
+            this.sendTimesIfNew(viewer, view.stage, view.kart);
             viewer.send({
                 ns: 'evt:view', action: 'frame', data: {
                     tick: this.game.tick,

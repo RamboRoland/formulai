@@ -27,7 +27,7 @@ package.json; run `npm run dev` inside it).
 | Page | What |
 |---|---|
 | `/racing/player` | Player mode: own lobby (TrainingOne, auto-advance), keyboard car |
-| `/lobbies`, `/lobbies/:id` | Watch a lobby: follow a client (its front car, past crashed ones) or a stage (its leader); fastest laps; delete an empty lobby (list) |
+| `/lobbies`, `/lobbies/:id` | Watch a lobby: follow a client (its front car, past crashed ones) or a stage (its leader); lap records (session best); delete an empty lobby (list) |
 | `/lobby/create` | Create a lobby from a session (optionally fast training) |
 | `/session/editor` | Build / save / delete sessions; create a lobby with one |
 | `/track/editor` | Track editor; saves through the server (editor password) |
@@ -531,11 +531,14 @@ the last one out pauses it.
   from the start line only: 1 until the centre is past it, only goes down,
   a new lap starts at 1; stage completed → 0 (checked first:
   completedMeters = lead-in + laps × length there); no route → 1
-- Fastest laps (per lobby, while it runs): `Lobby.recordLap` on the
-  engine's `lapCompleted` (one-way: the run) — per stage, a top 10 per kart
-  class, each car once (its best). Viewers get `evt:view/times` when the
-  watched stage's list changes. Shown in the lobby viewer (the followed
-  kart's list); hidden in Player mode
+- Lap records (per lobby, while it runs; plan `.claude/tasks/lap-records.md`):
+  `Lobby.recordLap` on the engine's `lapCompleted` (one-way: the run) —
+  the session best per stage + kart class. THE SERVER CHOOSES what a viewer
+  sees: `evt:view/times { stage, kart, session, wr }` for its stage and the
+  followed kart (`Lobby.view`), sent when that differs from what it has
+  (`Viewer.timesSent`); `wr` null for now. The App only draws it
+  (`FastestLaps`: "Session m:ss.mmm name", yellow = the followed car's),
+  while the frame's followed stage + kart match. Hidden in Player mode
 
 ## Sessions
 
@@ -801,7 +804,7 @@ its own copy in `app/src/tracks/vector/grid.ts`):
   dips the nose), roll 3°/g to the outside of a turn (lateralG = the
   tyres' real force ≈ v² / r), each ≤ 5°.
 - HUD: `StatsBox` (followed car; "–" when none runs), the controls
-  panel, `FastestLaps` (lobby viewer only), a note when the followed
+  panel, `FastestLaps` (lap records, lobby viewer only), a note when the followed
   client / stage has no car running.
 - Controls panel (`RacingView.buildControlPanel` / `setIndicators`,
   Assetto Corsa style, display only): BRK (red) + GAS (green) bars, the

@@ -37,8 +37,8 @@ type RenderCar = Frame['cars'][number];
 // blended between server frames (`interpDelayMs` behind). The camera is on
 // the followed car (held at least CAMERA_HOLD_MS,
 // gliding over to a new one); the HUD and steering wheel are that car's
-// (kept while the camera still holds another); the fastest laps are the
-// watched stage's (evt:view/times).
+// (kept while the camera still holds another); the lap records are the
+// watched stage's, as the server chose them (evt:view/times).
 //
 // Concrete subclasses fill in:
 //   - begin()           — what to do once connected (join, watch …)
@@ -196,8 +196,9 @@ export abstract class ServerRacingView extends RacingView {
                 this.statsBox?.clear();
                 this.setIndicators(pressed ?? { forward: 0, backward: 0, brake: 0, restart: false }, 0, null);
             }
-            const karts = this.times?.stage === frame.followed.stage ? this.times.karts : {};
-            this.fastestLaps?.update(karts, frame.followed.kart, frame.followed.carId);
+            // The records for what this frame follows (a switch: none until they come).
+            const times = this.times?.stage === frame.followed.stage && this.times.kart === frame.followed.kart ? this.times : null;
+            this.fastestLaps?.update(times?.session ?? null, frame.followed.kart, frame.followed.carId);
         }
         this.afterFrame(frame);
     }
