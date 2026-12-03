@@ -11,6 +11,7 @@ export class LobbyViewerView extends ServerRacingView {
     private noteEl: HTMLDivElement | null = null;
     // What the dropdown asked for: 'client:<ownerId>' / 'stage:<index>' (null = the default: the first client).
     private following: string | null = null;
+    private readonly carOwners = new Map<string, string>(); // carId → its client (a followed car that left → its client)
     // The session's stages (names for the "Follow stage" options).
     private stageList: StageInfo[] = [];
     // No drivers in the lobby (from evt:lobby/members): the race is paused,
@@ -89,13 +90,20 @@ export class LobbyViewerView extends ServerRacingView {
         }
     }
 
-    // Watch the lobby following `value` ('client:<id>' / 'stage:<n>' / null = default).
+    // A live delta row was clicked: follow that car, as the dropdown would.
+    protected override followCar = (carId: string): void => {
+        if (this.followSelect) this.followSelect.value = `car:${carId}`;
+        this.follow(`car:${carId}`);
+    };
+
+    // Watch the lobby following `value` ('client:<id>' / 'stage:<n>' / 'car:<id>' / null = default).
     private follow(value: string | null): void {
         this.following = value;
         const [kind, id] = value ? [value.slice(0, value.indexOf(':')), value.slice(value.indexOf(':') + 1)] : ['', ''];
         this.client?.send('req:view', 'watch', {
             lobbyId: this.lobbyId,
-            ...(kind === 'client' ? { follow: { client: id } } : kind === 'stage' ? { follow: { stage: Number(id) } } : {}),
+            ...(kind === 'client' ? { follow: { client: id } } : kind === 'stage' ? { follow: { stage: Number(id) } }
+                : kind === 'car' ? { follow: { car: id } } : {}),
         });
     }
 
@@ -107,8 +115,9 @@ export class LobbyViewerView extends ServerRacingView {
     }
 
     // One option per client (an agent with several cars is one client),
-    // then one per stage that has cars. A followed stage with no cars left
-    // → back to the default (the first client).
+    // then one per stage that has cars, then one per car. A followed stage
+    // with no cars left → back to the default (the first client); a followed
+    // car that left → its client if it's still here (as the server does).
     private renderFollow(members: LobbyMember[]): void {
         if (!this.followSelect) return;
         const owners = new Map<string, LobbyMember[]>();
@@ -147,10 +156,23 @@ export class LobbyViewerView extends ServerRacingView {
             stages.appendChild(option);
         }
         this.followSelect.appendChild(stages);
+        const cars = document.createElement('optgroup');
+        cars.label = 'Cars';
+        for (const m of members) {
+            const option = document.createElement('option');
+            option.value = `car:${m.carId}`;
+            option.textContent = `${m.name} · ${m.client}`;
+            cars.appendChild(option);
+            this.carOwners.set(m.carId, m.ownerId);
+        }
+        this.followSelect.appendChild(cars);
         const values = [...this.followSelect.querySelectorAll('option')].map(o => o.value);
         if (this.following && !values.includes(this.following)) {
-            // The followed client left / the followed stage has no cars → the default.
-            this.follow(null);
+            // The followed client left / stage has no cars → the default; a
+            // followed car left → its client, if that's still here.
+            const owner = this.following.startsWith('car:') ? this.carOwners.get(this.following.slice(4)) : undefined;
+            this.follow(owner && values.includes(`client:${owner}`) ? `client:${owner}` : null);
+            if (this.following) this.followSelect.value = this.following;
         }
         if (values.includes(current)) this.followSelect.value = current;
     }

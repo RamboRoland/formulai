@@ -27,7 +27,7 @@ package.json; run `npm run dev` inside it).
 | Page | What |
 |---|---|
 | `/racing/player` | Player mode: own lobby (TrainingOne, auto-advance), keyboard car |
-| `/lobbies`, `/lobbies/:id` | Watch a lobby: follow a client (its front car, past crashed ones) or a stage (its leader); fastest laps; delete an empty lobby (list) |
+| `/lobbies`, `/lobbies/:id` | Watch a lobby: follow a client (its front car, past crashed ones), a stage (its leader) or one car; lap records (WR + session best + live delta, click a row to follow that car); delete an empty lobby (list) |
 | `/lobby/create` | Create a lobby from a session (optionally fast training) |
 | `/session/editor` | Build / save / delete sessions; create a lobby with one |
 | `/track/editor` | Track editor; saves through the server (editor password) |
@@ -47,6 +47,7 @@ server/
 │   ├── storage.ts                # the S3 bucket (the only S3 code)
 │   ├── httpApi.ts                # Session, Track, Background API; karts, layouts
 │   ├── backgroundStore.ts        # trace backgrounds in S3 (upload, delete if unused)
+│   ├── recordStore.ts            # world records in S3 (per track, layout, kart)
 │   ├── sessionStore.ts           # sessions in S3; save / delete (all alike)
 │   ├── trackStore.ts             # drafts + published tracks; publish = live
 │   ├── LobbyGame.ts              # one lobby's engine + clock (timer / lockstep)
@@ -131,6 +132,10 @@ assets or collision masks.
 All server data is in ONE S3 bucket (`storage.ts`): `tracks/<file>.json`
 (published), `tracks/drafts/<file>.json`, `sessions/<file>.json`,
 `backgrounds/<file>` (editor trace images, png / jpg / webp),
+`records/<track stem>.json` (world records, `recordStore.ts`: `{ layoutId:
+{ kart: { name, client, lapTime, at, splits } } }`; real-time lobbies only; read
+at start, written on every new WR; reset by hand = edit / delete the
+file + restart),
 `logs/incidents/<YYYY-MM-DD>/<lobby>-<ms>-<n>.jsonl.gz` (incident logs,
 `formulai/incidentLog.ts`: LOG_INCIDENTS=true, not fast lobbies; spin =
 > 8 km/h + |body slip| > 20°, or a crash; 3 s before + 2 s after at 20
@@ -145,7 +150,7 @@ one server per bucket. THE SOURCE is the DigitalOcean Space (since
 -d s3` (SeaweedFS 4.09, host port 9100, volume `s3-data`, volumes capped
 at 64 MB — uncapped it reserved ~1 GB per volume and filled Docker's
 disk), filled by `npm run fetch` = an exact copy of the Space (tracks/,
-tracks/drafts/, sessions/, backgrounds/; local extras deleted; the Space
+tracks/drafts/, sessions/, backgrounds/, records/; local extras deleted; the Space
 only read via `storage.readOnlyBucket`; keys = `SOURCE_S3_*` in
 `server/.env` via `scripts/space.ts` — the server itself only reads
 `S3_*`, so it never reaches the Space by mistake). The only scripts that write to the Space
@@ -531,11 +536,33 @@ the last one out pauses it.
   from the start line only: 1 until the centre is past it, only goes down,
   a new lap starts at 1; stage completed → 0 (checked first:
   completedMeters = lead-in + laps × length there); no route → 1
-- Fastest laps (per lobby, while it runs): `Lobby.recordLap` on the
-  engine's `lapCompleted` (one-way: the run) — per stage, a top 10 per kart
-  class, each car once (its best). Viewers get `evt:view/times` when the
-  watched stage's list changes. Shown in the lobby viewer (the followed
-  kart's list); hidden in Player mode
+- Lap records (per lobby, while it runs; plan `.claude/tasks/lap-records.md`):
+  `Lobby.recordLap` on the engine's `lapCompleted` (one-way: the run) —
+  the world record per track + layout id + kart class (`recordStore.
+  offerLap`, S3 records/, survives restarts; not in fast lobbies) and the
+  session best per stage + kart class. THE SERVER CHOOSES what a viewer
+  sees: `evt:view/times { stage, kart, session, wr }` for its stage and the
+  followed kart (`Lobby.view`), sent when that differs from what it has
+  (`Viewer.timesSent`); `wr` null = none yet, left out in a fast lobby.
+  The App only draws it (`FastestLaps`: "WR" + "Session" lines, m:ss.mmm
+  car · client; yellow = the followed car's session best), while the
+  frame's followed stage + kart match. Hidden in Player mode
+- Live delta (`formulai/lapSplits.ts` SplitRecorder): split times = a
+  lap's time at every 1/1000 of it (`Player.lapDistance`), sampled after
+  every step, a fresh list per lap / restart / stage. The session best
+  keeps its splits (memory); the WR its splits in S3 (`splits`, one line
+  in the file, never sent to the App; a WR without them → no fallback).
+  Delta = the car's time at the last point it passed − the reference's
+  there; reference = session best's splits, else the WR's (not fast);
+  null ("–") outside a timed lap (before the line, crashed, paused,
+  finished) or with no reference. `wrPace` = ahead of the WR's splits.
+  `evt:view/frame.deltas` (`LapDelta[]`, `Lobby.deltas`: the watched
+  stage + followed kart, sorted ahead first, "–" last; [] to Player
+  mode). App (`FastestLaps`): collapsible "▾ Live delta" (open / closed
+  in localStorage), green ahead, white behind, grey "–", underlined on
+  WR pace, ▶ + bold the followed car; a row click (pointerdown — rows
+  are redrawn 10/s) → `follow: { car }` (`LobbyViewerView.followCar`,
+  the Follow dropdown's "Cars" group)
 
 ## Sessions
 
@@ -801,7 +828,7 @@ its own copy in `app/src/tracks/vector/grid.ts`):
   dips the nose), roll 3°/g to the outside of a turn (lateralG = the
   tyres' real force ≈ v² / r), each ≤ 5°.
 - HUD: `StatsBox` (followed car; "–" when none runs), the controls
-  panel, `FastestLaps` (lobby viewer only), a note when the followed
+  panel, `FastestLaps` (lap records, lobby viewer only), a note when the followed
   client / stage has no car running.
 - Controls panel (`RacingView.buildControlPanel` / `setIndicators`,
   Assetto Corsa style, display only): BRK (red) + GAS (green) bars, the

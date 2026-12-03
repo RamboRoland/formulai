@@ -3,7 +3,8 @@
 //
 //   npm run fetch
 //
-// tracks/, tracks/drafts/, sessions/ and backgrounds/: every object that is
+// tracks/, tracks/drafts/, sessions/, backgrounds/ and records/ (world
+// records — local ones are replaced by the Space's): every object that is
 // new or different is copied byte for byte (with its content type), local
 // objects the Space doesn't have are deleted. The Space is only read
 // (storage.readOnlyBucket). Its keys come from server/.env (SOURCE_S3_*,
@@ -14,10 +15,11 @@ import { deleteKey, getBytes, listObjects, putBytes, readOnlyBucket, waitForBuck
 import { TRACK_PREFIXES } from '../src/trackStore';
 import { SESSION_PREFIX } from '../src/sessionStore';
 import { BACKGROUND_PREFIX } from '../src/backgroundStore';
+import { RECORD_PREFIX } from '../src/recordStore';
 import { spaceSettings } from './space';
 
 const S3_WAIT_SECONDS = 60;
-const PREFIXES = [TRACK_PREFIXES.published, TRACK_PREFIXES.drafts, SESSION_PREFIX, BACKGROUND_PREFIX];
+const PREFIXES = [TRACK_PREFIXES.published, TRACK_PREFIXES.drafts, SESSION_PREFIX, BACKGROUND_PREFIX, RECORD_PREFIX];
 
 const sameBytes = (a: Uint8Array, b: Uint8Array): boolean => Buffer.from(a).equals(Buffer.from(b));
 const fallbackType = (key: string): string => key.endsWith('.json') ? 'application/json' : 'application/octet-stream';

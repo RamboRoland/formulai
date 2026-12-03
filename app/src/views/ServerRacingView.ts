@@ -37,8 +37,8 @@ type RenderCar = Frame['cars'][number];
 // blended between server frames (`interpDelayMs` behind). The camera is on
 // the followed car (held at least CAMERA_HOLD_MS,
 // gliding over to a new one); the HUD and steering wheel are that car's
-// (kept while the camera still holds another); the fastest laps are the
-// watched stage's (evt:view/times).
+// (kept while the camera still holds another); the lap records are the
+// watched stage's, as the server chose them (evt:view/times).
 //
 // Concrete subclasses fill in:
 //   - begin()           — what to do once connected (join, watch …)
@@ -83,6 +83,9 @@ export abstract class ServerRacingView extends RacingView {
     protected beforeFrame(): void {}
     // The watched stage's fastest laps box (top right).
     protected showsFastestLaps(): boolean { return true; }
+    // A click on a live delta row: follow that car (null = rows can't be
+    // clicked; the lobby viewer sets it).
+    protected followCar: ((carId: string) => void) | null = null;
     // A new frame was drawn (e.g. to update a "no car running" note).
     protected afterFrame(_frame: Frame): void {}
 
@@ -108,7 +111,7 @@ export abstract class ServerRacingView extends RacingView {
         this.statsBox = new StatsBox();
         this.mountHud(this.statsBox, 'topLeft');
         if (this.showsFastestLaps()) {
-            this.fastestLaps = new FastestLaps();
+            this.fastestLaps = new FastestLaps(this.followCar && (carId => this.followCar?.(carId)));
             this.mountHud(this.fastestLaps, 'topRight');
         }
     }
@@ -196,8 +199,9 @@ export abstract class ServerRacingView extends RacingView {
                 this.statsBox?.clear();
                 this.setIndicators(pressed ?? { forward: 0, backward: 0, brake: 0, restart: false }, 0, null);
             }
-            const karts = this.times?.stage === frame.followed.stage ? this.times.karts : {};
-            this.fastestLaps?.update(karts, frame.followed.kart, frame.followed.carId);
+            // The records for what this frame follows (a switch: none until they come).
+            const times = this.times?.stage === frame.followed.stage && this.times.kart === frame.followed.kart ? this.times : null;
+            this.fastestLaps?.update(times, frame.followed.kart, frame.followed.carId, frame.deltas);
         }
         this.afterFrame(frame);
     }
