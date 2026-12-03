@@ -580,21 +580,25 @@ export class Lobby {
     // The live delta of every car of `kart` on `stage`, ahead first, "–"
     // (null) last: against the session best's splits, else the WR's (not in
     // a fast lobby); null when the car isn't in a timed lap (before the
-    // line, crashed, paused, finished) or there's no reference. wrPace =
-    // ahead of the WR's splits at that point.
+    // line, crashed, paused, finished) or there's no reference. wrPace = the
+    // projected lap (the reference lap's time + the delta) beats the WR —
+    // one reference for both, so WR pace (WR ≤ session best) is always
+    // session best pace too; with the WR as the reference: delta < 0.
     private deltas(stage: number, kart: string | null): LapDelta[] {
         if (!kart) return [];
         const track = this.game.session.stages[stage].track;
-        const wrSplits = this.fast ? null : worldRecordSplits(track.name, track.layoutId, kart);
-        const reference = this.fastest.get(stage)?.get(kart)?.splits ?? wrSplits;
+        const wr = this.fast ? null : worldRecord(track.name, track.layoutId, kart);
+        const wrSplits = wr ? worldRecordSplits(track.name, track.layoutId, kart) : null;
+        const best = this.fastest.get(stage)?.get(kart);
+        const [reference, referenceLap] = best?.splits ? [best.splits, best.entry.lapTime] : [wrSplits, wr?.lapTime ?? null];
         const rows: LapDelta[] = [];
         for (const m of this.members.values()) {
             const player = this.game.players.get(m.carId);
             if (m.kart !== kart || !player || player.currentStageId !== stage) continue;
             const timed = !player.car.hasCollision && !player.paused;
             const delta = timed ? this.splits.delta(player, reference) : null;
-            const toWr = timed ? this.splits.delta(player, wrSplits) : null;
-            rows.push({ carId: m.carId, ownerId: m.ownerId, name: m.name, client: m.client, delta, wrPace: toWr !== null && toWr < 0 });
+            const wrPace = delta !== null && wr !== null && referenceLap !== null && referenceLap + delta < wr.lapTime;
+            rows.push({ carId: m.carId, ownerId: m.ownerId, name: m.name, client: m.client, delta, wrPace });
         }
         return rows.sort((a, b) => (a.delta ?? Infinity) - (b.delta ?? Infinity) || a.name.localeCompare(b.name));
     }
