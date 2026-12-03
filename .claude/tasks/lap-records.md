@@ -47,7 +47,7 @@ Session  0:43.105  agentY        ← this lobby's best: stage + kart
 ## Tasks
 
 - [x] 1. Session record line (replace the top 10)
-- [ ] 2. WR in S3 (`recordStore.ts`, `records/`, times event, fetch copies it)
+- [x] 2. WR in S3 (`recordStore.ts`, `records/`, times event, fetch copies it)
 - [ ] 3. Live delta + click to follow + WR indicator
 
 Each task: its own step list checked by Robin first, tested, then the next.
@@ -83,3 +83,15 @@ watching, switching client: 8/8), live test agents (kart switches with the
 followed client), and Robin in the App (lobby on 8081 / 5174, a scratchpad
 driver = the laptimes bot over the protocol, paces 0.8 / 0.7: laps ~62 / 67 s
 on Lycksele GP; 0.95 crashes at 294 m).
+
+## Task 2 — WR in S3 (done 2026-12-03)
+
+`recordStore.ts`: records/<track stem>.json = { layoutId: { kart:
+WorldRecord { name, client, lapTime, at } } }; in memory, written per file
+one after the other (no out-of-order writes); a failed write logged, kept
+in memory. `Lobby.recordLap` offers every real-time lap; `wr` left out of
+evt:view/times in a fast lobby (App hides the line), null = none yet.
+Session best also shows car · client (`LapTimeEntry.client`, Robin).
+fetch copies records/ (local replaced by the Space's). Tested in-process
+(none, first, slower, faster, fast lobby untouched, read back in a new
+process; the test file deleted after) + Robin live ("looks good").

@@ -10,6 +10,7 @@ import { buildGameState } from './gameState';
 import { IncidentRecorder, SAMPLE_TICKS } from './incidentLog';
 import { config } from '../config';
 import { renderTrack } from './renderTrack';
+import { offerLap, worldRecord } from '../recordStore';
 
 // Car colours, in join order (as the old multiplayer host).
 const COLORS = ['#FF0000', '#00FF00', '#0000FF', '#FFFF00', '#FF00FF', '#00FFFF'];
@@ -398,18 +399,21 @@ export class Lobby {
         this.pendingRestarts = [];
     }
 
-    // A lap (or a one-way run) is done: the session best for its stage and
-    // kart if it's faster.
+    // A lap (or a one-way run) is done: the world record for its track,
+    // layout and kart if it beats it (not in fast lobbies), and the session
+    // best for its stage and kart if it's faster.
     private recordLap(carId: string, seconds: number): void {
         const player = this.game.players.get(carId);
         const member = this.members.get(carId);
         const lapTime = Math.round(seconds * 1000) / 1000;
         if (!player || !member || !(lapTime > 0)) return;
+        const track = player.progress.stage().track;
+        if (!this.fast) offerLap(track.name, track.layoutId, member.kart, { name: member.name, client: member.client, lapTime });
         let karts = this.fastest.get(player.currentStageId);
         if (!karts) this.fastest.set(player.currentStageId, karts = new Map());
         const best = karts.get(member.kart);
         if (best && best.lapTime <= lapTime) return;
-        karts.set(member.kart, { carId, name: member.name, ownerId: member.ownerId, lapTime });
+        karts.set(member.kart, { carId, name: member.name, client: member.client, ownerId: member.ownerId, lapTime });
     }
 
     // Players: every tick. Agents: every tick in fast training, else when
@@ -495,11 +499,14 @@ export class Lobby {
         return track.key;
     }
 
-    // The lap records the viewer sees (its stage + the followed kart): sent
-    // when they differ from what it has (another stage or kart, a new record).
+    // The lap records the viewer sees (its stage + the followed kart; no WR
+    // in a fast lobby): sent when they differ from what it has (another
+    // stage or kart, a new record).
     private sendTimesIfNew(viewer: Viewer, stage: number, kart: string | null): void {
         const session = (kart && this.fastest.get(stage)?.get(kart)) || null;
-        const data = { stage, kart, session, wr: null };
+        const track = this.game.session.stages[stage].track;
+        const wr = kart ? worldRecord(track.name, track.layoutId, kart) : null;
+        const data = this.fast ? { stage, kart, session } : { stage, kart, session, wr };
         const sent = JSON.stringify(data);
         if (viewer.timesSent === sent) return;
         viewer.timesSent = sent;

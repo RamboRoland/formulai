@@ -27,7 +27,7 @@ package.json; run `npm run dev` inside it).
 | Page | What |
 |---|---|
 | `/racing/player` | Player mode: own lobby (TrainingOne, auto-advance), keyboard car |
-| `/lobbies`, `/lobbies/:id` | Watch a lobby: follow a client (its front car, past crashed ones) or a stage (its leader); lap records (session best); delete an empty lobby (list) |
+| `/lobbies`, `/lobbies/:id` | Watch a lobby: follow a client (its front car, past crashed ones) or a stage (its leader); lap records (WR + session best); delete an empty lobby (list) |
 | `/lobby/create` | Create a lobby from a session (optionally fast training) |
 | `/session/editor` | Build / save / delete sessions; create a lobby with one |
 | `/track/editor` | Track editor; saves through the server (editor password) |
@@ -47,6 +47,7 @@ server/
 │   ├── storage.ts                # the S3 bucket (the only S3 code)
 │   ├── httpApi.ts                # Session, Track, Background API; karts, layouts
 │   ├── backgroundStore.ts        # trace backgrounds in S3 (upload, delete if unused)
+│   ├── recordStore.ts            # world records in S3 (per track, layout, kart)
 │   ├── sessionStore.ts           # sessions in S3; save / delete (all alike)
 │   ├── trackStore.ts             # drafts + published tracks; publish = live
 │   ├── LobbyGame.ts              # one lobby's engine + clock (timer / lockstep)
@@ -131,6 +132,10 @@ assets or collision masks.
 All server data is in ONE S3 bucket (`storage.ts`): `tracks/<file>.json`
 (published), `tracks/drafts/<file>.json`, `sessions/<file>.json`,
 `backgrounds/<file>` (editor trace images, png / jpg / webp),
+`records/<track stem>.json` (world records, `recordStore.ts`: `{ layoutId:
+{ kart: { name, client, lapTime, at } } }`; real-time lobbies only; read
+at start, written on every new WR; reset by hand = edit / delete the
+file + restart),
 `logs/incidents/<YYYY-MM-DD>/<lobby>-<ms>-<n>.jsonl.gz` (incident logs,
 `formulai/incidentLog.ts`: LOG_INCIDENTS=true, not fast lobbies; spin =
 > 8 km/h + |body slip| > 20°, or a crash; 3 s before + 2 s after at 20
@@ -145,7 +150,7 @@ one server per bucket. THE SOURCE is the DigitalOcean Space (since
 -d s3` (SeaweedFS 4.09, host port 9100, volume `s3-data`, volumes capped
 at 64 MB — uncapped it reserved ~1 GB per volume and filled Docker's
 disk), filled by `npm run fetch` = an exact copy of the Space (tracks/,
-tracks/drafts/, sessions/, backgrounds/; local extras deleted; the Space
+tracks/drafts/, sessions/, backgrounds/, records/; local extras deleted; the Space
 only read via `storage.readOnlyBucket`; keys = `SOURCE_S3_*` in
 `server/.env` via `scripts/space.ts` — the server itself only reads
 `S3_*`, so it never reaches the Space by mistake). The only scripts that write to the Space
@@ -533,12 +538,15 @@ the last one out pauses it.
   completedMeters = lead-in + laps × length there); no route → 1
 - Lap records (per lobby, while it runs; plan `.claude/tasks/lap-records.md`):
   `Lobby.recordLap` on the engine's `lapCompleted` (one-way: the run) —
-  the session best per stage + kart class. THE SERVER CHOOSES what a viewer
+  the world record per track + layout id + kart class (`recordStore.
+  offerLap`, S3 records/, survives restarts; not in fast lobbies) and the
+  session best per stage + kart class. THE SERVER CHOOSES what a viewer
   sees: `evt:view/times { stage, kart, session, wr }` for its stage and the
   followed kart (`Lobby.view`), sent when that differs from what it has
-  (`Viewer.timesSent`); `wr` null for now. The App only draws it
-  (`FastestLaps`: "Session m:ss.mmm name", yellow = the followed car's),
-  while the frame's followed stage + kart match. Hidden in Player mode
+  (`Viewer.timesSent`); `wr` null = none yet, left out in a fast lobby.
+  The App only draws it (`FastestLaps`: "WR" + "Session" lines, m:ss.mmm
+  car · client; yellow = the followed car's session best), while the
+  frame's followed stage + kart match. Hidden in Player mode
 
 ## Sessions
 

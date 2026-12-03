@@ -87,17 +87,23 @@ export type EvtViewFrame = Envelope<'evt:view', 'frame', {
     hud: HudStats | null; // the followed car (null = none on the track)
 }>;
 
-// A lap record (one-way stages: the run, start → finish).
-export type LapTimeEntry = { carId: string; name: string; ownerId: string; lapTime: number /* seconds */ };
+// A lap record (one-way stages: the run, start → finish). name = the car's,
+// client = its agent's / player's.
+export type LapTimeEntry = { carId: string; name: string; client: string; ownerId: string; lapTime: number /* seconds */ };
+// A world record: the fastest lap ever on a track layout with a kart class,
+// from any real-time lobby (kept in the server's S3). name = the car's,
+// client = its agent's / player's; at = when (ISO 8601).
+export type WorldRecord = { name: string; client: string; lapTime: number /* seconds */; at: string };
 // The lap records the viewer sees, chosen by the server: its stage and the
 // followed kart (`kart`, as the frame's `followed.kart`). `session` = this
 // lobby's best lap there while it runs; `wr` = the world record (null: none
-// yet). Sent when the stage, the kart or a record changes.
+// yet; left out in a fast lobby — no WR there). Sent when the stage, the
+// kart or a record changes.
 export type EvtViewTimes = Envelope<'evt:view', 'times', {
     stage: number;
     kart: string | null;
     session: LapTimeEntry | null;
-    wr: LapTimeEntry | null;
+    wr?: WorldRecord | null;
 }>;
 
 export type ViewMessage = ReqViewWatch | ResViewWatchError | ReqViewStop | EvtViewTrack | EvtViewFrame | EvtViewTimes;

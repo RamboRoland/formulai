@@ -1,8 +1,11 @@
-import type { LapTimeEntry } from '~/protocol';
+import type { DataOf } from '~/protocol';
+
+type Times = DataOf<'evt:view', 'times'>;
 
 // The lap records on the watched stage (evt:view/times), as the server chose
-// them: the session best for the followed kart. Dumb widget like StatsBox:
-// the view hands it the record, the kart and the followed car.
+// them for the followed kart: the world record (none in a fast lobby) and
+// the session best. Dumb widget like StatsBox: the view hands it the
+// records, the kart and the followed car.
 export class FastestLaps {
     private rootEl: HTMLDivElement;
     private shown = '';
@@ -26,28 +29,33 @@ export class FastestLaps {
         parent.appendChild(this.rootEl);
     }
 
-    public update(session: LapTimeEntry | null, kart: string | null, carId: string | null): void {
-        const text = JSON.stringify([session, kart, carId]);
+    public update(times: Pick<Times, 'session' | 'wr'> | null, kart: string | null, carId: string | null): void {
+        const text = JSON.stringify([times, kart, carId]);
         if (text === this.shown) return;
         this.shown = text;
         const title = document.createElement('div');
         title.style.fontWeight = 'bold';
         title.style.marginBottom = '4px';
         title.textContent = `Lap records${kart ? ` · ${kart}` : ''}`;
-        const row = document.createElement('div');
-        if (session) {
-            row.textContent = `Session  ${formatLap(session.lapTime)}  ${session.name}`;
-            if (session.carId === carId) row.style.color = '#ffd54f';
-        } else {
-            row.style.color = '#999';
-            row.textContent = 'No laps yet';
-        }
-        this.rootEl.replaceChildren(title, row);
+        const rows = [title];
+        if (times?.wr !== undefined) rows.push(line('WR', times.wr));
+        const session = line('Session', times?.session ?? null);
+        if (times?.session && times.session.carId === carId) session.style.color = '#ffd54f';
+        rows.push(session);
+        this.rootEl.replaceChildren(...rows);
     }
 
     public destroy(): void {
         this.rootEl.remove();
     }
+}
+
+// "WR       1:02.550  Fast 1 · Fast", or "–" when there's none.
+function line(label: string, record: { name: string; client: string; lapTime: number } | null): HTMLDivElement {
+    const row = document.createElement('div');
+    row.textContent = `${label.padEnd(8)} ${record ? `${formatLap(record.lapTime)}  ${record.name} · ${record.client}` : '–'}`;
+    if (!record) row.style.color = '#999';
+    return row;
 }
 
 // seconds → m:ss.mmm
