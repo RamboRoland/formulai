@@ -8,36 +8,46 @@ import type { Player } from '../game/Player';
 export const SPLIT_POINTS = 1000; // Lycksele GP ~600 m → 0.6 m apart
 export type Splits = number[]; // SPLIT_POINTS + 1 times; index 0 = the start line
 
+// A list counts only if it started at the line: its first point at most
+// this far into the lap (a car moves ~0.5 m = ~1 point a step).
+const START_POINTS = 5;
+
 // One car's lap in progress: the stage, the lap (lapsCompleted when it
-// began) and the times so far (`splits.length - 1` = the last point passed).
-type Lap = { stage: number; lap: number; splits: Splits };
+// began), the times so far (`splits.length - 1` = the last point passed),
+// the lap clock as read last (unrounded — the splits are rounded to ms, so
+// a clock standing still while paused would look like it went back) and
+// whether the list started at the line (`fromLine`; else no delta, never a
+// reference).
+type Lap = { stage: number; lap: number; splits: Splits; clock: number; fromLine: boolean };
 
 export class SplitRecorder {
     private laps = new Map<string, Lap>(); // carId → its lap in progress
 
     // After every step: each car's progress, if it's in a timed lap. A new
     // stage, a new lap, a restart (the lap clock went back) → a fresh list.
+    // A paused car's clock stands still: nothing changes.
     public sample(player: Player): void {
         const stage = player.stage();
         const lapTime = player.lapTime();
         let lap = this.laps.get(player.id);
-        const last = lap?.splits[lap.splits.length - 1] ?? 0;
-        if (!lap || lap.stage !== player.currentStageId || lap.lap !== stage.lapsCompleted || lapTime < last) {
-            lap = { stage: player.currentStageId, lap: stage.lapsCompleted, splits: [0] };
+        if (!lap || lap.stage !== player.currentStageId || lap.lap !== stage.lapsCompleted || lapTime < lap.clock) {
+            lap = { stage: player.currentStageId, lap: stage.lapsCompleted, splits: [0], clock: 0, fromLine: true };
             this.laps.set(player.id, lap);
         }
+        lap.clock = lapTime;
         if (!(lapTime > 0) || player.isStageCompleted(stage)) return;
-        const point = Math.floor((1 - player.lapDistance(player.progress.stage().track)) * SPLIT_POINTS);
-        while (lap.splits.length <= Math.min(point, SPLIT_POINTS)) lap.splits.push(round(lapTime));
+        const point = Math.min(SPLIT_POINTS, Math.floor((1 - player.lapDistance(player.progress.stage().track)) * SPLIT_POINTS));
+        if (lap.splits.length === 1 && point > START_POINTS) lap.fromLine = false;
+        while (lap.splits.length <= point) lap.splits.push(round(lapTime));
     }
 
     // A lap is done (lapCompleted, before the next sample): its splits, the
     // points it didn't reach in the last step at the lap time. Null if the
-    // list doesn't belong to this lap (e.g. it started mid-lap).
+    // list didn't record this lap from the line.
     public finish(carId: string, lapTime: number): Splits | null {
         const lap = this.laps.get(carId);
         this.laps.delete(carId);
-        if (!lap || lap.splits.length < 2) return null;
+        if (!lap || !lap.fromLine || lap.splits.length < 2) return null;
         while (lap.splits.length <= SPLIT_POINTS) lap.splits.push(round(lapTime));
         return lap.splits;
     }
@@ -47,7 +57,7 @@ export class SplitRecorder {
     public delta(player: Player, reference: Splits | null): number | null {
         const lap = this.laps.get(player.id);
         const at = lap ? lap.splits.length - 1 : 0;
-        if (!lap || !reference || at < 1 || lap.stage !== player.currentStageId || reference.length <= at) return null;
+        if (!lap || !lap.fromLine || !reference || at < 1 || lap.stage !== player.currentStageId || reference.length <= at) return null;
         return round(lap.splits[at] - reference[at]);
     }
 

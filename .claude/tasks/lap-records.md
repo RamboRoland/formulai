@@ -138,3 +138,17 @@ no session lap: deltas against the WR splits, purple/wrPace independent of
 the reference), follow car over WS (50/50 frames on Fast 2), Robin live
 ("looks good"). Scratchpad tools: goodDriver.ts (the laptimes bot over
 the protocol, safe paces 0.7–0.85 on Lycksele; 0.95 crashes at 294 m).
+
+## Fix 2026-12-03 — live delta −57 in production (paused cars)
+
+Robin saw −57 on the hosted server. Cause: a paused car's lap clock stands
+still; the splits are stored rounded to ms (30.067) and the unrounded clock
+(30.0666…) read as "went back" = a restart → a fresh list mid-lap, every
+point so far = the current time. Finished, that lap could become the session
+best or the WR (with its broken splits, in S3) → huge negative deltas for
+everyone early in a lap. Fix (`lapSplits.ts`): restarts read on the
+unrounded clock (`Lap.clock`); a list must start at the line (first point
+≤ START_POINTS = 5, `fromLine`) — else no delta and never a reference.
+Tested: pause test (broken before, sane after), 6 loop layouts with a random
+restart + 3 laps (no jumps), the delta test unchanged. WRs in the Space
+reset (Robin).
