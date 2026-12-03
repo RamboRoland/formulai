@@ -1,7 +1,7 @@
 import { randomBytes } from 'crypto';
 import type { WebSocket } from 'ws';
 import type { CarControls, Message, SessionDefinition } from '../protocol';
-import { Lobby, STATE_MS } from './Lobby';
+import { INPUT_DELAY, Lobby, STATE_MS } from './Lobby';
 import { config } from '../config';
 import { validateSession } from '../sessionStore';
 import type { SessionJSON } from '../game/sessions/types';
@@ -23,7 +23,7 @@ const SKIPPABLE = new Set(['evt:agent/state', 'evt:player/state', 'evt:view/fram
 
 // What a token rejoins: the same agent with the same cars in that lobby
 // (its client name, and the state interval it last asked for).
-type AgentRecord = { lobbyId: string; agentId: string; client: string; cars: { carId: string; name: string; kart: string }[]; stateMs: number; repeat?: boolean };
+type AgentRecord = { lobbyId: string; agentId: string; client: string; cars: { carId: string; name: string; kart: string }[]; stateMs: number; repeat?: boolean; inputDelay: number };
 
 type Connection = {
     id: string;
@@ -36,6 +36,8 @@ type Connection = {
 const newId = (bytes = 5): string => randomBytes(bytes).toString('hex');
 const validStateMs = (ms: unknown): ms is number => Number.isInteger(ms) && (ms as number) >= STATE_MS.min && (ms as number) <= STATE_MS.max;
 const STATE_MS_ERROR = `"stateMs" must be a whole number of ms, ${STATE_MS.min}–${STATE_MS.max}.`;
+const validInputDelay = (ticks: unknown): ticks is number => Number.isInteger(ticks) && (ticks as number) >= INPUT_DELAY.min && (ticks as number) <= INPUT_DELAY.max;
+const INPUT_DELAY_ERROR = `"inputDelay" must be a whole number of ticks, ${INPUT_DELAY.min}–${INPUT_DELAY.max} (0 = off).`;
 
 // Steering -1..1 (anything else → 0); the pedals 0..1 (toPedal).
 function toCarControls(c: any): CarControls {
@@ -167,26 +169,33 @@ export class FormulaiServer {
                 return;
             case 'req:agent/controls':
                 if (!conn.agent || !Array.isArray(d.cars)) return;
-                for (const car of d.cars) conn.agent.lobby.setControls(conn.agent.id, String(car?.carId), toCarControls(car));
+                conn.agent.lobby.agentControls(conn.agent.id, Number(d.tick), d.cars.map((car: any) => ({ carId: String(car?.carId), controls: toCarControls(car) })));
                 conn.agent.lobby.answered(conn.agent.id, Number(d.tick));
                 return;
             case 'req:agent/restart':
                 // Only the listed cars that are this agent's own.
-                if (conn.agent && Array.isArray(d.cars)) conn.agent.lobby.restart(conn.agent.id, d.cars.map((c: any) => ({ carId: String(c?.carId), start: toRestartStart(c) })));
+                if (conn.agent && Array.isArray(d.cars)) conn.agent.lobby.restart(conn.agent.id, d.cars.map((c: any) => ({ carId: String(c?.carId), start: toRestartStart(c), controls: c?.controls != null ? toCarControls(c.controls) : undefined })));
                 return;
             case 'req:agent/pause':
             case 'req:agent/resume': {
                 // Only the listed cars that are this agent's own. Resume's
-                // `stateMs` (optional): the agent's new interval, kept for a
-                // rejoin; a bad one → nothing resumes.
+                // `stateMs` / `inputDelay` (optional): the agent's new
+                // interval / input delay, kept for a rejoin; a bad one →
+                // nothing resumes.
                 if (!conn.agent || !Array.isArray(d.carIds)) return;
                 const resume = m.action === 'resume';
                 if (resume && d.stateMs != null && !validStateMs(d.stateMs)) return this.error(conn, m, STATE_MS_ERROR);
+                if (resume && d.inputDelay != null && !validInputDelay(d.inputDelay)) return this.error(conn, m, INPUT_DELAY_ERROR);
                 const stateMs = resume ? d.stateMs ?? undefined : undefined;
+                const inputDelay = resume ? d.inputDelay ?? undefined : undefined;
                 const agentId = conn.agent.id;
-                const changed = conn.agent.lobby.setPaused(agentId, d.carIds.map(String), !resume, stateMs);
-                if (changed && stateMs !== undefined) {
-                    for (const record of this.tokens.values()) if (record.agentId === agentId) record.stateMs = stateMs;
+                const changed = conn.agent.lobby.setPaused(agentId, d.carIds.map(String), !resume, { stateMs, inputDelay });
+                if (changed) {
+                    for (const record of this.tokens.values()) {
+                        if (record.agentId !== agentId) continue;
+                        if (stateMs !== undefined) record.stateMs = stateMs;
+                        if (inputDelay !== undefined) record.inputDelay = inputDelay;
+                    }
                 }
                 return;
             }
@@ -278,6 +287,8 @@ export class FormulaiServer {
         if (!Array.isArray(d.cars) || d.cars.length === 0) return fail('Join with cars: [{ name, kart }].');
         const stateMs = d.stateMs ?? STATE_MS.default;
         if (!validStateMs(stateMs)) return fail(STATE_MS_ERROR);
+        const inputDelay = d.inputDelay ?? 0;
+        if (!validInputDelay(inputDelay)) return fail(INPUT_DELAY_ERROR);
         if (d.name != null && (typeof d.name !== 'string' || d.name.trim().length > MAX_CLIENT_NAME)) return fail(`"name" must be text, at most ${MAX_CLIENT_NAME} characters.`);
         if (d.repeat != null && typeof d.repeat !== 'boolean') return fail('"repeat" must be true or false.');
         const agentId = newId();
@@ -288,7 +299,7 @@ export class FormulaiServer {
             name: typeof c?.name === 'string' && c.name ? c.name : `Car ${i + 1}`,
             kart: String(c?.kart),
         }));
-        const record = { lobbyId: lobby.id, agentId, client, cars, stateMs, repeat: d.repeat ?? undefined };
+        const record = { lobbyId: lobby.id, agentId, client, cars, stateMs, repeat: d.repeat ?? undefined, inputDelay };
         const error = this.attachAgent(conn, lobby, record, token);
         if (error) return fail(error);
         this.tokens.set(token, record);
@@ -308,6 +319,10 @@ export class FormulaiServer {
             if (!validStateMs(d.stateMs)) return fail(STATE_MS_ERROR);
             record.stateMs = d.stateMs;
         }
+        if (d.inputDelay != null) {
+            if (!validInputDelay(d.inputDelay)) return fail(INPUT_DELAY_ERROR);
+            record.inputDelay = d.inputDelay;
+        }
         for (const other of this.connections.values()) {
             if (other.agent?.id === record.agentId) {
                 other.agent.lobby.leave(record.agentId);
@@ -321,7 +336,7 @@ export class FormulaiServer {
     // Joins the agent's cars to the lobby on this connection and answers
     // res:agent/join + evt:agent/start. Returns an error reason instead.
     private attachAgent(conn: Connection, lobby: Lobby, record: AgentRecord, token: string): string | null {
-        const { agentId, client, cars, stateMs, repeat } = record;
+        const { agentId, client, cars, stateMs, repeat, inputDelay } = record;
         // Messages for this agent only while this connection still is it.
         const send = (message: Message) => { if (conn.agent?.id === agentId) this.send(conn, message); };
         // Fast training timeout: say why, then close (its cars leave; the
@@ -332,12 +347,12 @@ export class FormulaiServer {
             conn.ws.close(4000, 'No controls in time');
         };
         conn.agent = { id: agentId, lobby };
-        const error = lobby.join({ id: agentId, kind: 'agent', client, token, send, drop, stateMs }, cars, repeat);
+        const error = lobby.join({ id: agentId, kind: 'agent', client, token, send, drop, stateMs, inputDelay: lobby.fast ? 0 : inputDelay }, cars, repeat);
         if (error) {
             conn.agent = null;
             return error.reason;
         }
-        this.send(conn, { ns: 'res:agent', action: 'join', data: { agentId, token, cars, stateMs: lobby.fast ? null : stateMs, repeat: lobby.progressFor(agentId).repeat } });
+        this.send(conn, { ns: 'res:agent', action: 'join', data: { agentId, token, cars, stateMs: lobby.fast ? null : stateMs, repeat: lobby.progressFor(agentId).repeat, inputDelay: lobby.fast ? 0 : inputDelay } });
         this.send(conn, { ns: 'evt:agent', action: 'start', data: { stage: lobby.stageInfo(agentId) } });
         return null;
     }
