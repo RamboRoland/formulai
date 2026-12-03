@@ -135,7 +135,8 @@ curl -s -u <user>:<password> -o /dev/null -w "%{time_total}\n" \
 - `stateMs` (optional): get the state every this many ms of real time — a
   whole number 16–1000, default 150 (≈ every 9th tick); 16 ≈ every tick.
   Pick what your agent can keep up with. Ignored in fast training (every
-  tick there).
+  tick there). Change it later with a rejoin (§9) or when you resume your
+  paused cars (§7).
 - `repeat` (optional, training lobbies): `true` = endless — `nextStage`
   always goes to the next stage in order, after the last one back to
   stage 1 (completed or skipped doesn't matter), and you never get
@@ -453,7 +454,7 @@ req:agent/nextStage  { completed: true | false }   // true = done, false = skipp
   is held for you).
 - Connect again and send `req:agent/rejoin` `{ token, stateMs? }` (the
   token from your `res:agent/join`; `stateMs` as in the join — not set →
-  the one you had): you are back as **the same agent (same client name)
+  the one you had, the latest from a join, rejoin or resume): you are back as **the same agent (same client name)
   with the same `carId`s** — the answer is a normal `res:agent/join` + `evt:agent/start`.
   Your cars start the current stage in free grid boxes, like any join;
   nobody else is touched. Training: you continue at your own stage. Race:

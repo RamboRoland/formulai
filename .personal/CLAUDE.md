@@ -169,8 +169,9 @@ bucket) is kept but not the way in any more.
 - Real time: a timer that wakes when the next step is due (setTimeout,
   ~60 wakeups/s) + accumulator (at most `MAX_CATCH_UP_STEPS` = 10 in one
   go after a stall). Each agent gets the state every `stateMs` it
-  chose in `req:agent/join` (`STATE_MS`: default 150, 16–1000; `Owner.
-  stateMs` / `nextState`): checked after each step, a fixed schedule
+  chose in `req:agent/join` (a rejoin / resume can change it;
+  `STATE_MS`: default 150, 16–1000; `Owner.stateMs` / `nextState`):
+  checked after each step, a fixed schedule
   (next = previous + stateMs, more than one interval behind → now +
   stateMs), answered or not. The race doesn't wait. Players get every tick.
   A client that reads slower than the server sends (`FormulaiServer.send`,
