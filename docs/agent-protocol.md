@@ -305,7 +305,10 @@ check D is still large enough.
     just before the restart don't help: they'd be queued and the restart
     drops them);
   - after a **next stage**: idle (no gas, brake or steering);
-  - after a **resume**: the controls the car had when paused;
+  - after a **resume**: the controls you queued before the pause, at the
+    same steps of the car's own as without the pause (§7), then your
+    answers — no gap. Changed `inputDelay` in the resume → those are
+    dropped: the controls the car had when paused;
   - after a **join or rejoin**: none (standing).
 - Each state carries `timing` (not in fast training):
   ```
@@ -327,10 +330,15 @@ check D is still large enough.
 - A `tick` the server didn't send you since your last restart (or one
   older than 5 s) drives at once, untimed: an answer to a state from
   before a restart can't be placed after it.
-- Restart and pause drop the listed cars' controls that are still
-  waiting for their tick; next stage drops them for all your cars that
-  move on (they were meant for what came before). The next state after
-  it starts the delay again.
+- Restart drops the listed cars' controls that are still waiting for
+  their tick; next stage drops them for all your cars that move on (they
+  were meant for what came before). The next state after it starts the
+  delay again.
+- Pause keeps them (§7): they wait, and the resume moves each on by the
+  ticks the car was paused. An answer that arrives while a car is paused
+  is kept the same way if it answers a state from before its pause;
+  controls for a paused car in an answer to a later state are ignored
+  (the car wasn't in it).
 
 ```python
 # Joined with "inputDelay": 6 (fixed). Log the server's timing next to your own.
@@ -519,8 +527,16 @@ req:agent/resume  { carIds: ["<carId>", …], stateMs?: 16–1000, inputDelay?: 
 - `inputDelay` on resume (optional, as in the join): the same way —
   your new input delay, kept for a rejoin, only when a listed car was
   paused, a bad one → error and nothing resumes.
-- Pausing drops the listed cars' controls still waiting for their tick
-  (input delay, §5).
+- Input delay (§5): pausing keeps the cars' controls still waiting for
+  their tick. The resume moves each on by the ticks the car was paused, so
+  it drives them at the same `car.tick` as without the pause — the first
+  one the tick after the resume, then your answers to the states after it.
+  Answers arriving while paused: to a state from before the pause → kept
+  the same way; to a state after the pause → that car's controls are
+  ignored. Late ones still count as `late`. A resume with a **different**
+  `inputDelay` drops the waiting controls of all your paused cars instead
+  (they were timed for the old one): the car drives what it had when
+  paused until your first answer with the new delay.
 - Restart / next stage put a paused car back in its grid box, but it
   stays paused until you resume it.
 - A rejoin (after leaving or a lost connection) brings your cars back
