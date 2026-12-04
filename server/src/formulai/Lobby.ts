@@ -12,7 +12,7 @@ import { config } from '../config';
 import { renderTrack } from './renderTrack';
 import { offerLap, worldRecord, worldRecordSplits } from '../recordStore';
 import { SplitRecorder, type Splits } from './lapSplits';
-import { SectorTimer } from './sectorTimes';
+import { SectorTimer, sessionSectors, wrSectorTimes } from './sectorTimes';
 
 // Car colours, in join order (as the old multiplayer host).
 const COLORS = ['#FF0000', '#00FF00', '#0000FF', '#FFFF00', '#FF00FF', '#00FFFF'];
@@ -660,10 +660,15 @@ export class Lobby {
     // in a fast lobby): sent when they differ from what it has (another
     // stage or kart, a new record).
     private sendTimesIfNew(viewer: Viewer, stage: number, kart: string | null): void {
-        const session = (kart && this.fastest.get(stage)?.get(kart)?.entry) || null;
+        const best = kart ? this.fastest.get(stage)?.get(kart) : undefined;
+        const session = best?.entry ?? null;
         const track = this.game.session.stages[stage].track;
         const wr = kart ? worldRecord(track.name, track.layoutId, kart) : null;
-        const data = this.fast ? { stage, kart, session } : { stage, kart, session, wr };
+        const wrSplits = !this.fast && wr && kart ? worldRecordSplits(track.name, track.layoutId, kart) : null;
+        const sectors = sessionSectors(track, best?.splits ?? null, wrSplits);
+        const data = this.fast
+            ? { stage, kart, session, sessionSectors: sectors }
+            : { stage, kart, session, wr, wrSectors: wrSectorTimes(track, wrSplits), sessionSectors: sectors };
         const sent = JSON.stringify(data);
         if (viewer.timesSent === sent) return;
         viewer.timesSent = sent;

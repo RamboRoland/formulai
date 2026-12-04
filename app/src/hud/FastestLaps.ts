@@ -1,9 +1,12 @@
-import type { DataOf, LapDelta, SectorColour, SectorView } from '~/protocol';
+import type { DataOf, LapDelta, RecordSectors, SectorColour, SectorView } from '~/protocol';
 
 type Times = DataOf<'evt:view', 'times'>;
 
 // Open / closed of the live delta list, remembered in this browser only.
 const OPEN_KEY = 'formulai.liveDeltaOpen';
+// The WR / SESSION rows' sectors open (a click on the row), each on its own.
+const WR_SECTORS_KEY = 'formulai.wrSectorsOpen';
+const SESSION_SECTORS_KEY = 'formulai.sessionSectorsOpen';
 const AHEAD = '#66bb6a';
 const BEHIND = 'white';
 const NONE = '#999';
@@ -38,6 +41,8 @@ export class FastestLaps {
     private listEl: HTMLDivElement;
     private shown = '';
     private open = readOpen();
+    private wrOpen = readFlag(WR_SECTORS_KEY, false);
+    private sessionOpen = readFlag(SESSION_SECTORS_KEY, false);
     // Until when (performance.now ms) the tower stays where the viewer
     // scrolled it, not following the followed car.
     private heldUntil = 0;
@@ -83,8 +88,8 @@ export class FastestLaps {
         parent.appendChild(this.rootEl);
     }
 
-    public update(times: Pick<Times, 'session' | 'wr'> | null, kart: string | null, carId: string | null, deltas: LapDelta[], sectors: SectorView | null = null): void {
-        const text = JSON.stringify([times, kart, carId, deltas, sectors, this.open]);
+    public update(times: Pick<Times, 'session' | 'wr' | 'wrSectors' | 'sessionSectors'> | null, kart: string | null, carId: string | null, deltas: LapDelta[], sectors: SectorView | null = null): void {
+        const text = JSON.stringify([times, kart, carId, deltas, sectors, this.open, this.wrOpen, this.sessionOpen]);
         if (text === this.shown) return;
         this.shown = text;
         const title = document.createElement('div');
@@ -92,8 +97,22 @@ export class FastestLaps {
         title.style.marginBottom = '4px';
         title.textContent = `Lap records${kart ? ` · ${kart}` : ''}`;
         const rows = [title];
-        if (times?.wr !== undefined) rows.push(recordRow('WR', times.wr, true));
-        rows.push(recordRow('SESSION', times?.session ?? null, false));
+        // Click a record row: its sectors under it (WR: S1–S3 times; SESSION:
+        // S1–S3 + minis against the WR), each row on its own.
+        if (times?.wr !== undefined) {
+            const wrSectors = times.wrSectors ?? null;
+            rows.push(this.toggleable(recordRow('WR', times.wr, true, wrSectors ? this.wrOpen : null), !!wrSectors, () => {
+                this.wrOpen = !this.wrOpen;
+                writeFlag(WR_SECTORS_KEY, this.wrOpen);
+            }));
+            if (this.wrOpen && wrSectors) rows.push(wrSectorRow(wrSectors));
+        }
+        const sessionSectors = times?.sessionSectors ?? null;
+        rows.push(this.toggleable(recordRow('SESSION', times?.session ?? null, false, sessionSectors ? this.sessionOpen : null), !!sessionSectors, () => {
+            this.sessionOpen = !this.sessionOpen;
+            writeFlag(SESSION_SECTORS_KEY, this.sessionOpen);
+        }));
+        if (this.sessionOpen && sessionSectors) rows.push(sessionSectorRows(sessionSectors));
         rows.push(this.deltaHeader());
         this.headEl.replaceChildren(...rows);
         const list: HTMLDivElement[] = [];
@@ -123,6 +142,19 @@ export class FastestLaps {
 
     public destroy(): void {
         this.rootEl.remove();
+    }
+
+    // A record row that opens / closes its sectors (pointerdown: rows are
+    // redrawn often); nothing to show → not clickable.
+    private toggleable(row: HTMLDivElement, can: boolean, toggle: () => void): HTMLDivElement {
+        if (!can) return row;
+        row.style.cursor = 'pointer';
+        row.title = 'Show / hide its sectors';
+        row.addEventListener('pointerdown', () => {
+            toggle();
+            this.shown = ''; // draw again at the next frame
+        });
+        return row;
     }
 
     // "▾ Live delta" — click to open / close the list.
@@ -179,8 +211,8 @@ export class FastestLaps {
     }
 }
 
-// The followed car's sectors: three columns, S1 / S2 / S3 — the box with
-// its time in its colour (the lap before dimmed, WR underlined, the sector
+// The followed car's sectors: three columns, S1 / S2 / S3 (no label — the
+// column order) — the box with its time in its colour (the lap before dimmed, WR underlined, the sector
 // it is in outlined) over that sector's mini-sectors, stretched to the
 // box's width (grey = not yet). WR (`wr`): a white bar under the box /
 // block.
@@ -192,7 +224,7 @@ function sectorRows(view: SectorView): HTMLDivElement {
         const column = document.createElement('div');
         Object.assign(column.style, { display: 'flex', flexDirection: 'column', gap: '3px', flex: '1' });
         const cell = document.createElement('span');
-        cell.textContent = `S${i + 1} ${m ? m.time.toFixed(3).padStart(6) : '     –'}`;
+        cell.textContent = m ? m.time.toFixed(3) : '–';
         Object.assign(cell.style, {
             padding: '1px 4px',
             borderRadius: '3px',
@@ -224,10 +256,62 @@ function sectorRows(view: SectorView): HTMLDivElement {
     return box;
 }
 
+// The WR lap's S1 / S2 / S3 times, in neutral boxes.
+function wrSectorRow(times: number[]): HTMLDivElement {
+    const box = document.createElement('div');
+    Object.assign(box.style, { display: 'flex', gap: '6px', margin: '3px 0 4px 24px', whiteSpace: 'normal' });
+    times.forEach((t, i) => {
+        const cell = document.createElement('span');
+        cell.textContent = t.toFixed(3);
+        Object.assign(cell.style, { flex: '1', textAlign: 'center', padding: '1px 4px', borderRadius: '3px', backgroundColor: '#3a3a3a', whiteSpace: 'pre' });
+        box.appendChild(cell);
+    });
+    return box;
+}
+
+// The session best's S1 / S2 / S3 against the WR: each box its time in
+// its colour (`wr` faster than the WR's sector — the white bar —, purple
+// equal, yellow slower; grey without a WR; no gap shown), over that
+// sector's mini-sectors coloured the same way.
+function sessionSectorRows(sectors: RecordSectors): HTMLDivElement {
+    const box = document.createElement('div');
+    Object.assign(box.style, { display: 'flex', gap: '6px', margin: '3px 0 4px 24px', whiteSpace: 'normal' });
+    let k = 0;
+    sectors.mains.forEach((m, i) => {
+        const column = document.createElement('div');
+        Object.assign(column.style, { display: 'flex', flexDirection: 'column', gap: '3px', flex: '1' });
+        const cell = document.createElement('span');
+        cell.textContent = m.time.toFixed(3);
+        Object.assign(cell.style, {
+            textAlign: 'center', padding: '1px 4px', borderRadius: '3px', whiteSpace: 'pre',
+            color: m.colour ? '#111' : 'white',
+            backgroundColor: m.colour ? SECTOR_COLORS[m.colour] : '#3a3a3a',
+            boxShadow: m.colour === 'wr' ? 'inset 0 -3px 0 #fff' : 'none',
+        });
+        cell.title = m.colour === 'wr' ? 'faster than the WR' : m.colour === 'purple' ? 'equal to the WR' : m.colour === 'yellow' ? 'slower than the WR' : 'no WR to compare';
+        const strip = document.createElement('div');
+        Object.assign(strip.style, { display: 'flex', gap: '1px' });
+        for (let j = 0; j < sectors.miniCounts[i]; j++, k++) {
+            const c = sectors.minis[k];
+            const block = document.createElement('span');
+            Object.assign(block.style, {
+                flex: '1', height: '8px', borderRadius: '1px',
+                backgroundColor: c ? SECTOR_COLORS[c] : SECTOR_NONE,
+                boxShadow: c === 'wr' ? 'inset 0 -2px 0 #fff' : 'none',
+            });
+            strip.appendChild(block);
+        }
+        column.append(cell, strip);
+        box.appendChild(column);
+    });
+    return box;
+}
+
 // A lap record, F1 style (WR and session alike): a white label, dark text
 // (WR with a dark WR bar under it), the time, the CAR in caps + its
 // client; "–" dimmed when there's none.
-function recordRow(label: string, record: { name: string; client: string; lapTime: number } | null, wr: boolean): HTMLDivElement {
+// `open`: its sectors shown (▾) / hidden (▸); null = none to show.
+function recordRow(label: string, record: { name: string; client: string; lapTime: number } | null, wr: boolean, open: boolean | null): HTMLDivElement {
     const row = document.createElement('div');
     Object.assign(row.style, {
         display: 'flex', alignItems: 'center', gap: '6px',
@@ -248,7 +332,10 @@ function recordRow(label: string, record: { name: string; client: string; lapTim
     const time = document.createElement('span');
     time.textContent = record ? formatLap(record.lapTime) : '–';
     time.style.fontWeight = 'bold';
-    row.append(chip, time);
+    const marker = document.createElement('span');
+    marker.textContent = open === null ? ' ' : open ? '▾' : '▸';
+    marker.style.width = '1ch';
+    row.append(marker, chip, time);
     if (record) {
         const name = document.createElement('span');
         name.textContent = record.name.toUpperCase();
@@ -280,5 +367,22 @@ function writeOpen(open: boolean): void {
         localStorage.setItem(OPEN_KEY, String(open));
     } catch {
         // no storage (private window): open / closed just isn't remembered
+    }
+}
+
+function readFlag(key: string, fallback: boolean): boolean {
+    try {
+        const v = localStorage.getItem(key);
+        return v === null ? fallback : v === 'true';
+    } catch {
+        return fallback;
+    }
+}
+
+function writeFlag(key: string, value: boolean): void {
+    try {
+        localStorage.setItem(key, String(value));
+    } catch {
+        // no storage (private window): not remembered
     }
 }

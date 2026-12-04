@@ -598,7 +598,7 @@ under the box / block (WR pace in the delta: the value underlined).
   (`Viewer.timesSent`); `wr` null = none yet, left out in a fast lobby.
   The App only draws it (`FastestLaps`, F1 style: white "WR" label (dark
   text, a dark WR bar under it) + white "SESSION" label, m:ss.mmm, CAR in caps
-  + client; both rows alike), while the frame's followed stage + kart match. Hidden in Player mode
+  + client; both rows alike; click a row → its sectors under it, each on its own, remembered in localStorage: WR = its S1–S3 times in grey boxes; SESSION = the session best's S1–S3 + minis against the WR lap — `wr` faster (white bar), purple equal, yellow slower, grey without a WR; `evt:view/times.wrSectors` / `sessionSectors` (RecordSectors), worked out by the server, `sectorTimes.ts` wrSectorTimes / sessionSectors), while the frame's followed stage + kart match. Hidden in Player mode
 - Live delta (`formulai/lapSplits.ts` SplitRecorder): split times = a
   lap's time at every 1/1000 of it (`Player.lapDistance`), sampled after
   every step, a fresh list per lap / restart / stage. The session best

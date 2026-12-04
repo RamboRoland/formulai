@@ -1,6 +1,6 @@
 import type { Player } from '../game/Player';
 import type { Track } from '../game/tracks/Track';
-import type { SectorColour, SectorTime, SectorView } from '../protocol';
+import type { RecordSectors, SectorColour, SectorTime, SectorView } from '../protocol';
 import { SPLIT_POINTS, type Splits } from './lapSplits';
 
 // Sector times and their F1 colours, read from the split times (the lap's
@@ -113,6 +113,29 @@ export class SectorTimer {
         if (!best) map.set(key, best = { minis: [], mains: [] });
         return best;
     }
+}
+
+// A record lap's sectors: the WR's S1–S3 times, and the session best's
+// against the WR (viewers open them on the record rows).
+export function wrSectorTimes(track: Track, wr: Splits | null): number[] | null {
+    if (!wr) return null;
+    const ends = endsOf(track);
+    const times = [0, 1, 2].map(i => span(wr, i === 0 ? 0 : ends.mains[i - 1], ends.mains[i]));
+    return times.every((t): t is number => t !== null) ? times : null;
+}
+
+export function sessionSectors(track: Track, best: Splits | null, wr: Splits | null): RecordSectors | null {
+    if (!best) return null;
+    const ends = endsOf(track);
+    const versus = (start: number, end: number) => {
+        const time = span(best, start, end)!;
+        const reference = span(wr, start, end);
+        const colour: SectorColour | null = reference === null ? null : time < reference ? 'wr' : time === reference ? 'purple' : 'yellow';
+        return { time, colour };
+    };
+    const mains = [0, 1, 2].map(i => versus(i === 0 ? 0 : ends.mains[i - 1], ends.mains[i]));
+    const minis = ends.minis.map((end, i) => versus(i === 0 ? 0 : ends.minis[i - 1], end).colour);
+    return { mains, minis, miniCounts: ends.counts };
 }
 
 // The time (s, ms) from split `start` to split `end`; null without them.
