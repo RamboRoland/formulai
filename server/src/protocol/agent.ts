@@ -80,8 +80,10 @@ export type ReqAgentNextStage = Envelope<'req:agent', 'nextStage', { completed: 
 // as in join): the agent's new interval from then on (a rejoin without
 // stateMs keeps it) — set only when a listed car was paused; a bad one →
 // evt:system/error and nothing resumes. `inputDelay` (optional, as in
-// join) the same way. Pausing drops a car's controls still waiting for
-// their tick. Fast training: still answer every tick (all cars paused →
+// join) the same way. Input delay: pausing keeps a car's controls still
+// waiting for their tick (answers to states from before the pause too;
+// later ones are ignored for it); the resume moves them on by the paused
+// ticks (a different inputDelay drops them instead). Fast training: still answer every tick (all cars paused →
 // cars: []).
 export type ReqAgentPause = Envelope<'req:agent', 'pause', { carIds: string[] }>;
 export type ReqAgentResume = Envelope<'req:agent', 'resume', { carIds: string[]; stateMs?: number; inputDelay?: number }>;

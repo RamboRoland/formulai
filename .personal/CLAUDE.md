@@ -181,7 +181,11 @@ bucket) is kept but not the way in any more.
   (`Owner.queue`, set by `applyDueControls` in `stepped`); that tick now →
   set at once; past → at once + `late`; a tick not in `Owner.sentAt`
   (cleared at a tick-base change, kept 5 s) → at once, untimed. Restart /
-  nextStage / pause drop the cars' queue; nextStage with a delay also sets
+  nextStage drop the cars' queue; pause keeps it (`Owner.pausedAt`,
+  2026-12-04, plan `.claude/tasks/pause-keeps-queue.md`: nothing applied
+  while paused, answers to states from before the pause queued, later
+  ones ignored for the car; resume → due + the paused ticks, a different
+  inputDelay → the paused cars' queue dropped); nextStage with a delay also sets
   the moved cars idle (restart: the agent sends `controls` in it). Every state carries `timing {
   rttMs, late }` (sentAt → the answer). Fast lobbies: none of it
   A client that reads slower than the server sends (`FormulaiServer.send`,
@@ -693,8 +697,8 @@ Stage flow:
   { carIds, stateMs?, inputDelay? }` (2026-12-03): a new interval / input
   delay (agents resync after a latency check while paused) — validated as
   in join (bad → evt:system/error, nothing resumes), set only when a car
-  resumed, kept in the token's record for a rejoin. Pause drops the cars'
-  queued controls. Fast lockstep unchanged
+  resumed, kept in the token's record for a rejoin. Pause keeps the cars'
+  queued controls (moved on by the paused ticks at the resume). Fast lockstep unchanged
   (all paused → `cars: []`, still answered). `RenderCar.paused` → the
   App draws the body grey (`Scene3D`, `PAUSED_CAR_COLOR`); a viewer
   following a client skips paused cars like crashed ones.
