@@ -40,7 +40,7 @@ join, default 150 ms).
 4. Restart = `req:agent/restart { cars: [{ carId }] }` (no `restart` flag in
    the controls any more); next stage = `req:agent/nextStage { completed }`.
 
-Reading the car data (rays, speed, checkpoints, metres …) doesn't change.
+Reading the car data (rays, speed, sector lines, metres …) doesn't change.
 
 ---
 
@@ -435,13 +435,18 @@ gets `res:lobby/createError` — run fast training against a local server
         name: string;     // track file, e.g. "Torslanda"
         layout: string;   // layout in that track, e.g. "Training 1"
         loop: boolean;    // true = loop, false = one-way (see "Tracks and layouts")
-        totalCheckpoints: number;
-        currentCheckpoint: number; // next checkpoint to cross; loop: back to 1 each new lap; stage completed: stays at totalCheckpoints
+        sector: number;            // the main sector the car is in: 1, 2 or 3 (S1 / S2 / S3, set per layout; without them the
+                                   // lap in thirds by distance); 0 before the start line; 3 once the stage is completed
+        totalSectorLines: number;  // the sector lines (route + lap check, many per layout; were called checkpoints)
+        currentSectorLine: number; // the next sector line to cross; 0 = before the start line; loop: back to 1 each new lap;
+                                   // stage completed: stays at totalSectorLines
+        totalCheckpoints: number;  // OLD name of totalSectorLines (same value), removed once you've switched
+        currentCheckpoint: number; // OLD name of currentSectorLine (same value)
         laps: number;          // laps the current stage requires (fixed for the stage)
         completedLaps: number; // laps done in the current stage; stage done when >= laps
         completedMeters: number; // metres this stage from the spawn (lead-in from the car's start grid box to the start line
                                  // along the road, then the centreline; car centre);
-                                 // every tick, only goes up, can't pass the next checkpoint until crossed;
+                                 // every tick, only goes up, can't pass the next sector line until crossed;
                                  // lead-in + full distance when completed; 0 on restart / new stage;
                                  // after a random restart (§6) the lead-in is the road from where it starts on to the start line
         lapDistance: number;   // 0–1 (4 decimals), share of the current lap left: 1 until past the start line, then only goes down;
@@ -467,7 +472,7 @@ gets `res:lobby/createError` — run fast training against a local server
 req:agent/restart  { cars: [{ carId: "<carId>", startPosition?: "grid" | "random", startSpeed?: 0..1,
                              controls?: { forward, backward, steering, brake } }, …] }
 ```
-- Restarts **only the listed cars that are yours**: laps, checkpoints, lap
+- Restarts **only the listed cars that are yours**: laps, sector lines, lap
   times, metres → 0. Other ids are ignored; nobody else is touched; a car
   listed twice → the last entry.
 - `startPosition` (per car):
@@ -477,7 +482,7 @@ req:agent/restart  { cars: [{ carId: "<carId>", startPosition?: "grid" | "random
     never in a tyre wall), pointed in the direction of travel. **Loop
     layouts only**; on a one-way layout the car goes to its grid box
     (the start line would be behind it: it could never finish).
-    Checkpoints, laps and the lap clock count from when the car crosses
+    Sector lines, laps and the lap clock count from when the car crosses
     the start line (until then they stay at 0 and `lapDistance` stays 1).
     `completedMeters` counts as always: from 0 where the car starts,
     along the road (on to the start line = its lead-in, then the lap)

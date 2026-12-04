@@ -1,7 +1,7 @@
 # Vector Tracks — Design Spec
 
 Move Formulai tracks from PNG + pixel-sampled collision to a vector data model
-built from a centerline. Authoring tool becomes a tabbed editor; the checkpoint
+built from a centerline. Authoring tool becomes a tabbed editor; the sector line
 tab is the current `TrackEditorView` logic.
 
 ## Goal
@@ -69,17 +69,17 @@ type TrackPath = {
     closed: boolean;                 // true = last anchor connects back to the first
 };
 
-type Checkpoint = {
+type SectorLine = {
     // World position. Always re-projected onto ITS path's current
-    // centerline when used, so checkpoints follow the track when anchors are
-    // edited. The checkpoint LINE runs from that point straight across the
+    // centerline when used, so sector lines follow the track when anchors are
+    // edited. The sectorLine LINE runs from that point straight across the
     // track (perpendicular to the direction of travel) out to the OUTLINE —
     // or a tyre wall — on both sides (fallback without an outline: ±halfWidth).
     pos: Vector;
     path: string;                    // id of the path it sits on
     dir: 1 | -1;                     // travel direction: 1 = the path's anchor order
     // Exactly one start and exactly one finish per LAYOUT; may be the same
-    // checkpoint (= loop layout).
+    // sectorLine (= loop layout).
     isStart?: boolean;
     isFinish?: boolean;
 };
@@ -88,11 +88,11 @@ type Checkpoint = {
 // shape as the outline). Per layout — see "Tyre walls".
 type TyreWall = { nodes: OutlineNode[] };   // ≥ 2 nodes
 
-// One checkpoint setup on a track. A track has one or more layouts.
+// One sectorLine setup on a track. A track has one or more layouts.
 type Layout = {
     id: string;                      // stable key, e.g. "full", "short"
     name: string;                    // shown in dropdowns
-    checkpoints: Checkpoint[];       // array order IS the lap order (start first)
+    sectorLines: SectorLine[];       // array order IS the lap order (start first); old files: `checkpoints` (still read)
     expectedLapTimes: Record<string, number>; // per car class, per layout
     walls?: TyreWall[];              // roads this layout closes off (omitted = none)
     gridSlots?: number;              // start grid boxes, ≥ 2 (omitted = 2)
@@ -111,7 +111,7 @@ type GridSettings = {
 };
 
 type VectorTrack = {
-    // The geometry is SHARED by every layout; layouts differ in checkpoints
+    // The geometry is SHARED by every layout; layouts differ in sector lines
     // (route + direction), lap times and tyre walls.
     paths: TrackPath[];              // ≥ 1; the first loop is the "main" path
     layouts: Layout[];
@@ -120,9 +120,9 @@ type VectorTrack = {
     // game draws, collides with and casts rays against. Missing = not
     // raceable (Publish requires it).
     outline?: OutlineRing[];
-    // Car spawn is derived per layout from its START checkpoint:
-    //   startPosition = start checkpoint, projected onto its path
-    //   startAngle    = that path's direction there × the checkpoint's `dir`
+    // Car spawn is derived per layout from its START sectorLine:
+    //   startPosition = start sectorLine, projected onto its path
+    //   startAngle    = that path's direction there × the sectorLine's `dir`
     // Not stored.
 };
 ```
@@ -130,7 +130,7 @@ type VectorTrack = {
 ### Centerline + outline
 
 - **The centerlines (paths) are the authoring source**: anchors, beziers,
-  per-anchor width (one slider per anchor). Checkpoints and spawn are
+  per-anchor width (one slider per anchor). Sector lines and spawn are
   projected onto them.
 - **The outline is the driving surface**: generated from all paths
   with one click, then stored and fine-tunable by hand. Editing anchors
@@ -142,7 +142,7 @@ type VectorTrack = {
 A track is one or more **paths**: the main loop plus open **connector
 roads** (real venues with cut-throughs). Track tab path bar: picker
 ("1 · Loop", "2 · Road"), **New road**, **Make loop / Make road**, **Delete
-path** (also removes the checkpoints on it, after a confirm). Only the
+path** (also removes the sector lines on it, after a confirm). Only the
 selected path is editable; the others are drawn faded (click one to switch).
 
 - **Junctions**: a road's first/last anchor snaps onto another path's
@@ -152,59 +152,59 @@ selected path is editable; the others are drawn faded (click one to switch).
 - **Outline**: every path adds its pieces (open paths: no closing segment,
   round discs at the ends) and one Clipper union merges them, so roads
   join cleanly; junction corners come out sharp (fine-tune by hand).
-- **Routes are implicit**: a layout's route is its checkpoints (which path,
+- **Routes are implicit**: a layout's route is its sector lines (which path,
   which order, which direction) plus its tyre walls. No junction graph.
 - Helpers: `vector/paths.ts` (`flattenPaths`, `projectOntoPath`,
   `projectOntoNearestPath`).
 
-### Checkpoints
+### Sector lines
 
-Checkpoints are stored independently from anchors and can sit anywhere on
+Sector lines are stored independently from anchors and can sit anywhere on
 any path. Authoring (Layout tab):
 
-- **Place**: "Add Checkpoint" mode; click the track → the checkpoint snaps to
+- **Place**: "Add sector line" mode; click the track → the sector line snaps to
   the nearest point of the NEAREST path. A ghost preview (number + arrow)
-  follows the cursor. It is inserted right after the selected checkpoint
+  follows the cursor. It is inserted right after the selected sector line
   (none selected: end of the lap — on a one-way layout just before the
   finish) and becomes the selection, so clicks chain in order.
 - **Storage**: a world position + path id + `dir`, re-projected onto that
   path on every use. Survives anchor edits, inserts and deletes.
 - **Order**: EXPLICIT — the list order is the lap order, #1 = start. ▲▼ in
   the list reorder (the start stays #1). "Set as Start" rotates the list to
-  that checkpoint (keeps a loop's order).
-- **Direction**: per checkpoint (`dir`), shown as an arrow on every
-  checkpoint. A new one takes the previous checkpoint's `dir` on the same
+  that sector line (keeps a loop's order).
+- **Direction**: per sector line (`dir`), shown as an arrow on every
+  sector line. A new one takes the previous sector line's `dir` on the same
   path; on another path, the way along it that points away from the
-  previous checkpoint. **F** (or "Flip direction") flips the selected one.
-- **Start / finish**: exactly one of each (flags). First checkpoint placed is
+  previous sector line. **F** (or "Flip direction") flips the selected one.
+- **Start / finish**: exactly one of each (flags). First sector line placed is
   both. Set via the inspector ("Set as Start" / "Set as Finish").
 - **Loop vs one-way** is DERIVED: start === finish → loop; otherwise
   one-way (start → finish, one run). No separate `isLoop` setting. Lap count
   is a session setting (`stageLaps`), not part of the track: a loop layout
   can be raced for one or many laps; a one-way layout is always one run.
-- **Unused**: on a one-way layout, checkpoints after the finish in the list
+- **Unused**: on a one-way layout, sector lines after the finish in the list
   are kept but shown dimmed and dropped on export (the engine needs index 0
   = start and, one-way, last = finish).
 - **Edit**: select by clicking the line, drag along its own path,
-  Delete/Backspace removes. Deleting the start promotes the next checkpoint;
+  Delete/Backspace removes. Deleting the start promotes the next sector line;
   deleting the finish makes the start the finish too (loop).
 
-Checkpoint-pass test: "did the car's front point cross the line segment
-spanning the checkpoint's two edge points" — same math as the old pixel
-tracks; the edge points are where the checkpoint line meets the outline
-(`checkpointEnds`, shared by the editor and the game).
+Sector-line pass test: "did the car's front point cross the line segment
+spanning the sector line's two edge points" — same math as the old pixel
+tracks; the edge points are where the sector line meets the outline
+(`sectorLineEnds`, shared by the editor and the game).
 
 ### Layouts
 
 One track (shared geometry) can have many **layouts**. Each layout is one
-setup: its own checkpoints (route, order, direction, start/finish), its own
+setup: its own sector lines (route, order, direction, start/finish), its own
 expected lap times and its own tyre walls. Mirrors real karting venues that
 run several configurations on the same tarmac.
 
-- **Direction** lives on the checkpoints (`dir`); the geometry is never
+- **Direction** lives on the sector lines (`dir`); the geometry is never
   modified. A reversed direction is simply another layout.
 - **Layout bar** (Layout tab): picker, **Add**, **Duplicate** (copy as-is —
-  checkpoints, lap times, walls), **Reverse** (loop layouts, in place: start
+  sector lines, lap times, walls), **Reverse** (loop layouts, in place: start
   stays first, the rest in reverse order, every `dir` flipped, lap times
   reset to 0 since they differ per direction), **Rename**, **Delete**.
 - **Racing**: a session/race picks a track AND a layout. Dropdowns list one
@@ -224,7 +224,7 @@ hand-tuned once).
   polygon. Drawn as touching tyres (`tyreCenters`, `drawTyreWalls`).
 - **Runtime**: `TrackGeometry(rings, walls)` folds them in: inside a wall =
   off track, rays and edge crossings stop at them, so car collision, the AI
-  rays and checkpoint lines all respect walls. Only the raced layout's
+  rays and sector lines all respect walls. Only the raced layout's
   walls exist in its `Track`.
 - **Editor** (Layout tab, `editorTabs/TyreWallEditor.ts`): "Add Tyre Wall" —
   click bend points (grid snap, Shift = free); Enter / double-click / Esc
@@ -238,7 +238,7 @@ hand-tuned once).
 ### Start grid
 
 Boxes behind the start line, in two columns, following the road backwards
-along the start checkpoint's path (`vector/grid.ts`; may sit in a curve).
+along the start sector line's path (`vector/grid.ts`; may sit in a curve).
 Spacing + box size per track (`grid`), number of boxes + pole side per
 layout. One road function (`startRoad`) gives the spawn boxes
 (`gridSlots`) and the painted lines (`gridLines`: front straight across,
@@ -303,14 +303,14 @@ polyline gave thousands of curves — fitting the smooth edge fixed both.)
 
 - **Flattened centerlines** (`flatten.ts`, `paths.ts`): 40 steps per bezier
   segment, each flat point with tangent, eased halfWidth, arc-length (open
-  paths: no closing segment, one-sided end tangents). Used for checkpoint
+  paths: no closing segment, one-sided end tangents). Used for sector line
   projection and spawn.
 - **Outline geometry** (`outlineShape.ts` → `geometry.ts`): the stored
   outline flattened to polylines within 0.1 px (Wang's formula per curve),
   edges bucketed in a uniform 64 px grid, plus the layout's tyre walls
   (flattened the same way). Answers on-track, ray distance and
   segment-crosses-edge queries looking only at nearby edges.
-- **Checkpoint lines**, **bounds**, **spawn** (see `Track.ts`).
+- **Sector lines**, **bounds**, **spawn** (see `Track.ts`).
 
 Build cost: ~1 ms for Robin's track; nothing is rebuilt per frame.
 
@@ -331,13 +331,13 @@ Rough overlay regions (all `position: absolute`, non-interfering):
 - **Top strip** (top:0, inside the canvas, translucent): track picker +
   back-to-menu. (Tabs live OUTSIDE the viewport, not here.)
 - **Left tool column** (top:center, left:0): primary mode buttons for the
-  active tab (Add Checkpoint, Seed Anchors, Add Anchor, etc.).
+  active tab (Add sector line, Seed Anchors, Add Anchor, etc.).
 - **Right inspector panel** (top:center, right:0): context-sensitive to
-  the current selection (checkpoint number + remove; anchor halfWidth
+  the current selection (sector line number + remove; anchor halfWidth
   slider + remove; etc.). Hidden when nothing selected.
 - **Bottom-right controls** (bottom:0, right:0): zoom in/out + percentage,
   bounding-box toggle, grid toggle + grid-size input.
-- **Bottom-left list** (bottom:0, left:0): scrollable checkpoint/anchor
+- **Bottom-left list** (bottom:0, left:0): scrollable sector line/anchor
   list, collapsible.
 
 All overlays are semi-transparent so the user can still see the track
@@ -394,7 +394,7 @@ scale factor.
 - "Remove background" button.
 
 **Z-order:** background renders BELOW the grid so grid lines stay visible
-as a scale reference while tracing. Anchors + checkpoints render on top of
+as a scale reference while tracing. Anchors + sector lines render on top of
 both.
 
 ### Persistence — embedded in the track JSON
@@ -446,7 +446,7 @@ Sensible defaults by unit (all equal when converted):
 
 **Behavior:**
 - When `snapEnabled`, all placement and drag operations (anchors, bezier
-  control points, checkpoints) round the cursor's track-space coordinates
+  control points, sector lines) round the cursor's track-space coordinates
   to the nearest grid intersection: `x = round(x / gridSize) * gridSize`.
 - Grid is in **world/track space**, not screen space — it stays aligned
   with the track as the user pans and zooms.
@@ -484,7 +484,7 @@ override (anchors always snap, controls only when a modifier is held).
 **Editor** (`TrackBandRenderer`): union of a disc per flat centerline point
 + a tapered quad per flat segment (all paths, nonzero fill),
 semi-transparent fill with an edge ring. When a track has an outline, the
-Layout tab draws the surface from the outline instead (so checkpoint lines
+Layout tab draws the surface from the outline instead (so sector lines
 end at the drawn edge), plus the active layout's tyre walls.
 
 **Game** (`Track.draw(ctx, zoom, showDebug)`, called by `Renderer` —
@@ -497,13 +497,13 @@ isometric; the 3D views build geometry instead, see below):
 - 3D views (chase / cockpit / orbit / free): no texture — asphalt mesh
   (`engine/trackGround.ts`), paint as strips + quads (`Track.paintStrips` /
   `paintQuads`, `engine/paintStrips.ts`; the edge strip also covers 5 cm of
-  grass), tyre walls as stacked 3D tyres (`Track.tyres`). Checkpoint lines
+  grass), tyre walls as stacked 3D tyres (`Track.tyres`). Sector lines
   aren't shown there.
-- Every checkpoint as a faint white line.
+- Every sector line as a faint white line.
 - Start and finish as two-row checkered strips (0.5 m squares, second row
   staggered by one square; `checkered.ts`, shared with the editor). On a
   loop they're the same line → one strip.
-- Debug toggle ("Show Bounding Box"): checkpoint numbers, rays, car corners.
+- Debug toggle ("Show Bounding Box"): sector line numbers, rays, car corners.
 - Other line widths divide by zoom so they stay constant on screen. Default camera
   zoom 0.6 (≈ 70 m across the 1000 px view).
 
@@ -545,9 +545,9 @@ auto-discovers it on next reload). See "Saving and publishing".
 
 Build log and verification: `.claude/tasks/vector-runtime-stage2.md`.
 - Outline authoring (O1–O4): data + format, generation, Outline tab, publish
-  requires an outline, checkpoint lines reach the outline.
+  requires an outline, sector lines reach the outline.
 - Runtime (R1–R7): geometry from the stored outline, Track wiring (collision,
-  rays, checkpoint lines, bounds, spawn), game render, engine collision +
+  rays, sector lines, bounds, spawn), game render, engine collision +
   rays, bounds-based views, pixel code deleted, end-to-end tests (loop,
   reversed loop, one-way, AI over WebSocket).
 
@@ -558,7 +558,7 @@ Build log and verification: `.claude/tasks/vector-runtime-stage2.md`.
 2. **Anchor spacing hints**: suggest adding anchors where consecutive bezier
    segments diverge a lot from their chord.
 3. **Adaptive centerline flattening**: 40 fixed steps per segment is more
-   than straights need; fine for now (only checkpoints/spawn/editor use it).
+   than straights need; fine for now (only sector lines/spawn/editor use it).
 4. **Session picker**: sessions are JSON files now (`app/assets/sessions/`), so
    any track can be raced by listing it in a session file. Single player and
    AI mode still use the default session (no picker in the UI yet).
@@ -580,7 +580,7 @@ app/
 │   └── editorTabs/
 │       ├── TrackTab.ts            # Paths (loop + roads): anchors, beziers, widths
 │       ├── OutlineTab.ts          # Generate + hand-tune the outline
-│       ├── CheckpointsTab.ts      # "Layout" tab: layouts + checkpoints
+│       ├── SectorsTab.ts      # "Layout" tab: layouts + sectorLines
 │       ├── TyreWallEditor.ts      # Tyre walls (used by the Layout tab)
 │       └── TrackBandRenderer.ts   # Editor band render
 ├── tracks/
@@ -593,7 +593,7 @@ app/
 │       ├── project.ts / layout.ts # Projection; start/finish, lap order, unused
 │       ├── outline.ts             # Outline GENERATION (editor; Clipper)
 │       ├── fitCurves.ts           # Bezier fitting (Schneider)
-│       ├── outlineShape.ts        # Stored outline → geometry, path, checkpoint ends (runtime)
+│       ├── outlineShape.ts        # Stored outline → geometry, path, sectorLine ends (runtime)
 │       ├── geometry.ts            # On-track / rays / edge crossings (grid + walls)
 │       ├── tyreWalls.ts           # Tyre-wall collision (capsules) + drawing
 │       └── checkered.ts           # Two-row checkered strip
@@ -643,7 +643,7 @@ constant becomes user-visible (grid units, halfWidth input in meters).
 **Not changed:**
 - `fromKmhToPixels` + `fromPixelsToKmh` function signatures stay. Behavior
   changes transparently via the constant.
-- Collision math, checkpoint pixel positions, ray lengths — all values
+- Collision math, sector line pixel positions, ray lengths — all values
   stored as pixels keep their pixel meaning. Only the per-meter
   interpretation shifts.
 
@@ -727,18 +727,18 @@ type TrackJSON = {
 
 `isLoop` is no longer stored — it's derived per layout (start === finish).
 `expectedLapTimes` moved from the track onto each layout. `finishLineDirection`
-is dropped — direction of travel comes from the checkpoints (`dir`).
+is dropped — direction of travel comes from the sector lines (`dir`).
 
 `app/tracks/serialize.ts` is the only code that knows this format:
 `serializeTrack` (editor state → JSON: per layout normalizes start/finish,
-writes checkpoints in list order with start first, drops unused ones, fills
+writes sector lines in list order with start first, drops unused ones, fills
 missing lap times with 0, writes `walls` only when there are any, rounds
 coordinates — anchors, outline, walls — to 0.01 px) and `deserializeTrack`
 (JSON → real `Vector`s, readable errors on malformed files: paths, unknown
-checkpoint path / bad `dir`, outline per ring/node, walls per wall/node).
+sector line path / bad `dir`, outline per ring/node, walls per wall/node).
 
 **Older files load in memory** (never rewritten until Robin re-saves):
-`vector.anchors` → one closed path `path-1`; a layout whose checkpoints
+`vector.anchors` → one closed path `path-1`; a layout whose sector lines
 have no `path` → all on the main path, file order kept, `dir` = −1 if the
 layout was a loop with `reversed: true`, else 1. Proven identical racing on
 every existing file (lines, order, spawn, heading).
@@ -746,8 +746,8 @@ every existing file (lines, order, spawn, heading).
 Everything derived at track load (per selected layout) — see "Derived
 structures": outline geometry (with the layout's walls), `bounds`
 (`trackWidth` / `trackHeight` = its size; vector tracks can have negative
-coordinates), checkpoint lines, `startPosition` / `startAngle` (start
-checkpoint's path tangent × its `dir`).
+coordinates), sector lines, `startPosition` / `startAngle` (start
+sector line's path tangent × its `dir`).
 
 ### Discovery
 
@@ -791,7 +791,7 @@ Vite store `/__tracks` on 2026-11-02.)
   asks for the name (`GoKartTrackSix`: capital first, letters/digits, unique
   across drafts and published) and display name (defaults to a prettified
   name). The name is fixed after that.
-- **Publish** — needs a path with ≥ 2 anchors and a checkpoint on every layout. Writes
+- **Publish** — needs a path with ≥ 2 anchors and a sector line on every layout. Writes
   the published `<stem>.json` on the server, then deletes the draft (only
   after the write succeeded). Asks before overwriting a published file this
   session didn't open. New lobbies race it at once; running lobbies keep the
@@ -841,7 +841,7 @@ sequencing.
   level fits **3000 world-pixels (= 125 m at 24 px/m)** of width across the
   viewport, preserving roughly today's field of view after the scale flip.
   Runtime dimensions are the authored content's bounding box + margin.
-- **Checkpoints tab in the new layout**: full rebuild in the overlay style
+- **Sector lines tab in the new layout**: full rebuild in the overlay style
   (not a lift-and-shift of the current sidebar). Logic is preserved; UI
   moves to left-column mode buttons + right inspector + bottom-left list.
 - **Default halfWidth**: 96 px = 4 m (at the new 24 px/m scale). Produces
@@ -851,28 +851,28 @@ sequencing.
 - **Outline**: stored per track (bezier rings), generated only on a button
   click (Outline tab), hand-tunable, shared by every layout. The game uses
   it (plus the layout's tyre walls) for the surface, collision, rays and
-  bounds; the paths only for checkpoint projection and spawn. Fitting tolerance 0.25 px. Publish
+  bounds; the paths only for sector line projection and spawn. Fitting tolerance 0.25 px. Publish
   requires an outline; an out-of-date one still publishes.
-- **Checkpoint lines** reach the outline (editor and game, same code).
+- **Sector lines** reach the outline (editor and game, same code).
 - **Start / finish look**: both drawn as two-row checkered strips (one strip
-  when they coincide on a loop); other checkpoints as faint white lines;
+  when they coincide on a loop); other sector lines as faint white lines;
   numbers only in debug.
 - **Car size**: real-world — e.g. HyrkartCentralen 1.95 × 1.38 m on an
   8 m track. Default racing zoom 0.6.
 - **Anchor insertion**: click on the rendered centerline between two
   anchors inserts a new anchor at that point and splits the segment.
   Standard path-editor behavior.
-- **Car spawn**: derived per layout from its START checkpoint: centered
+- **Car spawn**: derived per layout from its START sector line: centered
   across the track, front bumper 1 m behind the start line, facing the
-  direction of travel (the start checkpoint's `dir`). No separate spawn
+  direction of travel (the start sector line's `dir`). No separate spawn
   marker; move or re-assign the start to move the spawn.
 - **Loop vs one-way**: per layout, start === finish → loop, otherwise
   one-way. Derived, never stored; no `isLoop` toggle anywhere.
 - **Layouts**: one track = shared geometry + one or more layouts.
-  Checkpoints (route, order, direction), expected lap times and tyre walls
+  Sector lines (route, order, direction), expected lap times and tyre walls
   are per layout. Races pick track + layout.
 - **Track network** (2026-10-13): several paths (loop + connector roads);
-  routes implicit (checkpoints + tyre walls, no junction graph); one shared
+  routes implicit (sector lines + tyre walls, no junction graph); one shared
   outline per track (walls close roads per layout, so the outline is
   hand-tuned once and closed roads stay visible like at the real venue).
   Tyre 0.6 m, collides as a smooth band.
