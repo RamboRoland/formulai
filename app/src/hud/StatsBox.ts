@@ -15,7 +15,7 @@ export class StatsBox {
     private lapTimeEl: HTMLSpanElement;
     private stageTimeEl: HTMLSpanElement;
     private lapsEl: HTMLSpanElement;
-    private checkpointEl: HTMLSpanElement;
+    private sectorEl: HTMLSpanElement;
 
     public constructor() {
         this.rootEl = document.createElement('div');
@@ -44,7 +44,7 @@ export class StatsBox {
         this.lapTimeEl = this.appendRow('Lap: ');
         this.stageTimeEl = this.appendRow('Stage: ');
         this.lapsEl = this.appendRow('Laps Completed: ');
-        this.checkpointEl = this.appendRow('Checkpoint: ');
+        this.sectorEl = this.appendRow('Sector: ');
     }
 
     public mount(parent: HTMLElement): void {
@@ -60,12 +60,12 @@ export class StatsBox {
         this.lapTimeEl.textContent = `${snap.lapTime.toFixed(1)}s`;
         this.stageTimeEl.textContent = `${snap.stageTime.toFixed(1)}s`;
         this.lapsEl.textContent = String(snap.completedLaps);
-        this.checkpointEl.textContent = `${snap.currentCheckpoint}/${snap.totalCheckpoints}`;
+        this.sectorEl.textContent = snap.sector > 0 ? `${snap.sector}/3` : "–";
     }
 
     // No car to show: every value a dash.
     public clear(): void {
-        for (const el of [this.speedEl, this.angleEl, this.positionEl, this.statusEl, this.lapTimeEl, this.stageTimeEl, this.lapsEl, this.checkpointEl]) {
+        for (const el of [this.speedEl, this.angleEl, this.positionEl, this.statusEl, this.lapTimeEl, this.stageTimeEl, this.lapsEl, this.sectorEl]) {
             el.textContent = '–';
         }
         this.statusRowEl.style.color = '';

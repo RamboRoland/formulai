@@ -637,17 +637,17 @@ export class TrackTab implements EditorTab {
         }));
         bar.appendChild(barButton('Delete path', state.paths.length <= 1, () => {
             if (state.paths.length <= 1) return;
-            // Checkpoints on this path (any layout) go with it — they'd point
+            // Sector lines on this path (any layout) go with it — they'd point
             // at a path that no longer exists.
-            const onPath = state.layouts.reduce((n, l) => n + l.checkpoints.filter(c => c.path === active.id).length, 0);
-            const cpText = onPath > 0 ? ` and ${onPath} checkpoint(s) on it` : '';
+            const onPath = state.layouts.reduce((n, l) => n + l.sectorLines.filter(c => c.path === active.id).length, 0);
+            const cpText = onPath > 0 ? ` and ${onPath} sector line(s) on it` : '';
             if ((active.anchors.length > 0 || onPath > 0)
                 && !window.confirm(`Delete path ${pathLabel(state, active)} with its ${active.anchors.length} anchor(s)${cpText}?`)) {
                 return;
             }
             for (const l of state.layouts) {
-                l.checkpoints = l.checkpoints.filter(c => c.path !== active.id);
-                normalizeStartFinish(l.checkpoints);
+                l.sectorLines = l.sectorLines.filter(c => c.path !== active.id);
+                normalizeStartFinish(l.sectorLines);
             }
             const i = state.paths.indexOf(active);
             state.paths.splice(i, 1);

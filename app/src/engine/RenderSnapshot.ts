@@ -17,8 +17,7 @@ export type CarStatsSnapshot = {
     hasCollision: boolean;
     lapTime: number;    // current lap's running time (sec)
     stageTime: number;  // total time in current stage (sec)
-    currentCheckpoint: number;
-    totalCheckpoints: number;
+    sector: number;     // main sector 1–3 (0 before the start line)
     completedLaps: number;
 };
 

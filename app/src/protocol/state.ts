@@ -13,7 +13,7 @@ export type GameState = {
         // km/h, same unit as speed (reverse is capped at -maxSpeed / 2).
         maxSpeed: number;
         // Car centre in world px (24 px = 1 m), same coordinates as the
-        // track and its checkpoints.
+        // track and its sector lines.
         x: number;
         y: number;
         // The car's 4 corners in world px, clockwise on screen (y down):
@@ -85,6 +85,17 @@ export type GameState = {
         // true = loop (laps over the start/finish line); false = one-way
         // (reaching the finish ends the stage).
         loop: boolean;
+        // The main sector the car is in: 1–3 (S1 / S2 / S3, placed per
+        // layout; thirds of the lap by distance when not), 0 before the
+        // start line, 3 once the stage is completed.
+        sector: number;
+        // The sector lines (route + lap check, many per layout): how many,
+        // and the next one to cross (0 = before the start line; loop: back
+        // to 1 each new lap; stage completed: stays at totalSectorLines).
+        totalSectorLines: number;
+        currentSectorLine: number;
+        // OLD names of the two above, same values, kept until the agents
+        // have switched (then removed).
         totalCheckpoints: number;
         currentCheckpoint: number;
         // Laps the current stage requires (session JSON); fixed for the stage.
@@ -95,7 +106,7 @@ export type GameState = {
         // Metres driven this stage (all laps) from the spawn, from the car
         // centre: the lead-in to the start line (lap 1 only), then along the
         // centreline. Updates every tick, only goes up, clamped at each next
-        // checkpoint until it's crossed. Stops at lead-in + the full distance
+        // sector line until it's crossed. Stops at lead-in + the full distance
         // when the stage is completed; 0 again on restart / a new stage.
         completedMeters: number;
         // Share of the current lap still to drive, 0–1 (4 decimals), built on

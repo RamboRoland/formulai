@@ -21,7 +21,7 @@ export function lapLength(flat: FlatPoint[]): number {
 // Closest point on the flattened centerline to (x, y). `closed` (default) =
 // a loop, so the closing segment (last → first) counts too; an open path
 // stops at its last point. Linear scan over the flat segments — fine for
-// editor use and per-checkpoint setup.
+// editor use and per-sector line setup.
 export function projectOntoCenterline(flat: FlatPoint[], x: number, y: number, closed: boolean = true): CenterlineProjection | null {
     const n = flat.length;
     if (n < 2) return null;

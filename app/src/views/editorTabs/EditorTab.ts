@@ -14,8 +14,8 @@ export type OverlaySlots = {
 };
 
 // In-memory authoring state shared across tabs. TrackTab mutates the shared
-// geometry (paths; it edits the ACTIVE path); CheckpointsTab mutates the
-// ACTIVE layout's checkpoints. Always holds at least one path and one layout.
+// geometry (paths; it edits the ACTIVE path); SectorsTab mutates the
+// ACTIVE layout's sector lines. Always holds at least one path and one layout.
 export type VectorTrackState = {
     paths: TrackPath[];
     activePathId: string;

@@ -1,5 +1,5 @@
 import { Vector } from '~/components/Vector';
-import { mainPath, type Anchor, type Checkpoint, type GridSettings, type Layout, type OutlineNode, type OutlineRing, type TrackJSON, type TrackPath, type TyreWall } from './types';
+import { mainPath, type Anchor, type SectorLine, type GridSettings, type Layout, type MainSectorLine, type OutlineNode, type OutlineRing, type TrackJSON, type TrackPath, type TyreWall } from './types';
 import { normalizeLapOrder, normalizeStartFinish } from './vector/layout';
 import { GRID_MIN_SLOTS } from './vector/grid';
 
@@ -23,8 +23,8 @@ export type TrackData = {
 export const CAR_CLASSES = ['HyrkartCentralen', 'Hyrkart270cc', 'Racingkart125cc'];
 
 // Editor state → TrackJSON. Never mutates the input. Per layout:
-// start/finish normalized, checkpoints written in list order (= lap order,
-// start first), unused checkpoints (past the finish on one-way) dropped.
+// start/finish normalized, sector lines written in list order (= lap order,
+// start first), unused sector lines (past the finish on one-way) dropped.
 // Coordinates rounded to 0.01 px.
 export function serializeTrack(data: TrackData): TrackJSON {
     const paths: TrackPath[] = data.paths.map(p => ({
@@ -40,7 +40,7 @@ export function serializeTrack(data: TrackData): TrackJSON {
     }));
 
     const layouts: Layout[] = data.layouts.map(l => {
-        const cps: Checkpoint[] = l.checkpoints.map(c => ({ ...c }));
+        const cps: SectorLine[] = l.sectorLines.map(c => ({ ...c }));
         normalizeStartFinish(cps);
         normalizeLapOrder(cps);
 
@@ -51,8 +51,8 @@ export function serializeTrack(data: TrackData): TrackJSON {
         const out: Layout = {
             id: l.id,
             name: l.name,
-            checkpoints: cps.map(c => {
-                const cp: Checkpoint = { pos: vec(c.pos), path: c.path, dir: c.dir };
+            sectorLines: cps.map(c => {
+                const cp: SectorLine = { pos: vec(c.pos), path: c.path, dir: c.dir };
                 if (c.isStart) cp.isStart = true;
                 if (c.isFinish) cp.isFinish = true;
                 return cp;
@@ -64,6 +64,7 @@ export function serializeTrack(data: TrackData): TrackJSON {
         if (walls.length > 0) out.walls = walls.map(w => ({ nodes: w.nodes.map(writeNode) }));
         if (l.gridSlots !== undefined) out.gridSlots = l.gridSlots;
         if (l.gridPole !== undefined) out.gridPole = l.gridPole;
+        if (l.mainSectorLines?.length) out.mainSectorLines = l.mainSectorLines.map(m => ({ pos: vec(m.pos), path: m.path, dir: m.dir }));
         return out;
     });
 
@@ -113,42 +114,45 @@ export function deserializeTrack(raw: unknown): TrackData {
         return { id: p.id, anchors, closed: p.closed !== false };
     });
 
-    // Older layouts: checkpoints without `path`/`dir` (all on the main path,
+    // Older layouts: sector lines without `path`/`dir` (all on the main path,
     // stored in lap order) + a layout-level `reversed` that only counted on
-    // loop layouts. They load as main-path checkpoints with that direction.
+    // loop layouts. They load as main-path sector lines with that direction.
     const main = mainPath(paths);
     const layouts: Layout[] = j.layouts.map((raw, i) => {
-        const l = raw as Partial<Layout> & { reversed?: unknown } | null;
-        if (!l || typeof l.id !== 'string' || !Array.isArray(l.checkpoints)) throw new Error(`Layout ${i + 1} is malformed.`);
+        // `checkpoints`: the old name of `sectorLines` (files saved before
+        // 2026-12-04), read until every track is saved again.
+        const l = raw as Partial<Layout> & { reversed?: unknown; checkpoints?: unknown } | null;
+        const lines = Array.isArray(l?.sectorLines) ? l.sectorLines : l?.checkpoints;
+        if (!l || typeof l.id !== 'string' || !Array.isArray(lines)) throw new Error(`Layout ${i + 1} is malformed.`);
         const label = `Layout "${l.name ?? l.id}"`;
-        const rawCps = l.checkpoints as Partial<Checkpoint>[];
+        const rawCps = lines as Partial<SectorLine>[];
         const legacy = rawCps.every(c => c?.path === undefined);
         const loop = rawCps.some(c => c?.isStart && c?.isFinish);
         const legacyDir: 1 | -1 = loop && l.reversed ? -1 : 1;
-        if (legacy && rawCps.length > 0 && !main) throw new Error(`${label}: has checkpoints but no path.`);
-        const checkpoints: Checkpoint[] = rawCps.map((c, k) => {
-            if (!isPoint(c?.pos)) throw new Error(`${label}: checkpoint ${k + 1} is malformed.`);
+        if (legacy && rawCps.length > 0 && !main) throw new Error(`${label}: has sector lines but no path.`);
+        const sectorLines: SectorLine[] = rawCps.map((c, k) => {
+            if (!isPoint(c?.pos)) throw new Error(`${label}: sector line ${k + 1} is malformed.`);
             let path: string, dir: 1 | -1;
             if (legacy) {
                 path = main!.id;
                 dir = legacyDir;
             } else {
-                if (typeof c.path !== 'string' || !ids.has(c.path)) throw new Error(`${label}: checkpoint ${k + 1} has an unknown path.`);
-                if (c.dir !== 1 && c.dir !== -1) throw new Error(`${label}: checkpoint ${k + 1} needs dir 1 or -1.`);
+                if (typeof c.path !== 'string' || !ids.has(c.path)) throw new Error(`${label}: sector line ${k + 1} has an unknown path.`);
+                if (c.dir !== 1 && c.dir !== -1) throw new Error(`${label}: sector line ${k + 1} needs dir 1 or -1.`);
                 path = c.path;
                 dir = c.dir;
             }
-            const cp: Checkpoint = { pos: toVector(c.pos), path, dir };
+            const cp: SectorLine = { pos: toVector(c.pos), path, dir };
             if (c.isStart) cp.isStart = true;
             if (c.isFinish) cp.isFinish = true;
             return cp;
         });
-        normalizeStartFinish(checkpoints);
-        normalizeLapOrder(checkpoints);
+        normalizeStartFinish(sectorLines);
+        normalizeLapOrder(sectorLines);
         const out: Layout = {
             id: l.id,
             name: typeof l.name === 'string' && l.name ? l.name : `Layout ${i + 1}`,
-            checkpoints,
+            sectorLines,
             expectedLapTimes: { ...(l.expectedLapTimes ?? {}) },
         };
         if (l.walls !== undefined) {
@@ -165,6 +169,15 @@ export function deserializeTrack(raw: unknown): TrackData {
         if (l.gridPole !== undefined) {
             if (l.gridPole !== 'left' && l.gridPole !== 'right') throw new Error(`${label}: "gridPole" must be "left" or "right".`);
             out.gridPole = l.gridPole;
+        }
+        if (l.mainSectorLines !== undefined) {
+            if (!Array.isArray(l.mainSectorLines) || l.mainSectorLines.length > 2) throw new Error(`${label}: "mainSectorLines" must be a list of at most 2.`);
+            out.mainSectorLines = l.mainSectorLines.map((m: Partial<MainSectorLine> | null, k): MainSectorLine => {
+                if (!m || !isPoint(m.pos)) throw new Error(`${label}: main sector line ${k + 1} is malformed.`);
+                if (typeof m.path !== 'string' || !ids.has(m.path)) throw new Error(`${label}: main sector line ${k + 1} has an unknown path.`);
+                if (m.dir !== 1 && m.dir !== -1) throw new Error(`${label}: main sector line ${k + 1} needs dir 1 or -1.`);
+                return { pos: toVector(m.pos), path: m.path, dir: m.dir };
+            });
         }
         return out;
     });

@@ -28,12 +28,12 @@ export type WallHost = {
     zoom(): number;
     // Something changed that the tab's list / inspector / hint shows.
     changed(): void;
-    // A wall got selected → the host drops its checkpoint selection.
+    // A wall got selected → the host drops its sector line selection.
     selectedWall(): void;
 };
 
 // Tyre walls of the ACTIVE layout, edited on the Layout tab (in its own
-// list next to the checkpoints).
+// list next to the sector lines).
 //
 // - "Add Tyre Wall": click bend points (snapped to the grid like anchors;
 //   Shift = free). Enter, double-click, or the button finishes; Esc
@@ -162,7 +162,7 @@ export class TyreWallEditor {
 
     // While drawing: every click adds a bend point. Otherwise only the
     // SELECTED wall's handles and points are grabbed here (the host checks
-    // checkpoints next, then `onMouseDownCurve`).
+    // sector lines next, then `onMouseDownCurve`).
     public onMouseDown(e: MouseEvent): boolean {
         const ctx = this.host.ctx();
         if (e.button !== 0 || !ctx) return false;
@@ -198,7 +198,7 @@ export class TyreWallEditor {
         return true;
     }
 
-    // After checkpoints missed: a click on a wall's line selects it; on the
+    // After sector lines missed: a click on a wall's line selects it; on the
     // already-selected wall it inserts a point there (ready to drag).
     public onMouseDownCurve(e: MouseEvent): boolean {
         const ctx = this.host.ctx();
