@@ -6,9 +6,9 @@ import { fromPixelsToMeters } from "./helper";
 
 type PlayerStage = {
     laps: number
-    currentCheckpoint: number
-    passedCheckpoints: boolean[]
-    totalCheckpoints: number
+    currentSectorLine: number
+    passedSectorLines: boolean[]
+    totalSectorLines: number
     lapsCompleted: number
     lapTimes: number[]
     // Monotonic clock (seconds) that climbs for the whole stage. Survives
@@ -71,9 +71,9 @@ export class Player {
             index,
             {
                 laps: stage.stageLaps,
-                currentCheckpoint: 0,
-                passedCheckpoints: new Array(stage.track.checkpoints.length).fill(false),
-                totalCheckpoints: stage.track.checkpoints.length,
+                currentSectorLine: 0,
+                passedSectorLines: new Array(stage.track.sectorLines.length).fill(false),
+                totalSectorLines: stage.track.sectorLines.length,
                 lapsCompleted: 0,
                 lapTimes: [],
                 stageTime: 0,
@@ -98,14 +98,14 @@ export class Player {
     }
 
     // Restart (controls.restart): the whole stage starts over — completed
-    // laps, lap times, checkpoints (so stage.completed is false again), car
+    // laps, lap times, sector lines (so stage.completed is false again), car
     // at the start, completedMeters 0. Unlike resetStage, the stage clock
     // (stageTime) is kept. `start`: where and how fast the car starts.
     public resetLap(start: RestartStart = GRID_START): void {
         this.stage().tick = 0;
         this.stage().lapsCompleted = 0;
-        this.stage().currentCheckpoint = 0;
-        this.stage().passedCheckpoints = new Array(this.stage().totalCheckpoints).fill(false);
+        this.stage().currentSectorLine = 0;
+        this.stage().passedSectorLines = new Array(this.stage().totalSectorLines).fill(false);
         this.stage().lapTimes = [];
         this.resetMeters();
         // 'random': a place on the route (loop layouts; none → the grid box).
@@ -127,8 +127,8 @@ export class Player {
     public resetStage(): void {
         this.stage().tick = 0;
         this.stage().lapsCompleted = 0;
-        this.stage().currentCheckpoint = 0;
-        this.stage().passedCheckpoints = new Array(this.stage().totalCheckpoints).fill(false);
+        this.stage().currentSectorLine = 0;
+        this.stage().passedSectorLines = new Array(this.stage().totalSectorLines).fill(false);
         this.stage().lapTimes = [];
         this.stage().stageTime = 0;
         this.resetMeters();
@@ -153,12 +153,12 @@ export class Player {
     }
 
     // Advance the lap + stage clocks. They only run while a lap is in
-    // progress: from crossing the start line (checkpoint 0 passed) until the
+    // progress: from crossing the start line (sector line 0 passed) until the
     // stage is complete. Before the start line (cars spawn just behind it)
     // and after the last lap, nothing is counted.
     public addLapTime(lapTime: number): void {
         const stage = this.stage();
-        if (!stage.passedCheckpoints[0] || this.isStageCompleted(stage)) return;
+        if (!stage.passedSectorLines[0] || this.isStageCompleted(stage)) return;
 
         if (this.stage().lapTimes.length === 0) {
             this.stage().lapTimes.push(0);
@@ -185,17 +185,17 @@ export class Player {
     // A lap was completed (crossed the finish). `endsStage` (one-way finish):
     // this run completes the stage regardless of the configured lap count.
     // Stage completed (one-way finish or a loop's last lap): no new lap — the
-    // checkpoints stay passed (currentCheckpoint = totalCheckpoints).
+    // sector lines stay passed (currentSectorLine = totalSectorLines).
     // Otherwise the next lap starts right away on the same line, so
-    // checkpoint 0 counts as passed and a new lap-time entry is opened.
+    // sector line 0 counts as passed and a new lap-time entry is opened.
     public completedLap(endsStage = false): void {
         const stage = this.stage();
         stage.lapsCompleted = endsStage ? stage.laps : stage.lapsCompleted + 1;
         if (this.isStageCompleted(stage)) return;
 
-        stage.currentCheckpoint = 1;
-        stage.passedCheckpoints = new Array(stage.totalCheckpoints).fill(false);
-        stage.passedCheckpoints[0] = true;
+        stage.currentSectorLine = 1;
+        stage.passedSectorLines = new Array(stage.totalSectorLines).fill(false);
+        stage.passedSectorLines[0] = true;
         stage.lapTimes.push(0);
     }
 
@@ -213,6 +213,15 @@ export class Player {
         return 1 - Math.max(0, Math.min(1, done));
     }
 
+    // The main sector the car is in (GameState `sector`, 1–3): 0 before the
+    // start line, 3 once the stage is completed.
+    public mainSector(track: Track): 0 | 1 | 2 | 3 {
+        const stage = this.stage();
+        if (this.isStageCompleted(stage)) return 3;
+        if (!stage.passedSectorLines[0]) return 0;
+        return track.mainSectorAt(1 - this.lapDistance(track));
+    }
+
     public isStageCompleted(stage: PlayerStage): boolean {
         return stage.lapsCompleted >= stage.laps
     }
@@ -221,9 +230,9 @@ export class Player {
         return [...this.stages.values()].every(stage => this.isStageCompleted(stage));
     }
 
-    public passedCheckpoint(checkpointIndex: number): void {
-        this.stage().passedCheckpoints[checkpointIndex] = true;
-        this.stage().currentCheckpoint = checkpointIndex + 1;
+    public passedSectorLine(sectorLineIndex: number): void {
+        this.stage().passedSectorLines[sectorLineIndex] = true;
+        this.stage().currentSectorLine = sectorLineIndex + 1;
     }
 
     // Go to stage `index` (picked by Session.advance) and start it fresh: a

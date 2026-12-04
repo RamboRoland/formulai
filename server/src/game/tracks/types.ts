@@ -19,30 +19,39 @@ export type Anchor = {
     asymmetric?: boolean;
 };
 
-// A checkpoint sits anywhere along a path's centerline — not necessarily at
-// an anchor. Edge points (start/end of the checkpoint line) are DERIVED at
+// A sector line sits anywhere along a path's centerline — not necessarily at
+// an anchor. Edge points (start/end of the sector line) are DERIVED at
 // runtime by projecting ±halfWidth perpendicular to the tangent.
-export type Checkpoint = {
+export type SectorLine = {
     pos: Vector;
     // Id of the path it sits on (no ambiguity at junctions).
     path: string;
     // Direction of travel here: 1 = the path's anchor order, -1 = against it.
     dir: 1 | -1;
-    // Exactly one checkpoint per track is the start and exactly one is the
-    // finish; the same checkpoint may be both (= loop track). Stored as flags
-    // so they stay attached to their checkpoint when the list is re-sorted.
+    // Exactly one sector line per track is the start and exactly one is the
+    // finish; the same sector line may be both (= loop track). Stored as flags
+    // so they stay attached to their sector line when the list is re-sorted.
     isStart?: boolean;
     isFinish?: boolean;
 };
 
-// One checkpoint setup on a track. A track (shared geometry) has one or more
+// One sector line setup on a track. A track (shared geometry) has one or more
 // layouts. Loop vs one-way is derived per layout (start === finish → loop).
+// One of the lines that end a layout's main sectors (placed in the editor's
+// Layout tab): on a path, with the direction of travel there. Timing reads
+// where it meets the driving line (Track.mainSectorEnds).
+export type MainSectorLine = {
+    pos: Vector;
+    path: string;
+    dir: 1 | -1;
+};
+
 export type Layout = {
     id: string;                                // stable key, e.g. "layout-1"
     name: string;                              // shown in dropdowns
     // Array order IS the lap order: start first; on a one-way layout the
-    // finish is last. Direction lives on each checkpoint (`dir`).
-    checkpoints: Checkpoint[];
+    // finish is last. Direction lives on each sector line (`dir`).
+    sectorLines: SectorLine[];
     expectedLapTimes: Record<string, number>;  // per car class, per layout
     // Tyre walls that close the roads this layout doesn't use (shared
     // geometry stays open for the other layouts). Omitted = none.
@@ -52,6 +61,10 @@ export type Layout = {
     // Omitted = 2 / 'left'.
     gridSlots?: number;
     gridPole?: 'left' | 'right';
+    // The lap's 3 main sectors (S1 / S2 / S3): the lines that end S1 and S2
+    // (any order; the driving line decides). Omitted / fewer than 2 = the
+    // lap split in thirds by distance.
+    mainSectorLines?: MainSectorLine[];
 };
 
 // One node on the track outline. Same idea as an anchor: the curve TO the
@@ -86,7 +99,7 @@ export type TrackPath = {
 };
 
 // The track's main path: the first closed path, else the first path. Older
-// files' checkpoints (no `path`) load onto it.
+// files' sector lines (no `path`) load onto it.
 export const mainPath = (paths: TrackPath[]): TrackPath | undefined =>
     paths.find(p => p.closed) ?? paths[0];
 
@@ -97,7 +110,7 @@ export const createLayout = (name?: string): Layout => {
     return {
         id: `layout-${Date.now().toString(36)}-${layoutSeq}`,
         name: name ?? `Layout ${layoutSeq}`,
-        checkpoints: [],
+        sectorLines: [],
         expectedLapTimes: {},
     };
 };
@@ -120,10 +133,10 @@ export type TrackJSON = {
         // every layout. Missing = not generated yet (not raceable).
         outline?: OutlineRing[];
     };
-    // ≥ 1. Each layout is one checkpoint setup (start/finish, lap times,
+    // ≥ 1. Each layout is one sector line setup (start/finish, lap times,
     // direction). Loop vs one-way is derived per layout, never stored.
-    // Older files have checkpoints without `path`/`dir` and a layout-level
-    // `reversed`; they load in memory as main-path checkpoints (serialize.ts).
+    // Older files have sector lines without `path`/`dir` and a layout-level
+    // `reversed`; they load in memory as main-path sector lines (serialize.ts).
     layouts: Layout[];
     // Start grid spacing + box size, shared by every layout (the layout has
     // the number of boxes and the pole side). Omitted = go-kart defaults.

@@ -201,7 +201,7 @@ export abstract class ServerRacingView extends RacingView {
             }
             // The records for what this frame follows (a switch: none until they come).
             const times = this.times?.stage === frame.followed.stage && this.times.kart === frame.followed.kart ? this.times : null;
-            this.fastestLaps?.update(times, frame.followed.kart, frame.followed.carId, frame.deltas);
+            this.fastestLaps?.update(times, frame.followed.kart, frame.followed.carId, frame.deltas, frame.sectors);
         }
         this.afterFrame(frame);
     }

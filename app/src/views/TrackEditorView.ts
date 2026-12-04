@@ -1,7 +1,7 @@
 import type { View } from './View';
 import { pathsKey, createTrackState, type EditorTab, type OverlaySlots, type EditorContext, type VectorTrackState } from './editorTabs/EditorTab';
 import { TrackTab } from './editorTabs/TrackTab';
-import { CheckpointsTab } from './editorTabs/CheckpointsTab';
+import { SectorsTab } from './editorTabs/SectorsTab';
 import { OutlineTab } from './editorTabs/OutlineTab';
 import { TrackFileMenu } from './TrackFileMenu';
 import type { TrackData } from '~/tracks/serialize';
@@ -31,7 +31,7 @@ type BackgroundState = {
     locked: boolean;     // true = can't drag; drag pans the canvas instead
 };
 
-type TabId = 'track' | 'outline' | 'checkpoints';
+type TabId = 'track' | 'outline' | 'sectorLines';
 
 type TabRegistration = {
     id: TabId;
@@ -40,11 +40,11 @@ type TabRegistration = {
 };
 
 // Track first — authoring the path is the primary flow. Outline is derived
-// from the track; Checkpoints depend on an in-memory track existing.
+// from the track; Sector lines depend on an in-memory track existing.
 const TABS: TabRegistration[] = [
     { id: 'track',       label: 'Track',       create: () => new TrackTab() },
     { id: 'outline',     label: 'Outline',     create: () => new OutlineTab() },
-    { id: 'checkpoints', label: 'Layout', create: () => new CheckpointsTab() },
+    { id: 'sectorLines', label: 'Layout', create: () => new SectorsTab() },
 ];
 
 // Pure-TS editor shell. Owns:
@@ -467,7 +467,7 @@ export class TrackEditorView implements View {
     private drawBackground(ctx: CanvasRenderingContext2D): void {
         if (!this.background || !this.backgroundImageEl || !this.backgroundImageLoaded) return;
         // Background is a Track-tab authoring aid; irrelevant on the
-        // Checkpoints tab. State is preserved so switching back restores it.
+        // Layout tab. State is preserved so switching back restores it.
         if (this.activeTabId !== 'track') return;
         const b = this.background;
         ctx.save();
@@ -631,11 +631,11 @@ export class TrackEditorView implements View {
         if (!this.overlays) return;
 
         // Grid controls appear on BOTH tabs — snapping is useful anywhere
-        // you're placing points (anchors or checkpoints).
+        // you're placing points (anchors or sector lines).
         this.renderGridControls();
 
         // Background controls are only shown on the Track tab — the trace
-        // image is an authoring aid for laying out the path. Checkpoints
+        // image is an authoring aid for laying out the path. Sector lines
         // tab stays clean.
         if (this.activeTabId !== 'track') return;
 

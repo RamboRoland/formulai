@@ -1,18 +1,18 @@
-import type { Checkpoint } from '../types';
+import type { SectorLine } from '../types';
 import type { FlatPath } from './paths';
 import { projectOntoPath } from './paths';
 import { lapLength } from './project';
 
 // The driving line of a layout: the path centerlines between consecutive
-// checkpoints in lap order, switching path where a connector road's end
+// sector lines in lap order, switching path where a connector road's end
 // sits on the other path. Pure — used by the editor for the layout length
-// and for re-spacing checkpoints.
+// and for re-spacing sector lines.
 
 // One sampled point of the driving line, with the path it lies on and the
 // direction of travel along that path.
 export type RoutePoint = { x: number; y: number; path: string; dir: 1 | -1 };
 
-// The stretch from one checkpoint to the next (index i → i + 1, a loop's
+// The stretch from one sector line to the next (index i → i + 1, a loop's
 // last leg goes back to the start).
 export type RouteLeg = { points: RoutePoint[]; length: number };
 
@@ -70,7 +70,7 @@ function walk(p: FlatPath, sFrom: number, sTo: number, dir: 1 | -1, out: RoutePo
 
 // One leg a → b. Same path: along it. Otherwise via the connector end that
 // joins them (into an open path at its entry end, or out of one at its exit).
-function leg(a: { cp: Checkpoint; p: FlatPath; s: number }, b: { cp: Checkpoint; p: FlatPath; s: number }): RoutePoint[] | null {
+function leg(a: { cp: SectorLine; p: FlatPath; s: number }, b: { cp: SectorLine; p: FlatPath; s: number }): RoutePoint[] | null {
     const pts: RoutePoint[] = [];
     if (a.p.id === b.p.id) return walk(a.p, a.s, b.s, a.cp.dir, pts) ? pts : null;
 
@@ -100,23 +100,23 @@ const polylineLength = (pts: RoutePoint[]): number => {
     return len;
 };
 
-// Driving line through `cps` (the raced checkpoints, lap order, start
-// first). `loop` adds the leg from the last checkpoint back to the start.
-// Error when a checkpoint's path is missing or two consecutive checkpoints
+// Driving line through `cps` (the raced sector lines, lap order, start
+// first). `loop` adds the leg from the last sector line back to the start.
+// Error when a sector line's path is missing or two consecutive sector lines
 // on different paths aren't joined by a connector end.
-export function buildRoute(paths: Map<string, FlatPath>, cps: Checkpoint[], loop: boolean): Route | { error: string } {
+export function buildRoute(paths: Map<string, FlatPath>, cps: SectorLine[], loop: boolean): Route | { error: string } {
     const placed = [];
     for (const [i, cp] of cps.entries()) {
         const p = paths.get(cp.path);
         const proj = p ? projectOntoPath(p, cp.pos.x, cp.pos.y) : null;
-        if (!p || !proj) return { error: `checkpoint #${i + 1} is not on a path` };
+        if (!p || !proj) return { error: `sector line #${i + 1} is not on a path` };
         placed.push({ cp, p, s: proj.arcLength });
     }
     const legs: RouteLeg[] = [];
     const count = loop ? placed.length : placed.length - 1;
     for (let i = 0; i < count; i++) {
         const points = leg(placed[i], placed[(i + 1) % placed.length]);
-        if (!points) return { error: `no road joins checkpoint #${i + 1} and #${((i + 1) % placed.length) + 1}` };
+        if (!points) return { error: `no road joins sector line #${i + 1} and #${((i + 1) % placed.length) + 1}` };
         legs.push({ points, length: polylineLength(points) });
     }
     return { legs, length: legs.reduce((sum, l) => sum + l.length, 0) };

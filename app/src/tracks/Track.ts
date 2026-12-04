@@ -1,11 +1,11 @@
 import { Vector } from '~/components/Vector';
-import { type TrackJSON, type Anchor, type Checkpoint, type Layout, type OutlineRing } from './types';
+import { type TrackJSON, type Anchor, type SectorLine, type Layout, type OutlineRing } from './types';
 import { deserializeTrack } from './serialize';
 import { flattenPaths, projectOntoPath, type FlatPath } from './vector/paths';
 import { isLoopLayout } from './vector/layout';
 import { buildRoute, pathLength, type Route } from './vector/route';
 import { drawGridLines, gridLines, gridSlots, GRID_PAINT_M, type GridSlot } from './vector/grid';
-import { buildOutlineGeometry, checkpointEnds, outlinePath } from './vector/outlineShape';
+import { buildOutlineGeometry, sectorLineEnds, outlinePath } from './vector/outlineShape';
 import { checkeredCells, drawCheckeredLine } from './vector/checkered';
 import { drawTyreWalls, tyreCenters } from './vector/tyreWalls';
 import type { Bounds, TrackGeometry } from './vector/geometry';
@@ -44,11 +44,11 @@ function anchorBounds(anchors: Anchor[]): Bounds {
 // ONE Track class. Loads a `TrackJSON` config (vectors are the source of
 // truth for both visuals and bounding boxes). No subclasses, no PNG assets.
 //
-// Rendering, collision, rays, checkpoint lines and bounds all come from
+// Rendering, collision, rays, sector lines and bounds all come from
 // the stored outline (Stage 2).
 //
 // A Track instance is ONE layout of a track file: shared geometry + the
-// selected layout's checkpoints, lap times and direction.
+// selected layout's sector lines, lap times and direction.
 export class Track {
     // --- Author-authored fields (from JSON) ---
     public readonly name: string;
@@ -60,8 +60,8 @@ export class Track {
     // Derived from the layout: start === finish → loop.
     public isLoop: boolean;
     public readonly expectedLapTimes: Record<string, number>;
-    // Layout checkpoints in lap order from the start (as exported).
-    public readonly centerlineCheckpoints: Checkpoint[];
+    // Layout sector lines in lap order from the start (as exported).
+    public readonly centerlineSectorLines: SectorLine[];
     // The track edge (bezier rings) — what the game draws, collides with
     // and casts rays against. null = the file has no outline (not raceable).
     public readonly outline: OutlineRing[] | null;
@@ -76,31 +76,31 @@ export class Track {
     // Size of `bounds` (kept for consumers that only need a size).
     public readonly trackWidth: number;
     public readonly trackHeight: number;
-    // Start line center — the layout's START checkpoint, projected onto its
+    // Start line center — the layout's START sector line, projected onto its
     // path's centerline; angle = direction of travel there (path tangent × its `dir`).
     // Cars spawn behind it: see spawn().
     public readonly startPosition: Vector;
     public readonly startAngle: number;
     // Start grid boxes behind the start line, pole first (vector/grid.ts,
-    // the same call as the editor). Empty without a start checkpoint →
+    // the same call as the editor). Empty without a start sector line →
     // spawn() falls back to the middle of the road.
     public readonly grid: GridSlot[];
     // The boxes' painted lines (draw()).
     private readonly gridPaint: { x: number; y: number }[][];
-    // The start checkpoint's path and where the start line sits on it
-    // (behindStart). null without a start checkpoint.
+    // The start sector line's path and where the start line sits on it
+    // (behindStart). null without a start sector line.
     private readonly startOnPath: { path: FlatPath; s: number; dir: 1 | -1 } | null;
     // leadIn cache, by car length + box.
     private readonly leadIns = new Map<string, number>();
-    // Checkpoint lines in lap order (start first, finish last on one-way):
-    // straight across the track at each checkpoint, edge to edge of the
-    // outline (same code as the editor's Checkpoints tab).
-    public readonly checkpoints: { start: Vector; end: Vector }[];
-    // Indices into `checkpoints` (-1 if missing). Same on a loop layout.
+    // Sector lines in lap order (start first, finish last on one-way):
+    // straight across the track at each sector line, edge to edge of the
+    // outline (same code as the editor's Layout tab).
+    public readonly sectorLines: { start: Vector; end: Vector }[];
+    // Indices into `sectorLines` (-1 if missing). Same on a loop layout.
     public readonly startIndex: number;
     public readonly finishIndex: number;
-    // Centreline driving line through the checkpoints, one leg per checkpoint
-    // gap (leg i = checkpoint i → i + 1; a loop's last leg goes back to the
+    // Centreline driving line through the sector lines, one leg per sector line
+    // gap (leg i = sector line i → i + 1; a loop's last leg goes back to the
     // start). Used for completedMeters. null if it can't be built.
     public readonly route: Route | null;
     // Per leg: distance (px) along the leg at each of its points, and the
@@ -123,10 +123,10 @@ export class Track {
         this.ref = `${data.name}::${layout.id}`;
         this.isLoop = isLoopLayout(layout);
         this.expectedLapTimes = layout.expectedLapTimes;
-        this.centerlineCheckpoints = layout.checkpoints;
+        this.centerlineSectorLines = layout.sectorLines;
 
         this.outline = data.outline && data.outline.length > 0 ? data.outline : null;
-        // This layout's tyre walls collide, block rays and cut checkpoint lines.
+        // This layout's tyre walls collide, block rays and cut sector lines.
         this.geometry = this.outline ? buildOutlineGeometry(this.outline, layout.walls ?? []) : null;
         if (!this.outline) {
             console.error(`Track "${data.name}" has no outline — generate it in the editor (Outline tab). It can't be raced.`);
@@ -136,15 +136,15 @@ export class Track {
         this.trackWidth = Math.ceil(this.bounds.maxX - this.bounds.minX);
         this.trackHeight = Math.ceil(this.bounds.maxY - this.bounds.minY);
 
-        // Each checkpoint projects onto ITS path (flattened once).
+        // Each sector line projects onto ITS path (flattened once).
         const flatPaths = new Map(flattenPaths(data.paths).map(p => [p.id, p]));
-        const project = (cp: Checkpoint) => {
+        const project = (cp: SectorLine) => {
             const path = flatPaths.get(cp.path);
             return path ? projectOntoPath(path, cp.pos.x, cp.pos.y) : null;
         };
 
-        // Start line from the start checkpoint + direction of travel there.
-        const start = layout.checkpoints.find(c => c.isStart);
+        // Start line from the start sector line + direction of travel there.
+        const start = layout.sectorLines.find(c => c.isStart);
         const proj = start ? project(start) : null;
         if (start && proj) {
             const d = start.dir;
@@ -159,17 +159,17 @@ export class Track {
         this.grid = gridSlots(flatPaths, layout, data.grid);
         this.gridPaint = gridLines(flatPaths, layout, data.grid);
 
-        const lines = layout.checkpoints.flatMap(cp => {
+        const lines = layout.sectorLines.flatMap(cp => {
             const p = project(cp);
             if (!p) return [];
-            const { a, b } = checkpointEnds(this.geometry, p);
+            const { a, b } = sectorLineEnds(this.geometry, p);
             return [{ line: { start: new Vector(a.x, a.y), end: new Vector(b.x, b.y) }, cp }];
         });
-        this.checkpoints = lines.map(l => l.line);
+        this.sectorLines = lines.map(l => l.line);
         this.startIndex = lines.findIndex(l => l.cp.isStart);
         this.finishIndex = lines.findIndex(l => l.cp.isFinish);
 
-        // Same checkpoint list as `checkpoints`, so leg i starts at checkpoint i.
+        // Same sector line list as `sectorLines`, so leg i starts at sector line i.
         const route = buildRoute(flatPaths, lines.map(l => l.cp), this.isLoop);
         if ('error' in route) {
             console.error(`Track "${data.name}" / "${layout.name}": no route for completedMeters (${route.error}).`);
@@ -254,7 +254,7 @@ export class Track {
     // The start / finish squares as quads for the 3D view, the same ones
     // draw() paints (on a loop start = finish → one strip).
     public paintQuads(): PaintQuad[] {
-        const lines = [this.checkpoints[this.startIndex], this.checkpoints[this.finishIndex]]
+        const lines = [this.sectorLines[this.startIndex], this.sectorLines[this.finishIndex]]
             .filter((cp, i, all) => cp && all.indexOf(cp) === i);
         return lines.flatMap(cp => checkeredCells(cp.start, cp.end, FINISH_SQUARE_PX)
             .map(cell => ({ corners: cell.corners, color: cell.black ? '#000000' : '#ffffff' })));
@@ -267,8 +267,8 @@ export class Track {
     }
 
     // How far (px) (x, y) is behind the start line, along the start
-    // checkpoint's path (the road the grid is on): > 0 behind, < 0 past it.
-    // null without a start checkpoint.
+    // sector line's path (the road the grid is on): > 0 behind, < 0 past it.
+    // null without a start sector line.
     public behindStart(x: number, y: number): number | null {
         const sp = this.startOnPath;
         const proj = sp ? projectOntoPath(sp.path, x, y) : null;
@@ -316,10 +316,10 @@ export class Track {
     //     (PAINT_PX inside every edge)
     //   - this layout's tyre walls as rows of tyres
     //   - the start grid boxes, painted white
-    //   - every checkpoint as a faint white line
+    //   - every sector line as a faint white line
     //   - start and finish both as two-row checkered strips (on a loop they
     //     are the same line → one strip)
-    //   - debug: checkpoint numbers
+    //   - debug: sector line numbers
     public draw(ctx: CanvasRenderingContext2D, zoom: number, showDebug: boolean = false): void {
         if (this.outline) {
             this.surfacePath ??= outlinePath(this.outline);
@@ -338,17 +338,17 @@ export class Track {
 
         ctx.save();
         ctx.lineCap = 'butt';
-        this.checkpoints.forEach((cp, i) => {
+        this.sectorLines.forEach((cp, i) => {
             if (i === this.startIndex || i === this.finishIndex) return;
             strokeLine(ctx, cp, 'rgba(255, 255, 255, 0.3)', 2 / zoom);
         });
-        const start = this.checkpoints[this.startIndex];
+        const start = this.sectorLines[this.startIndex];
         if (start && this.startIndex !== this.finishIndex) drawCheckeredLine(ctx, start.start, start.end, FINISH_SQUARE_PX);
-        const finish = this.checkpoints[this.finishIndex];
+        const finish = this.sectorLines[this.finishIndex];
         if (finish) drawCheckeredLine(ctx, finish.start, finish.end, FINISH_SQUARE_PX);
 
         if (showDebug) {
-            this.checkpoints.forEach((cp, i) => {
+            this.sectorLines.forEach((cp, i) => {
                 // Number just past the `start` end, constant size on screen.
                 const dx = cp.start.x - cp.end.x, dy = cp.start.y - cp.end.y;
                 const l = Math.hypot(dx, dy) || 1;

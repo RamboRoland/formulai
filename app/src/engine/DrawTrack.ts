@@ -37,7 +37,7 @@ export class DrawTrack {
     public tyres(): Point[] { return this.data.tyres; }
 
     public draw(ctx: CanvasRenderingContext2D, zoom: number, showDebug: boolean = false): void {
-        const { checkpoints, startIndex, finishIndex } = this.data;
+        const { sectorLines, startIndex, finishIndex } = this.data;
         if (this.outline) {
             this.surfacePath ??= outlinePath(this.outline);
             ctx.save();
@@ -55,17 +55,17 @@ export class DrawTrack {
 
         ctx.save();
         ctx.lineCap = 'butt';
-        checkpoints.forEach((cp, i) => {
+        sectorLines.forEach((cp, i) => {
             if (i === startIndex || i === finishIndex) return;
             strokeLine(ctx, cp, 'rgba(255, 255, 255, 0.3)', 2 / zoom);
         });
-        const start = checkpoints[startIndex];
+        const start = sectorLines[startIndex];
         if (start && startIndex !== finishIndex) drawCheckeredLine(ctx, start.start, start.end, FINISH_SQUARE_PX);
-        const finish = checkpoints[finishIndex];
+        const finish = sectorLines[finishIndex];
         if (finish) drawCheckeredLine(ctx, finish.start, finish.end, FINISH_SQUARE_PX);
 
         if (showDebug) {
-            checkpoints.forEach((cp, i) => {
+            sectorLines.forEach((cp, i) => {
                 // Number just past the `start` end, constant size on screen.
                 const dx = cp.start.x - cp.end.x, dy = cp.start.y - cp.end.y;
                 const l = Math.hypot(dx, dy) || 1;

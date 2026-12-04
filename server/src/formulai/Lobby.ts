@@ -12,6 +12,7 @@ import { config } from '../config';
 import { renderTrack } from './renderTrack';
 import { offerLap, worldRecord, worldRecordSplits } from '../recordStore';
 import { SplitRecorder, type Splits } from './lapSplits';
+import { SectorTimer } from './sectorTimes';
 
 // Car colours, in join order (as the old multiplayer host).
 const COLORS = ['#FF0000', '#00FF00', '#0000FF', '#FFFF00', '#FF00FF', '#00FFFF'];
@@ -122,6 +123,8 @@ export class Lobby {
     private readonly fastest = new Map<number, Map<string, { entry: LapTimeEntry; splits: Splits | null }>>();
     // Every car's lap in progress, for the live delta.
     private readonly splits = new SplitRecorder();
+    // Sector times + colours from the splits (the followed car's go to viewers).
+    private readonly sectors = new SectorTimer();
     // Fast training (lockstep): the agents that still owe controls for this
     // tick, the timeout that drops them, a step already on its way, and when
     // viewers last got a frame.
@@ -188,6 +191,7 @@ export class Lobby {
         for (const carId of owner.carIds) {
             this.members.delete(carId);
             this.splits.forget(carId);
+            this.sectors.forget(carId);
             this.game.removePlayer(carId);
         }
         if (this.fast) {
@@ -480,7 +484,10 @@ export class Lobby {
             this.announceRestarts();
             // Fast training: wait for every agent's answer to this state.
             if (this.fast) this.armWait();
-            for (const player of this.game.players.values()) this.splits.sample(player);
+            for (const player of this.game.players.values()) {
+                this.splits.sample(player);
+                this.timeSectors(player, this.splits.current(player));
+            }
             this.pushState();
             this.pushFrames();
             if (this.incidents && this.game.tick % SAMPLE_TICKS === 0) {
@@ -534,6 +541,7 @@ export class Lobby {
         const lapTime = Math.round(seconds * 1000) / 1000;
         if (!player || !member || !(lapTime > 0)) return;
         const splits = this.splits.finish(carId, lapTime);
+        this.timeSectors(player, splits); // its last sectors (before a new WR replaces the reference)
         const track = player.progress.stage().track;
         if (!this.fast) offerLap(track.name, track.layoutId, member.kart, { name: member.name, client: member.client, lapTime }, splits);
         let karts = this.fastest.get(player.currentStageId);
@@ -693,6 +701,7 @@ export class Lobby {
                     hud: view.player ? this.hud(view.player) : null,
                     // Player mode's own viewer shows no lap records.
                     deltas: viewer.driver ? [] : this.deltas(view.stage, view.kart),
+                    sectors: viewer.driver || !view.player ? null : this.sectors.view(view.player),
                 },
             });
         }
@@ -719,9 +728,18 @@ export class Lobby {
             const timed = !player.car.hasCollision && !player.paused;
             const delta = timed ? this.splits.delta(player, reference) : null;
             const wrPace = delta !== null && wr !== null && referenceLap !== null && referenceLap + delta < wr.lapTime;
-            rows.push({ carId: m.carId, ownerId: m.ownerId, name: m.name, client: m.client, delta, wrPace });
+            rows.push({ carId: m.carId, ownerId: m.ownerId, name: m.name, client: m.client, color: player.color, delta, wrPace });
         }
         return rows.sort((a, b) => (a.delta ?? Infinity) - (b.delta ?? Infinity) || a.name.localeCompare(b.name));
+    }
+
+    // The car's sectors just finished (its splits so far, or a finished
+    // lap's), against the WR lap's splits (none in a fast lobby).
+    private timeSectors(player: Player, splits: Splits | null): void {
+        const kart = this.members.get(player.id)?.kart;
+        if (!kart || !splits) return;
+        const track = player.progress.stage().track;
+        this.sectors.update(player, kart, splits, this.fast ? null : worldRecordSplits(track.name, track.layoutId, kart));
     }
 
     // The followed car's HUD (as the App's StatsBox + steering wheel showed).
@@ -735,8 +753,7 @@ export class Lobby {
             hasCollision: player.car.hasCollision,
             lapTime: player.lapTime(),
             stageTime: stage.stageTime,
-            currentCheckpoint: stage.currentCheckpoint,
-            totalCheckpoints: player.progress.stage().track.checkpoints.length,
+            sector: player.mainSector(player.progress.stage().track),
             completedLaps: stage.lapsCompleted,
             steeringAngle: player.car.steeringAngle,
             forward: player.car.controls.forward,

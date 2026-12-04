@@ -5,10 +5,10 @@ export type GameMode = 'player' | 'ai';
 export interface RacingGameState {
     lapTime: number;
     lastLapTime: number;
-    //totalCheckpoints: number;
+    //totalSectorLines: number;
     //completedLaps: number;
-    //passedCheckpoints: boolean[];
-    //currentCheckpoint: number;
+    //passedSectorLines: boolean[];
+    //currentSectorLine: number;
 }
 
 export interface ControlsState {
@@ -36,8 +36,8 @@ export interface GameState {
         name: string;
         layout: string;
         loop: boolean;
-        totalCheckpoints: number;
-        currentCheckpoint: number;
+        totalSectorLines: number;
+        currentSectorLine: number;
         laps: number;
         completedLaps: number;
         lapTime: number;
@@ -63,7 +63,7 @@ export interface StatsBoxProps {
     y: number;
     hasCollision: boolean;
     lapTime: number;
-    currentCheckpoint: number;
-    totalCheckpoints: number;
+    currentSectorLine: number;
+    totalSectorLines: number;
     completedLaps: number;
 }

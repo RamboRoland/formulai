@@ -350,8 +350,8 @@ export class TrackFileMenu {
         const s = this.host.getState();
         if (!s.paths.some(p => p.anchors.length >= 2)) return 'Publish needs at least 2 anchors.';
         if (!s.outline || s.outline.length === 0) return 'Generate the outline first (Outline tab).';
-        const empty = s.layouts.find(l => l.checkpoints.length === 0);
-        if (empty) return `Layout "${empty.name}" has no checkpoints.`;
+        const empty = s.layouts.find(l => l.sectorLines.length === 0);
+        if (empty) return `Layout "${empty.name}" has no sector lines.`;
         return null;
     }
 

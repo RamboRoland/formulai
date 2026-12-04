@@ -61,6 +61,14 @@ export class SplitRecorder {
         return round(lap.splits[at] - reference[at]);
     }
 
+    // The car's split times so far in this lap (shared, not a copy: a new
+    // list = a new lap); null when the list didn't start at the line or is
+    // from another stage.
+    public current(player: Player): Splits | null {
+        const lap = this.laps.get(player.id);
+        return lap && lap.fromLine && lap.stage === player.currentStageId ? lap.splits : null;
+    }
+
     public forget(carId: string): void {
         this.laps.delete(carId);
     }

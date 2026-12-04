@@ -67,7 +67,7 @@ sequenceDiagram
         V->>S: req:view/watch {lobbyId, follow?: {client} | {stage} | {car}}
         S-->>V: evt:view/track {RenderTrack} (only when the layout changes)
         S-->>V: evt:view/times {stage, kart, session, wr} (its stage + followed kart; when they change)
-        S-->>V: evt:view/frame {tick, key, cars, followed, hud, deltas} 10/s (every 6th tick; the lobby's own player: every tick)
+        S-->>V: evt:view/frame {tick, key, cars, followed, hud, deltas, sectors} 10/s (every 6th tick; the lobby's own player: every tick)
     end
 ```
 
@@ -103,7 +103,7 @@ sequenceDiagram
 
     rect rgb(20, 40, 65)
         Note over A,V: Real time: a step every 1/60 s
-        S->>S: step: physics, collision, rays, checkpoints, laps
+        S->>S: step: physics, collision, rays, sector lines, laps
         S-->>A: evt:agent/state {tick, cars: [{carId, ...GameState}], timing: {rttMs, late}} (every stateMs, per agent)
         S-->>P: evt:player/state {tick, car}
         S-->>V: evt:view/frame

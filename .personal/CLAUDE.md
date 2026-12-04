@@ -89,7 +89,7 @@ app/                              # the App project: package.json, vite /
     ├── views/                    # HomeView, ServerRacingView (+ SinglePlayer,
     │   │                         #   LobbyViewer), Lobbies, CreateLobby,
     │   │                         #   SessionEditor, TrackEditor + TrackFileMenu
-    │   └── editorTabs/           # Track, Outline, Layout (checkpoints, tyre walls)
+    │   └── editorTabs/           # Track, Outline, Layout (sector lines, tyre walls)
     ├── engine/                   # Renderer, Scene3D, DrawTrack, FrameLoop,
     │                             #   tireMarks, rubberLine, crowd (draw only)
     ├── hud/                      # StatsBox, FastestLaps
@@ -203,7 +203,7 @@ One step (`GameEngine.step` → `tickPlayer` per car):
    (hasCollision) skips it: frozen until restart
 2. Collision against the track outline + tyre walls (no car vs car)
 3. The 8 rays
-4. Checkpoints / laps, completedMeters, direction
+4. Sector lines / laps, completedMeters, direction
 5. `stepped` → Lobby: announce restarts, push agent/player state, push
    viewer frames (10/s: every 6th step, fast ≤ 10/s of real time; a
    player watching its own lobby: every step), re-send members on a stage change
@@ -220,7 +220,7 @@ the last one out pauses it.
   `carCorners(car)` (FL, FR, RR, RL = clockwise on screen)
 - Direction (`car.heading` -1|0|1, `car.facing` boolean):
   `GameEngine.updateDirection`, last in tickPlayer. Nearest route point on
-  leg `currentCheckpoint - 1` (leg 0 before the start → start direction),
+  leg `currentSectorLine - 1` (leg 0 before the start → start direction),
   searched ±10 m around the last one (`PlayerStage.nearLeg/nearSample`);
   track direction = that point → 1 m further. c = cos(angle − track dir):
   facing = c > 0; heading = sign(c) × sign(speed), 0 if blocked / speed 0.
@@ -520,24 +520,61 @@ the last one out pauses it.
   the start point is off track
 - Sent in GameState `car.rays`
 
-## Checkpoint & Lap System
+## Sectors & Lap System
 
-- Checkpoints per layout; the list order IS the lap order (start first).
+Plan `.claude/tasks/sectors.md` (2026-12-04). SECTOR LINES (were
+checkpoints, same behaviour): route + lap check, many per layout. Track
+JSON layouts: `sectorLines` (the old key `checkpoints` is still READ, both
+serializers, until Robin has re-saved every track; the editor writes
+`sectorLines`). MAIN SECTORS S1 / S2 / S3: per layout 2
+`mainSectorLines` ({ pos, path, dir }, placed by Robin in the Layout tab)
+end S1 and S2 — where the driving line passes within 10 m on that path +
+dir (`Track.mainSectorEnds`, shares of the lap, sorted; not 2 / off the
+line → thirds by distance). MINI-SECTORS: each main sector cut into equal
+parts of ~`MINI_SECTOR_METERS` 50 (≥ 1, `Track.miniSectors`). Times =
+the split times (lapSplits, 1/1000 of the lap) at their ends
+(`formulai/sectorTimes.ts` SectorTimer, fed after every sample + at a
+lap's finish): F1 colours fixed when a sector ends — `wr` faster than
+the WR lap's splits there (not fast), `purple` session best (stage +
+kart), `green` own best, `yellow`. `evt:view/frame.sectors` (SectorView,
+the followed car): its main sector, S1–S3 (this lap's, else the lap
+before with current false), mini colours this lap, mini counts per
+main. GameState: `sector` (1–3, 0 before the line, 3 completed),
+`totalSectorLines` / `currentSectorLine` + the old `totalCheckpoints` /
+`currentCheckpoint` (same values) until the agents have switched. HUD:
+"Sector: 2/3". Editor (Layout tab, `SectorsTab`): "Add main sector (n/2)"
+places a line on the driving line (dir = the route's there; off it → not
+placeable), purple dashed, labelled "S1 | S2" / "S2 | S3" by where the
+lap passes them; select / drag along its path / Delete; list section
+"Main sectors" with S1–S3 lengths; Duplicate copies, Reverse flips them.
+Viewer (`FastestLaps`): the Live delta rows are an F1 TV timing tower
+(place in the list, a stripe in the car's 3D colour — `LapDelta.color`,
+NAME in caps + client, the delta; the followed row inverted, white; a scroll box, max 420 px, that keeps
+its position through the redraws — only its rows are replaced — and
+keeps the followed car's row + sectors in view, scrolling as little as
+needed; scrolled by hand — wheel, touch, scrollbar — it stays there 10 s
+after the last scroll, `SCROLL_HOLD_MS`; a row click follows at once); under
+the followed row three columns S1 / S2 / S3: the box in its colour (the
+lap before at 50 %, the sector it is in outlined) over that sector's
+minis stretched to the box's width (grey = not yet); `wr` = a white bar
+under the box / block (WR pace in the delta: the value underlined).
+
+- Sector lines per layout; the list order IS the lap order (start first).
   Each sits on a path (main loop or a connector road) with a direction
   (`dir`); its line runs across that road to the outline edges (or a tyre wall)
-- Car front point checked against checkpoint lines
-- Loop layout: lap = all checkpoints + back over the start line.
+- Car front point checked against sector lines
+- Loop layout: lap = all sector lines + back over the start line.
   One-way layout: reaching the finish ends the stage
 - Lap clock runs from crossing the start line until the stage is complete
 - Times tracked per lap and per stage (Player keeps them in SECONDS)
 - completedMeters (GameState `track.completedMeters`): Track builds the
-  centreline route at load (`buildRoute`, one leg per checkpoint gap).
+  centreline route at load (`buildRoute`, one leg per sector line gap).
   Counts from the spawn: first the lead-in (`Track.leadIn(carLength,
   gridSlot)` = the spawn's distance to the start line ALONG THE ROAD,
   `Track.behindStart`, cached; lap 1 only, the centre measured the same way
   while behind the start line), then
   `GameEngine.updateCompletedMeters` projects the car CENTRE onto the current
-  leg (`currentCheckpoint - 1`) each tick, searching 10 m ahead of the best
+  leg (`currentSectorLine - 1`) each tick, searching 10 m ahead of the best
   point; only goes up, clamped at the leg end until the next line is
   crossed. The line counts the car FRONT (isPointBetween tolerance), so the
   centre is ~2 m before it at the switch: until it moves on along the new
@@ -559,9 +596,9 @@ the last one out pauses it.
   sees: `evt:view/times { stage, kart, session, wr }` for its stage and the
   followed kart (`Lobby.view`), sent when that differs from what it has
   (`Viewer.timesSent`); `wr` null = none yet, left out in a fast lobby.
-  The App only draws it (`FastestLaps`: "WR" + "Session" lines, m:ss.mmm
-  car · client; yellow = the followed car's session best), while the
-  frame's followed stage + kart match. Hidden in Player mode
+  The App only draws it (`FastestLaps`, F1 style: white "WR" label (dark
+  text, a dark WR bar under it) + white "SESSION" label, m:ss.mmm, CAR in caps
+  + client; both rows alike), while the frame's followed stage + kart match. Hidden in Player mode
 - Live delta (`formulai/lapSplits.ts` SplitRecorder): split times = a
   lap's time at every 1/1000 of it (`Player.lapDistance`), sampled after
   every step, a fresh list per lap / restart / stage. The session best
@@ -663,7 +700,7 @@ Stage flow:
   was `{ carIds }`; `controls` 2026-12-03: set at once in `Lobby.restart`,
   also with an input delay; not set → the last ones) / `req:player/restart` (R / Reset button, always the
   grid) → `LobbyGame.restartCars` → `Player.resetLap(RestartStart)`:
-  completedLaps, completedMeters, lap times, checkpoints → 0
+  completedLaps, completedMeters, lap times, sector lines → 0
   (stage.completed false again), car back to its grid box; keeps the stage
   clock. Nobody else is touched. After the next step the agent gets
   `evt:agent/restarted { carIds }` (state is real then). Per car (plan
@@ -676,7 +713,7 @@ Stage flow:
   facing the direction of travel (centreline point → 1 m on); colliding →
   tried again (20, then the grid). Loop layouts only: one-way → the grid
   box (could never finish). Nothing counts until the start line
-  (checkpoints only check line 0 while currentCheckpoint is 0; lap clock
+  (sector lines only check line 0 while currentSectorLine is 0; lap clock
   starts there); `stage.randomStart` → `Player.leadIn` = `randomLeadIn`
   (route length − the spawn's place on the route = spawn → start line;
   completedMeters counts it along the route from the spawn,
@@ -690,7 +727,7 @@ Stage flow:
   `req:agent/resume { carIds }` (own cars only, batch; no answer) →
   `Lobby.setPaused` → `Player.paused` (on the Player: restart / nextStage
   keep it; a rejoin's new Players start unpaused). `tickPlayer` returns
-  before `tick++`: no controls, physics, clocks, rays, checkpoints —
+  before `tick++`: no controls, physics, clocks, rays, sector lines —
   every value kept, resume carries on exactly. Paused cars are left out
   of `evt:agent/state`; a resume sets `Owner.stateNow` → the state after
   the next step, the stateMs schedule from then. `req:agent/resume
@@ -742,7 +779,7 @@ its own copy in `app/src/tracks/vector/grid.ts`):
 - Per layout: `gridSlots` (≥ 2, default 2), `gridPole` ('left' | 'right'
   seen in the direction of travel, default 'left'). Set in the editor's
   Layout tab ("Start grid" section in the bottom-left list).
-- Boxes follow the road BACKWARDS along the start checkpoint's path
+- Boxes follow the road BACKWARDS along the start sector line's path
   (`startRoad`: a closed path wraps, an open one stops at its entry end) —
   may sit in a curve. `gridSlots()` → box front-middle + angle + `back`;
   `gridLines()` → the painted lines (front straight across, sides along
@@ -757,7 +794,7 @@ its own copy in `app/src/tracks/vector/grid.ts`):
 ## Rendering (App)
 
 - The App draws what the server sends: `evt:view/track` = a `RenderTrack`
-  (outline rings, walls, grid lines, checkpoints, paint, tyres, props —
+  (outline rings, walls, grid lines, sector lines, paint, tyres, props —
   built once per Track by `server/src/formulai/renderTrack.ts`, `key` =
   track::layoutId::sha1 of the file the Track was built from) and
   `evt:view/frame` (cars on the watched stage, followed car, HUD): 10/s
@@ -778,7 +815,7 @@ its own copy in `app/src/tracks/vector/grid.ts`):
   asphalt mesh (`engine/trackGround.ts`, outline rings triangulated,
   even-odd holes), paint mesh with vertex colours (`engine/paintStrips.ts`:
   edge + grid box strips, start / finish squares), tyre walls as instanced
-  3D tyres stacked 2 high. Checkpoint lines aren't shown in 3D. The 3D edge
+  3D tyres stacked 2 high. Sector lines aren't shown in 3D. The 3D edge
   strip also reaches 5 cm onto the grass.
 - Tyre marks + racing line (3D layer, every camera mode, App only, start
   clean per page view / track; plan `.claude/tasks/tyre-marks-rubber.md`).
@@ -915,7 +952,7 @@ agents send `Authorization: Basic …`. ONE subprotocol:
          tyreLoad /* [FL, FR, RR, RL] load ÷ static; front L = R */,
          tyreGrip /* [FL, FR, RR, RL] 0–1 grip budget in use (brake, gas, turning); rear L = R */,
          rays: [forward, forward-right, right, forward-left, left, back, back-right, back-left] /* from the body */ },
-  track: { name /* track file name, e.g. "Torslanda" */, layout /* layout name, e.g. "Training 1" */, loop /* true = loop, false = one-way */, totalCheckpoints, currentCheckpoint,
+  track: { name /* track file name, e.g. "Torslanda" */, layout /* layout name, e.g. "Training 1" */, loop /* true = loop, false = one-way */, totalSectorLines, currentSectorLine /* + old totalCheckpoints, currentCheckpoint for now */,
            laps /* required this stage */, completedLaps /* done this stage */,
            completedMeters /* metres this stage from the spawn */, lapDistance /* 0–1 of this lap left, 4 decimals */, lapTime, lastLapTime, expectedLapTime },
   stage: { completed },

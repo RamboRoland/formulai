@@ -299,7 +299,7 @@ run of a bot driving the real game × 1.3 (loops: lap 1 from the grid;
 `npm run laptimes`, see Development; it brakes in a straight line). 0 =
 not set yet. Values as of 2026-11-11, braking-spin fix (the Space has the current ones).
 
-| Track (`name`) | Layout (`layout`) | Type | Checkpoints | HyrkartCentralen | Hyrkart270cc | Racingkart125cc |
+| Track (`name`) | Layout (`layout`) | Type | Sector lines | HyrkartCentralen | Hyrkart270cc | Racingkart125cc |
 |---|---|---|---|---|---|---|
 | Torslanda | GP | loop | 41 | 104.3 | 115.8 | 84.1 |
 | Torslanda | Training 1 | one-way | 3 | 6.3 | 10 | 5.2 |

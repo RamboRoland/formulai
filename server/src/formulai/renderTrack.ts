@@ -9,7 +9,7 @@ const cache = new WeakMap<Track, RenderTrack>();
 // Everything the App needs to draw one layout, computed here once per Track
 // (the same data the App's renderer read from Track before): the bezier
 // outline for the sharp 2D fill, its flattened rings for the 3D asphalt,
-// tyre walls, grid lines, checkpoints, 3D paint, tyres, props, bounds.
+// tyre walls, grid lines, sector lines, 3D paint, tyres, props, bounds.
 // `key` = track + layout + a hash of the track file, so a saved track gets
 // a new key.
 export function renderTrack(track: Track): RenderTrack {
@@ -28,7 +28,7 @@ export function renderTrack(track: Track): RenderTrack {
         rings: track.geometry?.rings ?? [],
         walls: track.geometry?.walls.lines ?? [],
         gridLines: track.gridLines(),
-        checkpoints: track.checkpoints,
+        sectorLines: track.sectorLines,
         startIndex: track.startIndex,
         finishIndex: track.finishIndex,
         paintStrips: track.paintStrips(),

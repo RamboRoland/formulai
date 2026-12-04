@@ -15,7 +15,7 @@ export type RenderTrack = {
     rings: Point[][];                // the same rings flattened (3D asphalt mesh)
     walls: Point[][];                // tyre wall centre lines
     gridLines: Point[][];            // painted start-grid box lines
-    checkpoints: { start: Point; end: Point }[];
+    sectorLines: { start: Point; end: Point }[];
     startIndex: number;
     finishIndex: number;
     paintStrips: { line: Point[]; closed: boolean; a: number; b: number }[]; // 3D paint
@@ -61,8 +61,7 @@ export type HudStats = {
     hasCollision: boolean;
     lapTime: number;
     stageTime: number;
-    currentCheckpoint: number;
-    totalCheckpoints: number;
+    sector: number; // main sector 1–3 (0 before the start line)
     completedLaps: number;
     steeringAngle: number; // steering wheel, degrees (the App's wheel)
     // The pedals the car drove with on its last step, 0..1 (the control-panel bars).
@@ -88,7 +87,27 @@ export type EvtViewFrame = Envelope<'evt:view', 'frame', {
     followed: { carId: string | null; ownerId: string | null; stage: number; kart: string | null };
     hud: HudStats | null; // the followed car (null = none on the track)
     deltas: LapDelta[];   // the live delta of the followed kart's cars on this stage (Player mode: [])
+    sectors: SectorView | null; // the followed car's sectors (null = none running / Player mode)
 }>;
+
+// Sector colours, as F1: `wr` faster than the world record lap there (not
+// in fast lobbies), `purple` the fastest anyone has done it this session
+// (same stage + kart), `green` the car's own best, `yellow` slower than
+// its own best. A sector gets its colour when it ends and keeps it.
+export type SectorColour = 'wr' | 'purple' | 'green' | 'yellow';
+// A main sector's time (s); current = from the lap in progress (false =
+// the lap before, shown until this lap's is done).
+export type SectorTime = { time: number; colour: SectorColour; current: boolean };
+// The followed car's sectors: the main sector it is in (1–3, 0 before the
+// start line), S1–S3 (null = none yet on this stage), the colours of this
+// lap's mini-sectors in lap order (null = not yet) and how many of them
+// each main sector has (S1's first).
+export type SectorView = {
+    sector: number;
+    mains: (SectorTime | null)[];
+    minis: (SectorColour | null)[];
+    miniCounts: [number, number, number];
+};
 
 // One car's live delta, worked out by the server from split times (the
 // lap's time at every point along it): its time at the last point it passed
@@ -97,7 +116,8 @@ export type EvtViewFrame = Envelope<'evt:view', 'frame', {
 // before the line, crashed, paused, finished — or no reference). wrPace =
 // the projected lap (the reference lap's time + delta) beats the WR, so WR
 // pace is always ahead of the reference too. Sorted: ahead first, null last.
-export type LapDelta = { carId: string; ownerId: string; name: string; client: string; delta: number | null; wrPace: boolean };
+// color = the car's colour in the 3D view (the row's stripe).
+export type LapDelta = { carId: string; ownerId: string; name: string; client: string; color: string; delta: number | null; wrPace: boolean };
 
 // A lap record (one-way stages: the run, start → finish). name = the car's,
 // client = its agent's / player's.
