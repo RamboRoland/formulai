@@ -26,9 +26,9 @@ const SCROLL_HOLD_MS = 10_000;
 // worked out and sorted by the server). Dumb widget like StatsBox: the view
 // hands it all; a click on a delta row asks the view to follow that car
 // (`onFollow`, none → rows can't be clicked). Under the followed car's
-// row (the rows: an F1 TV timing tower) its sectors, F1 style (`sectors`, from the frame): S1 / S2 / S3 with
-// their times in their colours (the lap before dimmed until this lap's is
-// done) and a strip of this lap's mini-sectors. Clicks act on
+// row (the rows: an F1 TV timing tower) its sectors, F1 style (`sectors`,
+// from the frame): this lap's S1 / S2 / S3 times in their colours ("–" not
+// run yet) over this lap's mini-sectors. Clicks act on
 // pointerdown: the rows are drawn again up to 10× a second, so a full
 // click (down + up) could end on a replaced row and be lost. The tower
 // scrolls (many cars) in a box that stays put — only its rows are
@@ -212,9 +212,9 @@ export class FastestLaps {
 }
 
 // The followed car's sectors: three columns, S1 / S2 / S3 (no label — the
-// column order) — the box with its time in its colour (the lap before dimmed, WR underlined, the sector
-// it is in outlined) over that sector's mini-sectors, stretched to the
-// box's width (grey = not yet). WR (`wr`): a white bar under the box /
+// column order) — this lap's time in its colour ("–" not run yet; the
+// sector it is in outlined) over that sector's mini-sectors, stretched to
+// the box's width (grey = not yet). WR (`wr`): a white bar under the box /
 // block.
 function sectorRows(view: SectorView): HTMLDivElement {
     const box = document.createElement('div');
@@ -230,14 +230,13 @@ function sectorRows(view: SectorView): HTMLDivElement {
             borderRadius: '3px',
             color: m ? '#111' : NONE,
             backgroundColor: m ? SECTOR_COLORS[m.colour] : 'transparent',
-            opacity: m && !m.current ? '0.5' : '1',
             // WR: the same white bar under it as a WR mini-sector.
             boxShadow: m?.colour === 'wr' ? 'inset 0 -3px 0 #fff' : 'none',
             outline: view.sector === i + 1 ? '1px solid #fff' : 'none', // the sector it is in now
             whiteSpace: 'pre',
             textAlign: 'center',
         });
-        cell.title = m ? `${m.colour === 'wr' ? 'faster than the WR' : m.colour}${m.current ? '' : ' (lap before)'}` : 'not yet';
+        cell.title = m ? (m.colour === 'wr' ? 'faster than the WR' : m.colour) : 'not run yet this lap';
         const strip = document.createElement('div');
         Object.assign(strip.style, { display: 'flex', gap: '1px' });
         for (let j = 0; j < view.miniCounts[i]; j++, k++) {
