@@ -40,7 +40,7 @@ join, default 150 ms).
 4. Restart = `req:agent/restart { cars: [{ carId }] }` (no `restart` flag in
    the controls any more); next stage = `req:agent/nextStage { completed }`.
 
-Reading the car data (rays, speed, sector lines, metres …) doesn't change.
+Reading the car data (rays, speed, sector lines (were checkpoints), metres …) doesn't change.
 
 ---
 
@@ -463,6 +463,36 @@ gets `res:lobby/createError` — run fast training against a local server
     };
 }
 ```
+
+### Sectors
+
+Two things on a track are called sectors now:
+
+- **Sector lines**: the lines across the road that were called
+  **checkpoints** before (same lines, same behaviour). They steer the
+  route and check the lap: a lap only counts when every line is crossed
+  in order. A layout has many of them (Torslanda GP 41).
+  `currentSectorLine` is the next one to cross, and `totalSectorLines` is
+  how many there are.
+- **Main sectors S1 / S2 / S3**: the lap split in 3, as in F1. The track
+  author places the 2 lines that end S1 and S2. Layouts without them are
+  split in thirds by distance. `sector` is the one the car is in now:
+  `1`, `2` or `3`, `0` before the start line, and `3` once the stage is
+  completed. It changes the moment the car passes an end, so you can use
+  it, for example, for a reward or a log per sector.
+
+Viewers also see each car's sector times, F1-style. Each main sector is
+cut into mini-sectors of about 50 m, and each sector is coloured:
+**purple** = fastest this session, **green** = the car's own best,
+**yellow** = slower than its own best, and a **white bar** = faster than
+the world record lap there. That's for viewers only; GameState carries
+just `sector`.
+
+**Switching over.** `currentCheckpoint` and `totalCheckpoints` are still
+sent, with the **same values** as `currentSectorLine` and
+`totalSectorLines`. They will be **removed** later. Read the new names
+now: replace `currentCheckpoint` with `currentSectorLine` and
+`totalCheckpoints` with `totalSectorLines`.
 
 ---
 
