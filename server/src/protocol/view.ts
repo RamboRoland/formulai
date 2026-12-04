@@ -136,6 +136,21 @@ export type EvtViewTimes = Envelope<'evt:view', 'times', {
     kart: string | null;
     session: LapTimeEntry | null;
     wr?: WorldRecord | null;
+    // The records' main sectors (shown when the viewer opens a record row):
+    // the WR lap's S1 / S2 / S3 times (null = none / no splits; left out in
+    // a fast lobby) and the session best's, against the WR.
+    wrSectors?: number[] | null;
+    sessionSectors: RecordSectors | null;
 }>;
+
+// The session best lap's sectors against the WR lap: S1–S3 with the time
+// and a colour (`wr` faster than the WR there, `purple` equal, `yellow`
+// slower; null = no WR to compare); its mini-sectors' colours the same
+// way, in lap order, and how many each main sector has.
+export type RecordSectors = {
+    mains: { time: number; colour: SectorColour | null }[];
+    minis: (SectorColour | null)[];
+    miniCounts: [number, number, number];
+};
 
 export type ViewMessage = ReqViewWatch | ResViewWatchError | ReqViewStop | EvtViewTrack | EvtViewFrame | EvtViewTimes;
