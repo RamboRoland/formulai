@@ -95,11 +95,11 @@ export type EvtViewFrame = Envelope<'evt:view', 'frame', {
 // (same stage + kart), `green` the car's own best, `yellow` slower than
 // its own best. A sector gets its colour when it ends and keeps it.
 export type SectorColour = 'wr' | 'purple' | 'green' | 'yellow';
-// A main sector's time (s); current = from the lap in progress (false =
-// the lap before, shown until this lap's is done).
-export type SectorTime = { time: number; colour: SectorColour; current: boolean };
-// The followed car's sectors: the main sector it is in (1–3, 0 before the
-// start line), S1–S3 (null = none yet on this stage), the colours of this
+// A main sector's time (s) and its colour.
+export type SectorTime = { time: number; colour: SectorColour };
+// The followed car's sectors, as F1 this lap only: the main sector it is
+// in (1–3, 0 before the start line), S1–S3 (null = not run yet this lap;
+// the lap just completed until this lap's first mini-sector), the colours of this
 // lap's mini-sectors in lap order (null = not yet) and how many of them
 // each main sector has (S1's first).
 export type SectorView = {

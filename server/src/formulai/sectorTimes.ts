@@ -41,14 +41,16 @@ function endsOf(track: Track): Ends {
 type Best = { minis: number[]; mains: number[] };
 
 // One car's lap in progress: its split list (a new list = a new lap,
-// lapSplits.ts), the colours of the sectors it has done, and the main
-// sectors of the lap before (shown until this lap's are done).
+// lapSplits.ts) and the colours of the sectors it has done this lap. As
+// F1, viewers see THIS lap only; `finished` = the lap just completed (all
+// 3 main sectors), shown until this lap's first mini-sector is done — else
+// its last sector would end and vanish in the same step.
 type CarLap = {
     splits: Splits;
     stage: number;
     minis: SectorColour[];
     mains: SectorTime[];
-    before: (SectorTime | null)[];
+    finished: { minis: SectorColour[]; mains: SectorTime[] } | null;
 };
 
 export class SectorTimer {
@@ -64,14 +66,11 @@ export class SectorTimer {
         let car = this.cars.get(player.id);
         if (!splits) return;
         if (!car || car.splits !== splits) {
-            // The newest time of each main sector on this stage (this lap's
-            // if done, else the one before), now from the lap before.
+            // A completed lap on this stage stays on show a moment (above);
+            // a restart mid-lap or a new stage → nothing.
             const old = car?.stage === player.currentStageId ? car : null;
-            const before = [0, 1, 2].map(i => {
-                const time = old?.mains[i] ?? old?.before[i] ?? null;
-                return time && { ...time, current: false };
-            });
-            car = { splits, stage: player.currentStageId, minis: [], mains: [], before };
+            const finished = old && old.mains.length === 3 ? { minis: old.minis, mains: old.mains } : null;
+            car = { splits, stage: player.currentStageId, minis: [], mains: [], finished };
             this.cars.set(player.id, car);
         }
         const ends = endsOf(player.progress.stage().track);
@@ -87,7 +86,7 @@ export class SectorTimer {
             const i = car.mains.length;
             const start = i === 0 ? 0 : ends.mains[i - 1];
             const time = span(splits, start, ends.mains[i])!;
-            car.mains.push({ time, colour: colour(time, span(wr, start, ends.mains[i]), session.mains, own.mains, i), current: true });
+            car.mains.push({ time, colour: colour(time, span(wr, start, ends.mains[i]), session.mains, own.mains, i) });
         }
     }
 
@@ -97,8 +96,11 @@ export class SectorTimer {
         const ends = endsOf(track);
         const car = this.cars.get(player.id);
         const here = car && car.stage === player.currentStageId ? car : null;
-        const mains = [0, 1, 2].map(i => here?.mains[i] ?? here?.before[i] ?? null);
-        const minis = ends.minis.map((_, i) => here?.minis[i] ?? null);
+        // This lap's sectors (not run yet: null); right after the line, until
+        // this lap's first mini-sector, the lap just completed.
+        const shown = here && here.minis.length === 0 && here.finished ? here.finished : here;
+        const mains = [0, 1, 2].map(i => shown?.mains[i] ?? null);
+        const minis = ends.minis.map((_, i) => shown?.minis[i] ?? null);
         return { sector: player.mainSector(track), mains, minis, miniCounts: ends.counts };
     }
 

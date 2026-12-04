@@ -537,9 +537,10 @@ the split times (lapSplits, 1/1000 of the lap) at their ends
 lap's finish): F1 colours fixed when a sector ends — `wr` faster than
 the WR lap's splits there (not fast), `purple` session best (stage +
 kart), `green` own best, `yellow`. `evt:view/frame.sectors` (SectorView,
-the followed car): its main sector, S1–S3 (this lap's, else the lap
-before with current false), mini colours this lap, mini counts per
-main. GameState: `sector` (1–3, 0 before the line, 3 completed),
+the followed car): its main sector, S1–S3 and mini colours of this lap, mini counts per
+main. As F1, THIS LAP only (Robin 2026-12-04): sectors not run yet =
+null / grey; the lap just completed stays until the new lap's first
+mini-sector (else S3 would end and vanish in one step). GameState: `sector` (1–3, 0 before the line, 3 completed),
 `totalSectorLines` / `currentSectorLine` + the old `totalCheckpoints` /
 `currentCheckpoint` (same values) until the agents have switched. HUD:
 "Sector: 2/3". Editor (Layout tab, `SectorsTab`): "Add main sector (n/2)"
@@ -554,8 +555,8 @@ its position through the redraws — only its rows are replaced — and
 keeps the followed car's row + sectors in view, scrolling as little as
 needed; scrolled by hand — wheel, touch, scrollbar — it stays there 10 s
 after the last scroll, `SCROLL_HOLD_MS`; a row click follows at once); under
-the followed row three columns S1 / S2 / S3: the box in its colour (the
-lap before at 50 %, the sector it is in outlined) over that sector's
+the followed row three columns S1 / S2 / S3: the box in its colour (this lap
+only, "–" not run yet, the sector it is in outlined) over that sector's
 minis stretched to the box's width (grey = not yet); `wr` = a white bar
 under the box / block (WR pace in the delta: the value underlined).
 
