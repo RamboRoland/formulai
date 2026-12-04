@@ -195,3 +195,15 @@ each on its own, remembered in localStorage. Checked live (local copy,
 WR from an earlier lobby): SESSION 1:02.133 vs WR 0:59.950 → S1–S3
 yellow, minis yellow / purple / one faster (white bar); the panel keeps
 its width.
+
+## This lap only (2026-12-04, branch feat/sectors-this-lap)
+
+Robin: F1 doesn't show anything in sectors not run yet (MultiViewer's
+docs: "The sector times of the driver this lap"; nothing found that
+shows the previous lap or a session best there). The followed car's
+S1–S3 + minis = this lap only ("–" / grey not run yet); the lap just
+completed stays until the new lap's first mini-sector (else S3 would
+end and vanish in one step). `SectorTime.current` removed. Tests
+(sectorsPhase2.js, updated): 22/22 — before S1 ends all three null; at
+each of the 3 line crossings the completed lap's S1–S3 + minis shown;
+after the finish the last lap stays.
