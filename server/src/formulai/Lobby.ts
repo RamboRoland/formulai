@@ -71,9 +71,12 @@ type Owner = {
     // Agents in a normal lobby: the input delay (ticks, 0 = off), the
     // controls waiting for their tick, when each state was sent (by its
     // tick, since the last tick-base change), the last round trip and the
-    // late answers (since join / rejoin).
+    // late answers (since join / rejoin). `pausedAt`: its paused cars and
+    // the lobby tick each paused at (the last step it drove) — their queued
+    // controls wait and move on by the paused ticks at the resume.
     inputDelay?: number;
     queue?: QueuedControls[];
+    pausedAt?: Map<string, number>;
     sentAt?: Map<number, number>;
     rttMs?: number | null;
     late?: number;
@@ -266,6 +269,9 @@ export class Lobby {
     // is now → set now (on time); already past → set now, counted late. A
     // tick it wasn't sent (since its last restart / join, or older than
     // SENT_KEEP_MS) → set now, untimed. Fast training: set now, as before.
+    // A paused car (with a delay, timed): an answer to a state from before
+    // its pause is always queued (it drives after the resume, see setPaused);
+    // one to a state after its pause is ignored (the car wasn't in it).
     public agentControls(ownerId: string, tick: number, cars: { carId: string; controls: CarControls }[]): void {
         const owner = this.owners.get(ownerId);
         if (!owner) return;
@@ -274,30 +280,36 @@ export class Lobby {
         if (sent !== undefined) owner.rttMs = Math.round((performance.now() - sent) * 10) / 10;
         const delay = owner.inputDelay ?? 0;
         if (sent !== undefined && delay > 0 && owner.tickBase !== undefined) {
-            const due = owner.tickBase + tick + delay;
-            if (due > this.game.tick) {
-                for (const c of own) owner.queue!.push({ due, carId: c.carId, controls: c.controls });
-                return;
-            }
+            const stateTick = owner.tickBase + tick;
+            const due = stateTick + delay;
             if (due < this.game.tick) owner.late = (owner.late ?? 0) + 1;
+            for (const c of own) {
+                const pausedAt = owner.pausedAt?.get(c.carId);
+                if (pausedAt !== undefined && stateTick > pausedAt) continue;
+                if (due > this.game.tick || pausedAt !== undefined) owner.queue!.push({ due, carId: c.carId, controls: c.controls });
+                else this.game.setControls(c.carId, { ...c.controls, restart: false });
+            }
+            return;
         }
         for (const c of own) this.game.setControls(c.carId, { ...c.controls, restart: false });
     }
 
     // After a step: queued controls whose tick has come drive from now (in
     // tick order; one car twice → the later tick, same tick → the later one).
+    // A paused car's entries wait for its resume.
     private applyDueControls(): void {
         for (const o of this.owners.values()) {
             if (!o.queue?.length) continue;
-            const due = o.queue.filter(q => q.due <= this.game.tick).sort((a, b) => a.due - b.due);
+            const isDue = (q: QueuedControls) => q.due <= this.game.tick && !o.pausedAt?.has(q.carId);
+            const due = o.queue.filter(isDue).sort((a, b) => a.due - b.due);
             if (due.length === 0) continue;
-            o.queue = o.queue.filter(q => q.due > this.game.tick);
+            o.queue = o.queue.filter(q => !isDue(q));
             for (const q of due) this.game.setControls(q.carId, { ...q.controls, restart: false });
         }
     }
 
-    // Queued controls for these cars are dropped (restart, nextStage, pause:
-    // they were meant for what came before).
+    // Queued controls for these cars are dropped (restart, nextStage: they
+    // were meant for what came before).
     private dropQueued(owner: Owner, carIds: string[]): void {
         if (owner.queue?.length) owner.queue = owner.queue.filter(q => !carIds.includes(q.carId));
     }
@@ -333,23 +345,41 @@ export class Lobby {
     // Pause / resume some of the owner's own cars (other car ids are
     // ignored). A resume sends the owner its state after the next step, then
     // every stateMs — the new `stateMs` / `inputDelay` if given (checked by
-    // the caller; set only when a car actually resumed). Pausing drops the
-    // cars' queued controls. Returns whether any car changed.
+    // the caller; set only when a car actually resumed). Pausing keeps the
+    // cars' queued controls; the resume moves them on by the ticks the car
+    // was paused (it drives them at the same steps of its own as without the
+    // pause) and sets what is due now. A new inputDelay (different) drops the
+    // queued controls of the owner's paused cars instead (timed for the old
+    // one). Returns whether any car changed.
     public setPaused(ownerId: string, carIds: string[], paused: boolean, settings: { stateMs?: number; inputDelay?: number } = {}): boolean {
         const owner = this.owners.get(ownerId);
         if (!owner) return false;
         let changed = false;
         const own = owner.carIds.filter(id => carIds.includes(id));
+        const pausedAt = owner.pausedAt ??= new Map();
+        const resumed: { carId: string; ticks: number }[] = [];
         for (const id of own) {
             const player = this.game.players.get(id);
             if (!player || player.paused === paused) continue;
             player.paused = paused;
             changed = true;
-            if (!paused) owner.stateNow = true;
+            if (paused) pausedAt.set(id, this.game.tick);
+            else {
+                owner.stateNow = true;
+                resumed.push({ carId: id, ticks: this.game.tick - (pausedAt.get(id) ?? this.game.tick) });
+            }
         }
-        if (paused) this.dropQueued(owner, own);
-        if (changed && !paused && settings.stateMs !== undefined) owner.stateMs = settings.stateMs;
-        if (changed && !paused && settings.inputDelay !== undefined) owner.inputDelay = settings.inputDelay;
+        if (!changed || paused) return changed;
+        if (settings.stateMs !== undefined) owner.stateMs = settings.stateMs;
+        if (settings.inputDelay !== undefined && settings.inputDelay !== (owner.inputDelay ?? 0)) {
+            this.dropQueued(owner, [...pausedAt.keys()]);
+            owner.inputDelay = settings.inputDelay;
+        }
+        for (const { carId, ticks } of resumed) {
+            pausedAt.delete(carId);
+            for (const q of owner.queue ?? []) if (q.carId === carId) q.due += ticks;
+        }
+        this.applyDueControls();
         return changed;
     }
 
