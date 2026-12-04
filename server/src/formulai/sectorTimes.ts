@@ -1,0 +1,133 @@
+import type { Player } from '../game/Player';
+import type { Track } from '../game/tracks/Track';
+import type { SectorColour, SectorTime, SectorView } from '../protocol';
+import { SPLIT_POINTS, type Splits } from './lapSplits';
+
+// Sector times and their F1 colours, read from the split times (the lap's
+// time at every 1/SPLIT_POINTS of it, lapSplits.ts): a sector's time = the
+// split at its end − the split at its start. Per car the main sectors (S1 /
+// S2 / S3, Track.mainSectorEnds) and the mini-sectors (Track.miniSectors) of
+// its lap in progress; each gets its colour when it ends (it keeps it):
+// - `wr`     faster than the world record lap's time there (its splits);
+// - `purple` the fastest anyone has done it this session (same stage + kart);
+// - `green`  the car's own best;
+// - `yellow` slower than its own best.
+
+// A track's sector ends as split indices, in lap order: the mini-sectors,
+// and for each main sector the index of its last mini-sector's end. Each
+// end at least one point after the one before.
+type Ends = { minis: number[]; mains: [number, number, number]; counts: [number, number, number] };
+const endsCache = new WeakMap<Track, Ends>();
+
+function endsOf(track: Track): Ends {
+    let ends = endsCache.get(track);
+    if (ends) return ends;
+    const minis: number[] = [];
+    const mains: [number, number, number] = [0, 0, 0];
+    const counts: [number, number, number] = [0, 0, 0];
+    for (const mini of track.miniSectors) {
+        const previous = minis.length ? minis[minis.length - 1] : 0;
+        const end = Math.min(SPLIT_POINTS, Math.max(previous + 1, Math.round(mini.end * SPLIT_POINTS)));
+        minis.push(end);
+        mains[mini.main] = end;
+        counts[mini.main]++;
+    }
+    ends = { minis, mains, counts };
+    endsCache.set(track, ends);
+    return ends;
+}
+
+// Best times per sector: mini-sectors and main sectors (undefined = none yet).
+type Best = { minis: number[]; mains: number[] };
+
+// One car's lap in progress: its split list (a new list = a new lap,
+// lapSplits.ts), the colours of the sectors it has done, and the main
+// sectors of the lap before (shown until this lap's are done).
+type CarLap = {
+    splits: Splits;
+    stage: number;
+    minis: SectorColour[];
+    mains: SectorTime[];
+    before: (SectorTime | null)[];
+};
+
+export class SectorTimer {
+    private readonly session = new Map<string, Best>(); // `${stage}:${kart}`
+    private readonly own = new Map<string, Best>();     // `${carId}:${stage}`
+    private readonly cars = new Map<string, CarLap>();  // carId
+
+    // After every step, and once more with a finished lap's full splits:
+    // the car's lap so far (`splits` null = not a timed lap from the line)
+    // → colours for the sectors it has just finished. `wr` = the world
+    // record lap's splits on this track, layout and kart (null = none).
+    public update(player: Player, kart: string, splits: Splits | null, wr: Splits | null): void {
+        let car = this.cars.get(player.id);
+        if (!splits) return;
+        if (!car || car.splits !== splits) {
+            // The newest time of each main sector on this stage (this lap's
+            // if done, else the one before), now from the lap before.
+            const old = car?.stage === player.currentStageId ? car : null;
+            const before = [0, 1, 2].map(i => {
+                const time = old?.mains[i] ?? old?.before[i] ?? null;
+                return time && { ...time, current: false };
+            });
+            car = { splits, stage: player.currentStageId, minis: [], mains: [], before };
+            this.cars.set(player.id, car);
+        }
+        const ends = endsOf(player.progress.stage().track);
+        const last = splits.length - 1;
+        const session = this.best(this.session, `${car.stage}:${kart}`);
+        const own = this.best(this.own, `${player.id}:${car.stage}`);
+        while (car.minis.length < ends.minis.length && ends.minis[car.minis.length] <= last) {
+            const i = car.minis.length;
+            const start = i === 0 ? 0 : ends.minis[i - 1];
+            car.minis.push(colour(span(splits, start, ends.minis[i])!, span(wr, start, ends.minis[i]), session.minis, own.minis, i));
+        }
+        while (car.mains.length < 3 && ends.mains[car.mains.length] <= last) {
+            const i = car.mains.length;
+            const start = i === 0 ? 0 : ends.mains[i - 1];
+            const time = span(splits, start, ends.mains[i])!;
+            car.mains.push({ time, colour: colour(time, span(wr, start, ends.mains[i]), session.mains, own.mains, i), current: true });
+        }
+    }
+
+    // What a viewer sees of `player`'s sectors (the followed car).
+    public view(player: Player): SectorView {
+        const track = player.progress.stage().track;
+        const ends = endsOf(track);
+        const car = this.cars.get(player.id);
+        const here = car && car.stage === player.currentStageId ? car : null;
+        const mains = [0, 1, 2].map(i => here?.mains[i] ?? here?.before[i] ?? null);
+        const minis = ends.minis.map((_, i) => here?.minis[i] ?? null);
+        return { sector: player.mainSector(track), mains, minis, miniCounts: ends.counts };
+    }
+
+    // The car left the lobby (its own bests go with it).
+    public forget(carId: string): void {
+        this.cars.delete(carId);
+        for (const key of this.own.keys()) if (key.startsWith(`${carId}:`)) this.own.delete(key);
+    }
+
+    private best(map: Map<string, Best>, key: string): Best {
+        let best = map.get(key);
+        if (!best) map.set(key, best = { minis: [], mains: [] });
+        return best;
+    }
+}
+
+// The time (s, ms) from split `start` to split `end`; null without them.
+function span(splits: Splits | null, start: number, end: number): number | null {
+    if (!splits || splits.length <= end) return null;
+    return Math.round((splits[end] - splits[start]) * 1000) / 1000;
+}
+
+// The colour of sector `i`'s new time, and the bests updated with it.
+function colour(time: number, wr: number | null, session: number[], own: number[], i: number): SectorColour {
+    const result: SectorColour = wr !== null && time < wr ? 'wr'
+        : session[i] === undefined || time <= session[i] ? 'purple'
+        : own[i] === undefined || time <= own[i] ? 'green'
+        : 'yellow';
+    if (session[i] === undefined || time < session[i]) session[i] = time;
+    if (own[i] === undefined || time < own[i]) own[i] = time;
+    return result;
+}

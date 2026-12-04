@@ -4,7 +4,7 @@ import { projectOntoPath, type FlatPath } from './paths';
 import { pathLength, pointAt } from './route';
 
 // Start grid: boxes behind a layout's start line, following the road
-// BACKWARDS from it along the start checkpoint's path (a box may sit in a
+// BACKWARDS from it along the start sector line's path (a box may sit in a
 // curve). Two columns: slot 1 (pole) on the layout's `gridPole` side, then
 // alternating sides — staggered (each next slot `rowM` further back) or
 // side by side (`staggered: false`, pairs). Spacing, box size and
@@ -42,7 +42,7 @@ type Road = (back: number, side: number) => Xy & { tx: number; ty: number };
 // Side lines are sampled along the road this often (0.25 m).
 const LINE_STEP_PX = 6;
 
-// The layout's boxes, slot 1 (pole) first. Empty without a start checkpoint
+// The layout's boxes, slot 1 (pole) first. Empty without a start sector line
 // on a path.
 export function gridSlots(paths: Map<string, FlatPath>, layout: Layout, grid?: GridSettings): GridSlot[] {
     const road = startRoad(paths, layout);
@@ -103,10 +103,10 @@ function boxes(layout: Layout, g: Required<GridSettings>): { back: number; side:
     }));
 }
 
-// The road behind the layout's start line (the start checkpoint's path,
-// against its `dir`). null without a start checkpoint on a path.
+// The road behind the layout's start line (the start sector line's path,
+// against its `dir`). null without a start sector line on a path.
 function startRoad(paths: Map<string, FlatPath>, layout: Layout): Road | null {
-    const start = layout.checkpoints.find(c => c.isStart);
+    const start = layout.sectorLines.find(c => c.isStart);
     const p = start ? paths.get(start.path) : undefined;
     const proj = start && p ? projectOntoPath(p, start.pos.x, start.pos.y) : null;
     if (!start || !p || !proj) return null;

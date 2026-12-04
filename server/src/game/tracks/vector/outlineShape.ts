@@ -79,11 +79,11 @@ export function buildOutlineGeometry(outline: OutlineRing[], walls: TyreWall[] =
     return new TrackGeometry(flattenOutline(outline), new TyreWalls(walls.map(flattenWall)));
 }
 
-// A checkpoint's line: from its point on the centerline, straight across
+// A sector line's line: from its point on the centerline, straight across
 // (perpendicular to the direction of travel) out to the outline on both
 // sides. Without an outline — or if a side finds no edge nearby — that side
 // falls back to the centerline half-width.
-export function checkpointEnds(geometry: TrackGeometry | null, p: CenterlineProjection): { a: Xy; b: Xy } {
+export function sectorLineEnds(geometry: TrackGeometry | null, p: CenterlineProjection): { a: Xy; b: Xy } {
     const nx = -p.tangent.y;
     const ny = p.tangent.x;
     const reach = (sx: number, sy: number): number => {

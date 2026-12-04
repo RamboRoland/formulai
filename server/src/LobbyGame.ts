@@ -95,7 +95,7 @@ export class LobbyGame {
     }
 
     // Restart these cars only (between two steps): their stage starts over
-    // — laps, checkpoints, lap times, metres → 0, the car back in its grid
+    // — laps, sector lines, lap times, metres → 0, the car back in its grid
     // box or where `start` says (Player.resetLap, as the engine's restart).
     // Other cars race on.
     public restartCars(cars: { carId: string; start: RestartStart }[]): void {

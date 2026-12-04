@@ -24,7 +24,7 @@ const RAY_LENGTH = 1000;
 // the route leg each tick (far more than a car moves in one frame).
 const METERS_WINDOW_PX = fromMetersToPixels(10);
 // completedMeters: how much of the previous leg's end is still searched just
-// after a checkpoint (its line counts the car's front, with a tolerance, so
+// after a sector line (its line counts the car's front, with a tolerance, so
 // the centre can be ~2 m before it).
 const METERS_LOOKBACK_PX = fromMetersToPixels(5);
 // car.heading / car.facing: the track's direction at the car is taken from
@@ -54,7 +54,7 @@ export type GameEngineEvents = {
 type GameMode = 'player' | 'ai';
 
 // Runs the physics tick, collision detection, ray casting (physics only),
-// and checkpoint tracking for one or more actors (Players) against a Session's
+// and sector line tracking for one or more actors (Players) against a Session's
 // current stage. Emits typed events for HUDs and views to consume. Draws
 // nothing: views draw on 'stepped' (cars via renderCars, their own camera).
 export class GameEngine extends BaseEngine<GameEngineEvents> {
@@ -185,7 +185,7 @@ export class GameEngine extends BaseEngine<GameEngineEvents> {
         const resetThisTick = this.resetRequested;
         this.resetRequested = false;
 
-        // Per-actor physics + checkpoint progression.
+        // Per-actor physics + sector line progression.
         for (const player of this.players.values()) {
             if (player.progress.announced) continue; // finished its session
             this.tickPlayer(player, deltaTimeSeconds, resetThisTick);
@@ -207,8 +207,7 @@ export class GameEngine extends BaseEngine<GameEngineEvents> {
                     hasCollision: player.car.hasCollision,
                     lapTime: player.lapTime(),
                     stageTime,
-                    currentCheckpoint: player.stage().currentCheckpoint,
-                    totalCheckpoints: player.progress.stage().track.checkpoints.length,
+                    sector: player.mainSector(player.progress.stage().track),
                     completedLaps: player.stage().lapsCompleted,
                 },
             });
@@ -231,11 +230,11 @@ export class GameEngine extends BaseEngine<GameEngineEvents> {
 
         // Stage completed: the car is off the track (not drawn, see
         // buildSnapshot) and frozen until restart or nextStage respawns it.
-        // No controls, physics, rays or checkpoints — every value (speed
+        // No controls, physics, rays or sector lines — every value (speed
         // included) keeps what it was at the finish.
         if (player.isStageCompleted(player.stage())) return;
         // Paused: frozen in place until resumed — no controls, physics,
-        // clocks, rays or checkpoints; every value (speed, slide, wheel spin
+        // clocks, rays or sector lines; every value (speed, slide, wheel spin
         // included) kept, so it carries on exactly where it was.
         if (player.paused) return;
         player.stage().tick++;
@@ -292,8 +291,8 @@ export class GameEngine extends BaseEngine<GameEngineEvents> {
         // Player lap-time bucket (Player expects ms).
         player.addLapTime(deltaTimeSeconds * 1000);
 
-        // Checkpoint progression (may fire lapCompleted / stageCompleted events).
-        this.checkCheckpointPass(player);
+        // Sector line progression (may fire lapCompleted / stageCompleted events).
+        this.checkSectorLinePass(player);
 
         this.updateCompletedMeters(player);
 
@@ -302,7 +301,7 @@ export class GameEngine extends BaseEngine<GameEngineEvents> {
 
     // car.heading / car.facing: the car's angle against the track's direction
     // where the car is now, on the centreline route (as completedMeters).
-    // Leg = currentCheckpoint - 1; leg 0 before the start line, where the
+    // Leg = currentSectorLine - 1; leg 0 before the start line, where the
     // projection clamps to its first point = the start direction. Before the
     // start line after a random start (stage.randomStart): the leg the car
     // is on (nearLeg, set at the spawn), moving on to the next / previous leg
@@ -315,9 +314,9 @@ export class GameEngine extends BaseEngine<GameEngineEvents> {
         if (!route) return;
         const stage = player.stage();
         const car = player.car;
-        const freeLeg = stage.currentCheckpoint === 0 && stage.randomStart;
+        const freeLeg = stage.currentSectorLine === 0 && stage.randomStart;
 
-        let leg = freeLeg ? Math.max(0, stage.nearLeg) : Math.max(0, stage.currentCheckpoint - 1);
+        let leg = freeLeg ? Math.max(0, stage.nearLeg) : Math.max(0, stage.currentSectorLine - 1);
         let points = route.legs[leg]?.points;
         let arcs = track.routeArcs[leg];
         if (!points || !arcs || points.length < 2) return;
@@ -371,12 +370,12 @@ export class GameEngine extends BaseEngine<GameEngineEvents> {
     // from its grid box along the road, or after a random start along the
     // route; lap 1 only), then
     // along the centreline route. Can't be farmed:
-    //  - only the current leg (currentCheckpoint - 1) counts, clamped at its
-    //    end until the next checkpoint line is crossed
+    //  - only the current leg (currentSectorLine - 1) counts, clamped at its
+    //    end until the next sector line is crossed
     //  - only the next METERS_WINDOW_PX of the leg ahead of the best point is
     //    searched (no jump to a parallel bit of track)
     //  - it only goes up (reversing / driving a bit twice adds nothing)
-    // Just after a checkpoint the end of the previous leg is searched too, so
+    // Just after a sector line the end of the previous leg is searched too, so
     // the value keeps following the centre up to the line (no jump + pause).
     // Stage completed → the full distance; after that tickPlayer stops here.
     private updateCompletedMeters(player: Player): void {
@@ -395,10 +394,10 @@ export class GameEngine extends BaseEngine<GameEngineEvents> {
         const cy = player.car.y + player.car.lengthPx / 2;
         // Lead-in (lap 1 only): the centre is still behind the start line.
         // Counts how far it has come from the spawn along the road (the
-        // start checkpoint's path, Track.behindStart; after a random start
+        // start sector line's path, Track.behindStart; after a random start
         // the route, toStartLine), 0..leadIn. Skipped
         // once past it, so a later bit of track can't hold the value.
-        if (stage.lapsCompleted === 0 && stage.currentCheckpoint <= 1
+        if (stage.lapsCompleted === 0 && stage.currentSectorLine <= 1
             && stage.completedMeters < fromPixelsToMeters(leadIn)) {
             const ahead = stage.randomStart ? toStartLine(track, stage, cx, cy) : null;
             const behind = stage.randomStart ? ahead?.px ?? null : track.behindStart(cx, cy);
@@ -415,9 +414,9 @@ export class GameEngine extends BaseEngine<GameEngineEvents> {
             }
         }
         // Not over the start line yet.
-        if (stage.currentCheckpoint === 0) return;
+        if (stage.currentSectorLine === 0) return;
 
-        const leg = stage.currentCheckpoint - 1;
+        const leg = stage.currentSectorLine - 1;
         const points = route.legs[leg]?.points;
         const arcs = track.routeArcs[leg];
         if (!points || !arcs) return;
@@ -510,19 +509,19 @@ export class GameEngine extends BaseEngine<GameEngineEvents> {
         });
     }
 
-    private checkCheckpointPass(player: Player): void {
+    private checkSectorLinePass(player: Player): void {
         const track = player.progress.stage().track;
-        let checkpointIndex = player.stage().currentCheckpoint;
-        const allCheckpointsPassed = player.stage().passedCheckpoints.every((p: boolean) => p);
+        let sectorLineIndex = player.stage().currentSectorLine;
+        const allSectorLinesPassed = player.stage().passedSectorLines.every((p: boolean) => p);
 
-        // Loop tracks wrap back to checkpoint[0] after all are passed.
+        // Loop tracks wrap back to sector line[0] after all are passed.
         // One-way tracks: no wrap — once all are passed, there's nothing left
-        // to check (stage ended on the last-checkpoint pass).
-        if (track.isLoop && allCheckpointsPassed) checkpointIndex = 0;
-        if (!track.isLoop && allCheckpointsPassed) return;
+        // to check (stage ended on the last-sector line pass).
+        if (track.isLoop && allSectorLinesPassed) sectorLineIndex = 0;
+        if (!track.isLoop && allSectorLinesPassed) return;
 
-        const checkpoint = track.checkpoints[checkpointIndex];
-        if (!checkpoint) return;
+        const sectorLine = track.sectorLines[sectorLineIndex];
+        if (!sectorLine) return;
 
         const carFrontX = player.car.x + player.car.widthPx / 2
             + Math.cos((player.car.angle * Math.PI) / 180) * (player.car.lengthPx / 2);
@@ -530,12 +529,12 @@ export class GameEngine extends BaseEngine<GameEngineEvents> {
             + Math.sin((player.car.angle * Math.PI) / 180) * (player.car.lengthPx / 2);
 
         if (!this.isPointBetween(carFrontX, carFrontY,
-            checkpoint.start.x, checkpoint.start.y,
-            checkpoint.end.x, checkpoint.end.y)) return;
+            sectorLine.start.x, sectorLine.start.y,
+            sectorLine.end.x, sectorLine.end.y)) return;
 
         if (track.isLoop) {
             // Loop: all passed + crossed [0] again = lap complete.
-            if (allCheckpointsPassed && checkpointIndex === 0) {
+            if (allSectorLinesPassed && sectorLineIndex === 0) {
                 const lapTime = player.lapTime();
                 player.completedLap();
                 this.emit('lapCompleted', { playerId: player.id, lapTime });
@@ -545,16 +544,16 @@ export class GameEngine extends BaseEngine<GameEngineEvents> {
                     if (this.gameMode === 'player') this.finishStage(player);
                 }
             } else {
-                player.passedCheckpoint(checkpointIndex);
+                player.passedSectorLine(sectorLineIndex);
             }
             return;
         }
 
-        // One-way: mark the checkpoint passed. If it's the last one, the stage
+        // One-way: mark the sector line passed. If it's the last one, the stage
         // is over (regardless of stageLaps) — force completion.
-        player.passedCheckpoint(checkpointIndex);
-        const isLastCheckpoint = checkpointIndex === track.checkpoints.length - 1;
-        if (!isLastCheckpoint) return;
+        player.passedSectorLine(sectorLineIndex);
+        const isLastSectorLine = sectorLineIndex === track.sectorLines.length - 1;
+        if (!isLastSectorLine) return;
 
         // One-way tracks are single-run by design: this run completes the
         // stage regardless of the configured stageLaps.
