@@ -180,3 +180,18 @@ session rows F1 style (white labels, dark text — Robin: "not purple"; WR with 
 cars): a box of max 420 px kept in place (rows replaced, not the box) —
 checked live with 35 bot cars: scrolled to 250 px, still 250 px after
 3 s (~30 redraws). Then (Robin: "scroll has to follow car you have choosen to follow"): every redraw keeps the followed row + sectors in view, scrolling as little as needed; Robin: "if i scroll hold the scroll for 10 sec" → a hand scroll (wheel, touch, scrollbar) pauses it 10 s from the last one; a row click follows at once.
+
+## Record rows' sectors (2026-12-04, branch feat/record-sectors)
+
+Robin: "When i press on WR and session i want to see the sectors on
+toggle"; "on Session show sectors and mini sectors towards WR and WR only
+sectors"; then "too large" → "don't show the delta in session sector" and
+"no need to write S1, S2, S3 in sector label" (all sector boxes: time
+only). Done: `evt:view/times` + `wrSectors` (the WR lap's S1–S3 from its
+splits; not in fast lobbies) + `sessionSectors` (RecordSectors: the
+session best's S1–S3 + minis, colour against the WR: wr / purple /
+yellow, null without a WR); FastestLaps: WR / SESSION rows ▸/▾ toggle,
+each on its own, remembered in localStorage. Checked live (local copy,
+WR from an earlier lobby): SESSION 1:02.133 vs WR 0:59.950 → S1–S3
+yellow, minis yellow / purple / one faster (white bar); the panel keeps
+its width.
