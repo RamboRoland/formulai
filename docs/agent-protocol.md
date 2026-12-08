@@ -429,7 +429,15 @@ gets `res:lobby/createError` — run fast training against a local server
                               // 2026-11-20): rear = tyreGrip[2]; the old gripFront was the axle's
                               // forces summed as vectors — close to, but lower than, the mean of the
                               // two front values in tight turns
-        rays: number[];   // 8 distances from the car's body (a corner or an edge middle), px
+        rays: number[];   // 12 distances from the car's body to the track edge or a tyre wall, px
+                          // (max 1000; 0 = the start point is off track). Index = direction, degrees
+                          // from the nose, + = right: 0 forward 0, 1 forward-right 45, 2 right 90,
+                          // 3 forward-left -45, 4 left -90, 5 back 180, 6 back-right 135,
+                          // 7 back-left -135, 8 forward-right 10, 9 forward-right 25,
+                          // 10 forward-left -10, 11 forward-left -25. Start points: 0 and 8–11
+                          // at the front edge middle (one fan ahead), the other 45° / 135° rays
+                          // at a corner, 2 / 4 / 5 at an edge middle. 8–11 added 2026-12-08
+                          // (was 8 rays; 0–7 unchanged)
     };
     track: {
         name: string;     // track file, e.g. "Torslanda"

@@ -522,6 +522,7 @@ outline edges; no pixel sampling anywhere.
   box the ray can't reach before the best hit is skipped). 0 if the start
   is off track. ~0.3–0.6 µs per ray. The engine casts the same 8 rays as
   before (`RAY_ANGLE_OFFSETS`), same rounding — the AI protocol is unchanged.
+  (Since 2026-12-08: 12 rays, four narrow front ones added.)
 - **Car collision** (`GameEngine.checkCarCollision`): any corner of the car
   rectangle off the track, or any side crossing an outline edge or touching
   a tyre wall (`segmentCrossesEdge` — also catches a sharp inner corner
