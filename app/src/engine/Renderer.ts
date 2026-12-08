@@ -4,7 +4,13 @@ import { carPoint } from './carBody';
 import { Scene3D, GRASS_COLOR, type CameraMode } from './Scene3D';
 import { fromMetersToPixels } from '~/helper';
 
-const RAY_COLOR = 'rgba(255, 255, 0, 0.5)';
+// Rays: opaque yellow with a dark outline (shows on asphalt and grass);
+// sizes in CSS px, the same at every zoom.
+const RAY_COLOR = 'rgb(255, 230, 0)';
+const RAY_OUTLINE_COLOR = 'rgba(0, 0, 0, 0.7)';
+const RAY_WIDTH_CSS = 1;
+const RAY_OUTLINE_CSS = 0.5;
+const RAY_END_RADIUS_CSS = 2;
 const DEBUG_CORNER_STROKE = 'rgba(0, 0, 255, 0.3)';
 const DEBUG_CORNER_FILL = 'rgba(0, 0, 255, 0.7)';
 const DEBUG_CENTER_FILL = 'rgba(0, 255, 0, 0.7)';
@@ -211,28 +217,54 @@ export class Renderer {
         this.canvasCtx.restore();
     }
 
+    // The ray ends are placed in world px (isometric transform active), then
+    // drawn in canvas px: line width and end dots stay round and the same
+    // size at every zoom. All outlines first, so none covers another ray.
     private drawRays(ctx: CanvasRenderingContext2D, car: CarRenderState): void {
+        const toCanvas = ctx.getTransform();
+        const lines = new Path2D();
+        const ends: DOMPoint[] = [];
         for (let i = 0; i < RAY_ANGLE_OFFSETS.length; i++) {
             // Same origin as GameEngine casts from (a corner or an edge middle).
             const [fx, fy] = RAY_ORIGINS[i];
             const origin = carPoint(car, fx, fy);
             const distance = car.rays[i] ?? 0;
             const angleRad = ((car.angle + RAY_ANGLE_OFFSETS[i]) * Math.PI) / 180;
-            const endX = origin.x + Math.cos(angleRad) * distance;
-            const endY = origin.y + Math.sin(angleRad) * distance;
-
-            ctx.beginPath();
-            ctx.moveTo(origin.x, origin.y);
-            ctx.lineTo(endX, endY);
-            ctx.strokeStyle = RAY_COLOR;
-            ctx.lineWidth = 2;
-            ctx.stroke();
-
-            ctx.beginPath();
-            ctx.arc(endX, endY, 2, 0, Math.PI * 2);
-            ctx.fillStyle = RAY_COLOR;
-            ctx.fill();
+            const start = toCanvas.transformPoint(origin);
+            const end = toCanvas.transformPoint({
+                x: origin.x + Math.cos(angleRad) * distance,
+                y: origin.y + Math.sin(angleRad) * distance,
+            });
+            lines.moveTo(start.x, start.y);
+            lines.lineTo(end.x, end.y);
+            ends.push(end);
         }
+
+        const px = this.pixelRatio;
+        const dots = (radius: number): Path2D => {
+            const path = new Path2D();
+            for (const end of ends) {
+                path.moveTo(end.x + radius, end.y);
+                path.arc(end.x, end.y, radius, 0, Math.PI * 2);
+            }
+            return path;
+        };
+        ctx.save();
+        ctx.resetTransform();
+        ctx.lineCap = 'round';
+
+        ctx.strokeStyle = RAY_OUTLINE_COLOR;
+        ctx.fillStyle = RAY_OUTLINE_COLOR;
+        ctx.lineWidth = (RAY_WIDTH_CSS + 2 * RAY_OUTLINE_CSS) * px;
+        ctx.stroke(lines);
+        ctx.fill(dots((RAY_END_RADIUS_CSS + RAY_OUTLINE_CSS) * px));
+
+        ctx.strokeStyle = RAY_COLOR;
+        ctx.fillStyle = RAY_COLOR;
+        ctx.lineWidth = RAY_WIDTH_CSS * px;
+        ctx.stroke(lines);
+        ctx.fill(dots(RAY_END_RADIUS_CSS * px));
+        ctx.restore();
     }
 
     private drawCollisionDebug(ctx: CanvasRenderingContext2D, car: CarRenderState): void {
