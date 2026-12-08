@@ -95,7 +95,7 @@ export abstract class Car {
     // Overwritten by GameEngine.tickPlayer each frame — initial length must
     // match RAY_ANGLE_OFFSETS in ~/engine/rays. Kept as a literal to avoid
     // a cars → engine import.
-    public rays: number[] = [0, 0, 0, 0, 0, 0, 0, 0];
+    public rays: number[] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
     // Set by GameEngine.updateDirection each frame, against the track's
     // direction at the car (the centreline route). heading: direction of
     // travel — 1 the correct way, -1 the wrong way, 0 standing still or
@@ -414,7 +414,7 @@ export abstract class Car {
         this.speed = 0;
         this.angle = spawn.angle;
         this.hasCollision = false;
-        this.rays = [0, 0, 0, 0, 0, 0, 0, 0];
+        this.rays = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
         this.heading = 0;
         this.facing = true;
         this.centerAngle = 0;

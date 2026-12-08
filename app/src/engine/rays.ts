@@ -5,7 +5,7 @@
 // Angles are offsets (degrees) added to the car's current heading.
 // Positive = clockwise on screen = the car's right (steerRight adds angle).
 // (Indices 2 and 4 used to be -90 / 90, i.e. swapped vs. their labels.)
-export const RAY_ANGLE_OFFSETS = [0, 45, 90, -45, -90, 180, 135, -135] as const;
+export const RAY_ANGLE_OFFSETS = [0, 45, 90, -45, -90, 180, 135, -135, 10, 25, -10, -25] as const;
 
 // Human-readable labels in the same order as RAY_ANGLE_OFFSETS. Useful for
 // docs / debug UI; not used by physics or rendering.
@@ -18,10 +18,16 @@ export const RAY_DIRECTION_LABELS = [
     'back',
     'back-right',
     'back-left',
+    'forward-right-10',
+    'forward-right-25',
+    'forward-left-10',
+    'forward-left-25',
 ] as const;
 
 // Where each ray starts on the car's body, same index as RAY_ANGLE_OFFSETS:
-// diagonal rays at a corner, straight rays at the middle of an edge.
+// diagonal rays at a corner, straight rays at the middle of an edge; the
+// narrow front rays (±10°, ±25°) at the front edge middle with the forward
+// ray, one fan that shows where the road ahead turns.
 // [fx, fy] for carPoint (carBody.ts): fx +1 = front, fy +1 = the car's right.
 export const RAY_ORIGINS = [
     [1, 0],   // forward       → front edge middle
@@ -32,6 +38,10 @@ export const RAY_ORIGINS = [
     [-1, 0],  // back          → rear edge middle
     [-1, 1],  // back-right    → rear-right corner
     [-1, -1], // back-left     → rear-left corner
+    [1, 0],   // forward-right-10 → front edge middle
+    [1, 0],   // forward-right-25 → front edge middle
+    [1, 0],   // forward-left-10  → front edge middle
+    [1, 0],   // forward-left-25  → front edge middle
 ] as const;
 
 export const RAY_COUNT = RAY_ANGLE_OFFSETS.length;
