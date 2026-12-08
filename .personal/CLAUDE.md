@@ -202,7 +202,7 @@ One step (`GameEngine.step` → `tickPlayer` per car):
 1. Controls → physics (speed, steering, position); a crashed car
    (hasCollision) skips it: frozen until restart
 2. Collision against the track outline + tyre walls (no car vs car)
-3. The 8 rays
+3. The 12 rays
 4. Sector lines / laps, completedMeters, direction
 5. `stepped` → Lobby: announce restarts, push agent/player state, push
    viewer frames (10/s: every 6th step, fast ≤ 10/s of real time; a
@@ -510,15 +510,22 @@ the last one out pauses it.
 
 ## Ray Casting (AI Input)
 
-- 8 rays: forward, forward-right, right, forward-left, left, back,
-  back-right, back-left (`game/engine/rays.ts`, index = meaning)
+- 12 rays: forward, forward-right, right, forward-left, left, back,
+  back-right, back-left, then (2026-12-08, appended: 0–7 unchanged)
+  forward-right 10° / 25°, forward-left 10° / 25° (`game/engine/rays.ts`,
+  index = meaning; offsets 0, 45, 90, −45, −90, 180, 135, −135, 10, 25,
+  −10, −25, + = right)
 - Each starts on the car's body (`RAY_ORIGINS`): diagonals at a corner,
-  straight rays at an edge middle (`carPoint`, `game/engine/carBody.ts`);
+  straight rays at an edge middle; the narrow front rays (8–11) at the
+  front edge middle with the forward ray — one fan that shows where the
+  road ahead turns (`carPoint`, `game/engine/carBody.ts`);
   the App draws them from the same points (its own `app/src/engine/rays.ts` +
   `carBody.ts`, render only)
 - Exact distance to the outline edge or a tyre wall, capped at 1000 px; 0 if
   the start point is off track
 - Sent in GameState `car.rays`
+- Debug draw ("Show Bounding Box", isometric only): opaque yellow, 1 CSS
+  px with a 0.5 px dark outline, at every zoom (`Renderer.drawRays`)
 
 ## Sectors & Lap System
 
@@ -952,7 +959,7 @@ agents send `Authorization: Basic …`. ONE subprotocol:
          longitudinalG /* -1..1, + = speeding up, − = braking */,
          tyreLoad /* [FL, FR, RR, RL] load ÷ static; front L = R */,
          tyreGrip /* [FL, FR, RR, RL] 0–1 grip budget in use (brake, gas, turning); rear L = R */,
-         rays: [forward, forward-right, right, forward-left, left, back, back-right, back-left] /* from the body */ },
+         rays: [forward, forward-right, right, forward-left, left, back, back-right, back-left, fr10, fr25, fl10, fl25] /* from the body */ },
   track: { name /* track file name, e.g. "Torslanda" */, layout /* layout name, e.g. "Training 1" */, loop /* true = loop, false = one-way */, totalSectorLines, currentSectorLine /* + old totalCheckpoints, currentCheckpoint for now */,
            laps /* required this stage */, completedLaps /* done this stage */,
            completedMeters /* metres this stage from the spawn */, lapDistance /* 0–1 of this lap left, 4 decimals */, lapTime, lastLapTime, expectedLapTime },
