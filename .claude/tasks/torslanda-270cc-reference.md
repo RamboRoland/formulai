@@ -27,7 +27,7 @@ what is an estimate, and how it was verified.
 
 | Value | Model | Status |
 |---|---|---|
-| Mass | 150 kg kart + **75 kg** driver = 225 kg | SR5 GX270 153 kg (Sodi); driver = estimate for a fast driver |
+| Mass | **157.5 kg** kart (SR5 GX270 153 kg dry + 6.1 L fuel 4.5 kg; 150 kg until 2026-12-09) + **75 kg** driver = 232.5 kg | Sodi; full tank = Robin's rule (karts as driven); driver = estimate for a fast driver. The full tank: bot 59.83 → 60.23 s, grip not re-tuned |
 | gripG | **1.45** (≈ 1.36–1.40 g steady) | **set from lap times + video** (not a tyre measurement) |
 | Front tyre | **tyre.frontKartTyre** (`frontTyreData: true`): fastest-lap MF 5.2 front shape C 2.13, E 0.8, pKy1 34.1, pKy2 1.6, pKy4 2.0, Fz0' 1434 N → peak **4.9°**, 95 % @ 8°, 83 % @ 13°, 69 % @ 20° | data shape (fastest-lap 0660208; ref. Lot & Dal Bianco 2016; measured-or-fitted unknown) |
 | Rear tyre | TMeasy, fastest-lap rear shapes (κ peak ~0.1), slideGrip 0.75, load sensitivity −0.10 | data shapes + estimates |

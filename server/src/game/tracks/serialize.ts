@@ -20,7 +20,7 @@ export type TrackData = {
 
 // Car classes selectable in sessions (see Session.chooseCar). Exported layouts
 // get a 0 ("not configured") lap time for each one that isn't set yet.
-export const CAR_CLASSES = ['HyrkartCentralen', 'Hyrkart270cc', 'Racingkart125cc'];
+export const CAR_CLASSES = ['HyrkartCentralen', 'Hyrkart270cc', 'Racingkart125cc', 'Hyrkart390cc'];
 
 // Editor state → TrackJSON. Never mutates the input. Per layout:
 // start/finish normalized, sector lines written in list order (= lap order,

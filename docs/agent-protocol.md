@@ -109,7 +109,7 @@ curl -s -u <user>:<password> -o /dev/null -w "%{time_total}\n" \
   displayName, cars, mode?, stages }] }` — every session on the
   server (e.g. TrainingOne, TrainingEndless, and the ones saved in the
   App's session editor). Kart classes: `GET /api/karts` (HyrkartCentralen,
-  Hyrkart270cc, Racingkart125cc — `Hyrkart240cc` was renamed `Hyrkart270cc`,
+  Hyrkart270cc, Hyrkart390cc, Racingkart125cc — `Hyrkart240cc` was renamed `Hyrkart270cc`,
   its engine is a 270 cc Honda GX270; the old name is refused); tracks +
   layouts (names, loop / one-way, expected lap times): `GET /api/tracks/layouts`.
 - A whole session in `req:lobby/create` doesn't have to be saved; it's

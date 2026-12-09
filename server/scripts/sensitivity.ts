@@ -25,7 +25,7 @@ import { fastestLap } from './lapBot';
 
 const DT = 1 / 60;
 const PX = 24, G = 9.81;
-const KARTS = ['HyrkartCentralen', 'Hyrkart270cc', 'Racingkart125cc'];
+const KARTS = ['HyrkartCentralen', 'Hyrkart270cc', 'Racingkart125cc', 'Hyrkart390cc'];
 const SRC = path.join(__dirname, '../src');
 const argv = process.argv.slice(2);
 const argOf = (n: string) => { const i = argv.indexOf(n); return i >= 0 ? argv[i + 1] : undefined; };

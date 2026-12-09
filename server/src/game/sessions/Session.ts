@@ -3,6 +3,7 @@ import type { Car } from "../cars/Car";
 import { HyrkartCentralen } from "../cars/gokarts/HyrkartCentralen";
 import { Hyrkart270cc } from "../cars/gokarts/Hyrkart270cc";
 import { Racingkart125cc } from "../cars/gokarts/Racingkart125cc";
+import { Hyrkart390cc } from "../cars/gokarts/Hyrkart390cc";
 import type { Player } from "../Player";
 import { createTrack, resolveTrackRef } from "../tracks/registry";
 import type { SessionJSON } from "./types";
@@ -57,6 +58,7 @@ export class Session {
     public chooseCar(car: string, track: Track): Car {
         const instance = car === 'Hyrkart270cc' ? new Hyrkart270cc(track)
             : car === 'Racingkart125cc' ? new Racingkart125cc(track)
+            : car === 'Hyrkart390cc' ? new Hyrkart390cc(track)
             : new HyrkartCentralen(track);
         // Place it on the grid now that its size is known (subclass fields
         // like lengthM aren't set yet inside the base Car constructor).

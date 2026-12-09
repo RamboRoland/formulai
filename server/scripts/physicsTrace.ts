@@ -7,7 +7,7 @@
 import * as path from 'path';
 
 const SRC = path.resolve(process.argv[2] ?? 'src');
-const KARTS = ['HyrkartCentralen', 'Hyrkart270cc', 'Racingkart125cc'];
+const KARTS = ['HyrkartCentralen', 'Hyrkart270cc', 'Racingkart125cc', 'Hyrkart390cc'];
 const DT = 1 / 60;
 
 const dv = new DataView(new ArrayBuffer(8));
@@ -59,7 +59,7 @@ const out: string[] = [];
 let ticks = 0;
 for (const variant of ['rate', 'norate']) {
     for (const k of KARTS) {
-        const Cls = require(path.join(SRC, 'game/cars/gokarts', k))[k];
+        let Cls: any; try { Cls = require(path.join(SRC, 'game/cars/gokarts', k))[k]; } catch { continue; } // a kart this source doesn't have
         const car = new Cls(track);
         if (variant === 'norate') car.steeringRate = undefined;
         out.push(`# ${variant} ${k} keys=${Object.keys(car).sort().join(',')}`);

@@ -25,9 +25,9 @@ import * as path from 'path';
 
 const DT = 1 / 60;
 const G = 9.81;
-const KARTS = ['HyrkartCentralen', 'Hyrkart270cc', 'Racingkart125cc'] as const;
+const KARTS = ['HyrkartCentralen', 'Hyrkart270cc', 'Racingkart125cc', 'Hyrkart390cc'] as const;
 type KartName = typeof KARTS[number];
-const SHORT: Record<KartName, string> = { HyrkartCentralen: 'Centralen', Hyrkart270cc: '270cc', Racingkart125cc: 'Racing125' };
+const SHORT: Record<KartName, string> = { HyrkartCentralen: 'Centralen', Hyrkart270cc: '270cc', Racingkart125cc: 'Racing125', Hyrkart390cc: '390cc' };
 
 // ---------------------------------------------------------------- args
 const argv = process.argv.slice(2);
@@ -41,11 +41,13 @@ const SWEEP = argv.includes('--sweep');
 // real Track — never called here).
 const FAKE_TRACK = { startPosition: { x: 0, y: 0 }, startAngle: 0 };
 
-type Maker = (kart: KartName) => any;
+type Maker = ((kart: KartName) => any) & { has: (kart: KartName) => boolean };
+// A kart class the source doesn't have (a new kart vs an older --src) is left
+// out of that side: its rows show "(not in this source)", not counted.
 const loadSrc = (src: string): Maker => {
     const classes: Record<string, any> = {};
-    for (const k of KARTS) classes[k] = require(path.join(src, 'game/cars/gokarts', k))[k];
-    return (kart) => new classes[kart](FAKE_TRACK);
+    for (const k of KARTS) { try { classes[k] = require(path.join(src, 'game/cars/gokarts', k))[k]; } catch { /* not in this source */ } }
+    return Object.assign((kart: KartName) => new classes[kart](FAKE_TRACK), { has: (kart: KartName) => classes[kart] !== undefined });
 };
 
 // ---------------------------------------------------------------- simulation
@@ -83,7 +85,7 @@ const lockOf = (car: any): number => car.brakeLock();
 // 270cc since gripG 1.45 (2026-12-09, Robin): cornering gripG + 0.2 = 1.65 g (as
 // 1.35 was for gripG 1.15), braking 0.9 g (rear-only ceiling ~0.63 g at 1.45 +
 // ~0.2 g front drag + margin).
-const GS_LIMITS: Record<KartName, [number, number]> = { HyrkartCentralen: [0.8, 1.35], Hyrkart270cc: [0.9, 1.65], Racingkart125cc: [1.1, 1.8] };
+const GS_LIMITS: Record<KartName, [number, number]> = { HyrkartCentralen: [0.8, 1.35], Hyrkart270cc: [0.9, 1.65], Racingkart125cc: [1.1, 1.8], Hyrkart390cc: [0.9, 1.65] }; // 390cc: as the 270cc (same tyres, gripG)
 const GS_MIX_MARGIN = 0.1; // baseline KB-bend (full lock + brake, front ploughs): brk 0.78 + lat 0.59 g = ellipse 1.06, total 0.97 g < gripG 1.15
 const SUSTAIN = 12;
 let alarmCtx: { kart: KartName; id: string; side: 'old' | 'new' } | undefined;
@@ -222,7 +224,7 @@ const stopScenarios: Scenario[] = STOP_CASES.flatMap(c => STOP_MODES.map((m): Sc
 // steering aid at the current speed (the tightest grip-limited line); the
 // apex = the brake reaching 0; then 1 s holding that line, gas 0.
 const TB_SPEEDS: Record<KartName, [number, number]> = {
-    HyrkartCentralen: [58, 38], Hyrkart270cc: [78, 45], Racingkart125cc: [105, 65],
+    HyrkartCentralen: [58, 38], Hyrkart270cc: [78, 45], Racingkart125cc: [105, 65], Hyrkart390cc: [88, 50], // 390cc: the 270cc's scaled to 90 km/h
 };
 const tbScenarios: Scenario[] = [0.5, 1.0].map((T): Scenario => ({
     id: `TB ${T}s`,
@@ -735,7 +737,7 @@ const SWEEP_LINES: string[] = [];
 // ---------------------------------------------------------------- main
 const ALL: Scenario[] = [...stopScenarios, ...tbScenarios, lockTip, lockDriver, tbCatch(0.5), tbCatch(1.0), gsEdge, ...earlier].filter(s => !ONLY || ONLY.test(s.id));
 
-type Row = { id: string; kart: string; setup: string; criterion: string; a: Res; b?: Res };
+type Row = { id: string; kart: string; setup: string; criterion: string; a: Res; b?: Res; aMissing?: boolean };
 const rows: Row[] = [];
 const makeA = loadSrc(SRC_A);
 const makeB = SRC_B ? loadSrc(SRC_B) : undefined;
@@ -743,12 +745,15 @@ for (const sc of ALL) {
     for (const kart of sc.karts ?? KARTS) {
         const setup = typeof sc.setup === 'string' ? sc.setup : sc.setup(kart);
         const criterion = typeof sc.criterion === 'string' ? sc.criterion : sc.criterion(kart);
+        if (!makeA.has(kart) && (!makeB || !makeB.has(kart))) continue;
         alarmCtx = { kart, id: sc.id, side: 'old' };
-        const a = sc.run(() => makeA(kart), kart);
+        const aMissing = !makeA.has(kart);
+        let a: Res = aMissing ? { result: '(not in this source)', status: 'INFO' } : sc.run(() => makeA(kart), kart);
         alarmCtx = { kart, id: sc.id, side: 'new' };
-        const b = makeB ? sc.run(() => makeB(kart), kart) : undefined;
+        const b = makeB && makeB.has(kart) ? sc.run(() => makeB(kart), kart) : makeB ? { result: '(not in this source)', status: 'INFO' } as Res : undefined;
+        if (aMissing && b) a = { result: a.result, status: b.status }; // a new kart: no old to be worse than
         alarmCtx = undefined;
-        rows.push({ id: sc.id, kart: SHORT[kart], setup, criterion, a, b });
+        rows.push({ id: sc.id, kart: SHORT[kart], setup, criterion, a, b, aMissing });
     }
 }
 
@@ -772,7 +777,7 @@ for (const t of table) console.log(line(t));
 if (SWEEP_LINES.length) { console.log(''); for (const l of SWEEP_LINES) console.log(l); }
 const count = (k: 'a' | 'b') => {
     const c: Record<string, number> = {};
-    for (const r of rows) { const s = (r[k] as Res).status; c[s] = (c[s] ?? 0) + 1; }
+    for (const r of rows) { if (k === 'a' && r.aMissing) continue; const s = (r[k] as Res).status; c[s] = (c[s] ?? 0) + 1; }
     return Object.entries(c).map(([s, n]) => `${s} ${n}`).join(', ');
 };
 console.log(`\n${SRC_B ? 'Old: ' + count('a') + '\nNew: ' + count('b') : count('a')}`);
