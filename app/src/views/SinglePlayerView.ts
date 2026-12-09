@@ -6,7 +6,7 @@ import type { CarControls, SessionDefinition } from '~/protocol';
 
 // The session single player races (the server owns the sessions).
 const SESSION = 'TrainingLong';
-const KARTS = ['HyrkartCentralen', 'Hyrkart270cc', 'Racingkart125cc'];
+const KARTS = ['HyrkartCentralen', 'Hyrkart270cc', 'Racingkart125cc', 'Hyrkart390cc'];
 
 // Optional URL parameters (2026-12-08, Robin: to drive one track with one
 // kart): ?track=Torslanda&layout=GP&kart=Hyrkart270cc&laps=5. track → a
