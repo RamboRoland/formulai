@@ -33,7 +33,8 @@ export type SlipValues = {
     massKg: number;          // kart + driver (the kart files: weight + driverKg)
     rearShare: number;       // CoG → rear axle, share of the wheelbase (≈ front weight share)
     yawInertia: number;      // kg·m², kart + driver
-    peakSlipDeg: number;     // tyre slip angle of the most grip (beyond it: less)
+    peakSlipDeg: number;     // front tyre slip angle of the most grip (tyre.magicFormula; with frontTyreData: the steering aids' estimate only — keyboard fallback, scripts' test drivers)
+    frontTyreData?: boolean; // front tyre = tyre.frontKartTyre (fastest-lap data shape; peak kartConstants.frontPeakSlipDeg) instead of magicFormula(peakSlipDeg, slideGrip)
     slideGrip: number;       // grip left when fully sliding, share of the peak
     rearTrackMeters: number; // rear wheel centre to centre
     frontTrackMeters: number; // front wheel centre to centre (Ackermann, roll)
@@ -360,7 +361,7 @@ export abstract class Car {
             this.rearLocked = isLocked(kappa, body.vx);
             const innerLoadMoved = 1 - this.rearLift;
             const spoolWheelForce = spoolForce(slip.axleStiffness, rearWheelLoad, body.r, slip.rearTrackMeters, body.vx, this.gripG, innerLoadMoved, this.rearLift);
-            const outerBrake = outerBrakeMoment(Math.max(0, -Fx), innerLoadMoved, slip.rearTrackMeters);
+            const outerBrake = outerBrakeMoment(-Fx, innerLoadMoved, slip.rearTrackMeters); // braking (−Fx > 0) against the turn, gas (Fx > 0) into it
             const axleMoment = rearAxleMoment(spoolWheelForce, slip.rearTrackMeters, frontSide + rearSide, outerBrake);
             this.lateralG = (frontSide + rearSide) / m / G;
             this.longitudinalG = longitudinalAccel / G;

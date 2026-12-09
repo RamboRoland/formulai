@@ -108,6 +108,9 @@ export const spoolForce = (axleStiffness: number, rearWheelLoad: number, r: numb
 // grip or locked and sliding (sliding friction ∝ load too), so the
 // difference is braking × innerLoadMoved in BOTH states — no switch-off at the lock
 // (2f: the old "none while locked" made the kart hold, then snap).
+// The same on the gas (2026-12-08, `braking` < 0 = the tyres' drive): the
+// outer rear carries more of the drive → a moment INTO the turn (oversteer
+// on the gas; the linear split of each wheel's Fx by its load gives both).
 export const outerBrakeMoment = (braking: number, innerLoadMoved: number, rearTrackMeters: number): number =>
     braking * innerLoadMoved * rearTrackMeters / 2;
 

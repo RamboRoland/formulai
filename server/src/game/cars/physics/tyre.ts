@@ -1,5 +1,6 @@
 // The tyres' grip budget (Car.slide): slip + load → force. Pure functions.
-// Front: side force only (Magic Formula). Rear: TMeasy combined slip —
+// Front: side force only (Magic Formula: magicFormula, or frontKartTyre
+// for a kart with SlipValues.frontTyreData). Rear: TMeasy combined slip —
 // braking, driving and turning share ONE grip budget, no priority
 // (.claude/tasks/braking-strength.md 1c–2c). Short math names (kappa,
 // alpha, Fz, B / C / E, the TMeasy values): SYMBOLS.md.
@@ -31,6 +32,34 @@ export const magicFormula = (peakSlipDeg: number, slideGrip: number): (alpha: nu
     const C = magicFormulaShapeC(slideGrip);
     const B = Math.tan(Math.PI / (2 * C)) / (peakSlipDeg * Math.PI / 180);
     return (alpha, peakForce) => peakForce * Math.sin(C * Math.atan(B * alpha));
+};
+
+// Front tyre side force — Pacejka's Magic Formula 5.2, lateral, the shape
+// of the kart front tyre in the fastest-lap project (github.com/
+// juanmanzanero/fastest-lap 0660208, rental-kart.xml and roberto-lot-kart-
+// 2016.xml, both the same front shape; its reference Lot & Dal Bianco 2016):
+// F = peak × sin(C·atan(Bx − E(Bx − atan Bx))) / its own top, x = tan α,
+// C 2.13, E 0.8, cornering stiffness K = pKy1·Fz0'·sin(pKy4·atan(Fz /
+// (pKy2·Fz0'))) (pKy1 34.1, pKy2 1.6, pKy4 2.0, Fz0' = 896 N × λFz0 1.6),
+// B = K / (C·D), D = gripG × Fz (our grip, at the kart's static front wheel
+// load). The tyre peaks early (~4–5°) and lets go past it (80 % at 13°,
+// 65 % at 20°): an overdriven kart pushes instead of spinning (2026-12-09,
+// .claude/tasks/racing-line-bot.md; replaced peakSlipDeg 8° / slideGrip
+// 0.75 estimates that held 96 % at 13°). Returns F(α, peakForce) and the
+// slip angle of the peak (°). Only karts with SlipValues.frontTyreData
+// (Hyrkart270cc; the others keep magicFormula until checked against real
+// lap times — Robin 2026-12-09).
+const FRONT_C = 2.13, FRONT_E = 0.8, FRONT_PKY1 = 34.1, FRONT_PKY2 = 1.6, FRONT_PKY4 = 2.0, FRONT_FZ0 = 896 * 1.6;
+export const frontKartTyre = (gripG: number, wheelLoad: number): { force: (alpha: number, peakForce: number) => number; peakSlipDeg: number } => {
+    const K = FRONT_PKY1 * FRONT_FZ0 * Math.sin(FRONT_PKY4 * Math.atan(wheelLoad / (FRONT_PKY2 * FRONT_FZ0)));
+    const B = K / (FRONT_C * gripG * wheelLoad);
+    const shape = (alpha: number) => {
+        const x = B * Math.tan(Math.min(1.5, Math.abs(alpha)));
+        return Math.sign(alpha) * Math.sin(FRONT_C * Math.atan(x - FRONT_E * (x - Math.atan(x))));
+    };
+    let top = 0, peakSlipDeg = 0;
+    for (let deg = 0.05; deg < 30; deg += 0.05) { const f = shape(deg * Math.PI / 180); if (f > top) { top = f; peakSlipDeg = deg; } }
+    return { force: (alpha, peakForce) => peakForce * shape(alpha) / top, peakSlipDeg };
 };
 
 // A steered wheel's slip angle (rad, + = it moves to the right of where
