@@ -237,11 +237,17 @@ the last one out pauses it.
   `Session.chooseCar`): HyrkartCentralen (Sodi RSX2 electric rental kart,
   Gokartcentralen Gothenburg, 60 km/h), Hyrkart270cc (petrol rental kart,
   Torslanda: Sodi SR5 + 9 hp Honda GX270 since ~2023, Caroli Hammerhead
-  before; 80 km/h), Racingkart125cc (125cc racing kart, 115 km/h).
-  Hyrkart270cc is VERIFIED against real Torslanda GP data (2026-12-09,
-  plan `.claude/tasks/racing-line-bot.md`, baseline note
-  `.claude/tasks/torslanda-270cc-reference.md`: lap 59 s, video apex
-  splits, venue line); the other two wait for Genk (real lap times)
+  before; 80 km/h), Hyrkart390cc (petrol rental kart, Karting Genk's
+  "Pro kart": Sodi RT10 / RT8 + Honda GX390; 90 km/h), Racingkart125cc
+  (125cc racing kart, 115 km/h). Weights = the kart AS DRIVEN: full tank /
+  batteries (Robin 2026-12-09). Hyrkart270cc is VERIFIED against real
+  Torslanda GP data (2026-12-09, plan `.claude/tasks/racing-line-bot.md`,
+  baseline note `.claude/tasks/torslanda-270cc-reference.md`: lap 59 s,
+  video apex splits, venue line); Hyrkart390cc against a real Karting
+  Genk GP qualifying lap (2026-12-09, `.claude/tasks/kart-390cc.md`: 1:11.18
+  with an on-screen timer, apex times within 0.0–0.4 s, bot best 70.93 s
+  vs real 69.98–71.5 s — no tuning, the 270cc's grip + front tyre
+  carried over); Centralen + Racingkart wait for Genk (real lap times)
 - expectedLapTimes (per layout, per car class, track JSON; GameState
   `track.expectedLapTime`, 0 = not set): fastest clean run of a headless
   bot driving the real GameEngine × 1.3 (corner-speed settings, then the
@@ -430,11 +436,17 @@ the last one out pauses it.
   at 2000 / 2500 / 3000 / 3500 / 3600 rpm) curve / 6.3 kW / 3.778 (Sodi
   SR5: Honda 2:1 reduction + 27/51 belt → 80 km/h ≈ 5500 rpm, de-governed;
   was 3.085 = 4500 rpm until 2026-12-09) / 0.55 / 0.02 / 0, efficiency
-  0.92, driver 75 kg (225 kg);
+  0.92, 153 kg (Sodi SR5) + 4.5 kg fuel + driver 75 kg (232.5 kg);
+  Hyrkart390cc (GX390, Honda's curve 24.8 / 26.1 / 26.4 / 26.1 / 24.9 /
+  23.4 / 22.6 Nm at 2000 / 2250 / 2500 / 3000 / 3250 / 3500 / 3600 rpm)
+  curve / 8.7 kW / 44/14 (chain from the crankshaft, Sodi RT8 / RT10
+  listings → 90 km/h ≈ 5160 rpm, de-governed) / 0.55 / 0.02 / 0,
+  efficiency 0.92, 177.6 kg full tank (Karting Genk's rules) + 75 kg
+  (252.6 kg); 0–60 10.5 s, top 89.5 km/h;
   Racingkart125cc (Rotax, centrifugal clutch ~4000 rpm + chain) 21 Nm /
   22 kW / 77/13 / 0.45 / 0.018 / 0.05 g. Full gas 0–58 km/h: 5.8 /
   13.9 / 3.5 s, top 59.9 / 79.5 / 114.2 km/h (270cc since 2026-12-09:
-  10.7 s, 79.6 km/h) (measured 2026-11-13 / -14;
+  10.7 s, 79.6 km/h; full tank 0–60 11.7 s) (measured 2026-11-13 / -14;
   before the axle spin 5.5 / 13.3 / 3.3 s, 60.0 / 73.3 / 115.0 —
   the axle spins up, the governor reads wheel speed);
   part gas settles (no fixed acceleration)
@@ -458,7 +470,8 @@ the last one out pauses it.
   RSX2 electric, Gokartcentralen Gothenburg), Hyrkart270cc
   90/32/1.07/1.45 (Sodi SR5 GX270, Göteborgs Gokartcenter Torslanda;
   gripG set from real lap times + video splits 2026-12-09, ≈ 1.36–1.40 g
-  steady), Racingkart125cc 60/35/1.04/1.6 (Rotax 125 Max Senior, D5
+  steady), Hyrkart390cc 90/32/1.07/1.45 (Sodi RT10 / RT8 GX390, Karting
+  Genk; as the 270cc, checked against Genk), Racingkart125cc 60/35/1.04/1.6 (Rotax 125 Max Senior, D5
   slicks; brakeDeceleration 35 = rear brake only). Values from the real
   karts where published, the rest estimates (sources in the plan). Reset
   → 0; completed cars keep the values. Self-aligning steering (caster)
