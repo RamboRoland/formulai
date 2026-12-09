@@ -211,7 +211,7 @@ sequenceDiagram
 | `req:agent/pause` | agent | its listed own cars freeze in place (every value kept; left out of the state; grey to viewers) | — |
 | `req:agent/resume` | agent | its listed own paused cars carry on; `stateMs?` / `inputDelay?` = its new interval / input delay (kept for a rejoin; only when a car resumed; bad → error, nothing resumes); pause keeps the cars' queued controls, the resume moves them on by the paused ticks (a different inputDelay drops them) | `evt:agent/state` after the next step (off schedule) |
 | `req:agent/nextStage` | agent | training: its cars move on; race: everyone (owners with an input delay: their cars start idle) | `evt:agent/stage` (that progress' agents); `evt:agent/completed` |
-| `req:player/join` | not yet a player | one keyboard car (refused in a fast lobby) | `res:player/join { playerId, carId, handling }` (the kart's values for the keyboard aids) / `joinError` |
+| `req:player/join` | not yet a player | one keyboard car (refused in a fast lobby) | `res:player/join { playerId, carId, handling }` (the kart's values + best-steering / best-brake tables for the keyboard aids) / `joinError` |
 | `req:player/controls` | player | its car's controls | — |
 | `req:player/restart` | player | its car restarts | — |
 | `req:player/leave` | player | its car leaves | `evt:lobby/members` |

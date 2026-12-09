@@ -1,4 +1,6 @@
 import { randomBytes } from 'crypto';
+import { steeringTable } from "../game/cars/steeringTable";
+import { brakeTable } from "../game/cars/brakeTable";
 import type { WebSocket } from 'ws';
 import type { CarControls, Message, SessionDefinition } from '../protocol';
 import { INPUT_DELAY, Lobby, STATE_MS } from './Lobby';
@@ -373,7 +375,7 @@ export class FormulaiServer {
             return fail(error.reason);
         }
         const car = lobby.game.players.get(carId)!.car;
-        const handling = { wheelbaseMeters: car.wheelbaseMeters, gripG: car.gripG, wheelLock: car.wheelLock, peakSlipDeg: car.slip?.peakSlipDeg ?? 0, brakeLock: car.brakeLock() };
+        const handling = { wheelbaseMeters: car.wheelbaseMeters, gripG: car.gripG, wheelLock: car.wheelLock, peakSlipDeg: car.slip?.peakSlipDeg ?? 0, brakeLock: car.brakeLock(), steering: steeringTable(car), braking: brakeTable(car) };
         this.send(conn, { ns: 'res:player', action: 'join', data: { playerId, carId, handling } });
     }
 

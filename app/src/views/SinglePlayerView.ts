@@ -2,10 +2,30 @@ import { ServerRacingView } from './ServerRacingView';
 import type { PressedControls } from './RacingView';
 import { KeyboardControls, type KartState } from '~/components/controls/KeyboardControls';
 import type { FormulaiClient } from '~/services/formulaiClient';
-import type { CarControls } from '~/protocol';
+import type { CarControls, SessionDefinition } from '~/protocol';
 
 // The session single player races (the server owns the sessions).
 const SESSION = 'TrainingLong';
+const KARTS = ['HyrkartCentralen', 'Hyrkart270cc', 'Racingkart125cc'];
+
+// Optional URL parameters (2026-12-08, Robin: to drive one track with one
+// kart): ?track=Torslanda&layout=GP&kart=Hyrkart270cc&laps=5. track → a
+// one-stage session sent inline (nothing saved; layout: the track's first if
+// not set, laps 5); kart → that kart (else the session's first). Neither →
+// SESSION with its first kart, as before.
+function playerSession(params: URLSearchParams): string | SessionDefinition {
+    const track = params.get('track');
+    if (!track) return SESSION;
+    const kart = params.get('kart');
+    const laps = Math.max(1, Math.round(Number(params.get('laps') ?? 5)) || 5);
+    const layout = params.get('layout') ?? undefined;
+    return {
+        name: 'PlayerTrack',
+        displayName: `${track}${layout ? ' ' + layout : ''}`,
+        cars: kart ? [kart, ...KARTS.filter(k => k !== kart)] : KARTS,
+        stages: [{ track, layout, laps }],
+    };
+}
 
 // Single player on the server: creates its own lobby (auto-advance: a
 // finish moves on to the next stage), joins it as the keyboard player and
@@ -50,13 +70,18 @@ export class SinglePlayerView extends ServerRacingView {
 
     // Own lobby → join as the player → watch it.
     protected async begin(client: FormulaiClient): Promise<void> {
-        client.send('req:lobby', 'create', { session: SESSION, autoAdvance: true });
+        const params = new URLSearchParams(window.location.search);
+        const session = playerSession(params);
+        client.send('req:lobby', 'create', { session, autoAdvance: true });
         const created = await Promise.race([client.once('res:lobby', 'create'), client.once('res:lobby', 'createError')]);
-        if (!('lobbyId' in created)) throw new Error(`The game server can't start "${SESSION}": ${created.reason}`);
+        const sessionName = typeof session === 'string' ? session : session.displayName;
+        if (!('lobbyId' in created)) throw new Error(`The game server can't start "${sessionName}": ${created.reason}`);
         client.send('req:lobby', 'list');
         const lobby = (await client.once('res:lobby', 'list')).lobbies.find(l => l.id === created.lobbyId);
         if (!lobby) throw new Error('The game server lost the new lobby.');
-        client.send('req:player', 'join', { lobbyId: lobby.id, name: 'Player', kart: lobby.session.cars[0] });
+        const wanted = params.get('kart');
+        const kart = wanted && lobby.session.cars.includes(wanted) ? wanted : lobby.session.cars[0];
+        client.send('req:player', 'join', { lobbyId: lobby.id, name: 'Player', kart });
         const joined = await Promise.race([client.once('res:player', 'join'), client.once('res:player', 'joinError')]);
         if (!('playerId' in joined)) throw new Error(`Can't join the race: ${joined.reason}`);
         this.keyboard?.setHandling(joined.handling);

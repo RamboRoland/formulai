@@ -6,7 +6,9 @@
 //   npm run laptimes -- --track "<name>" [--yes]   only that track
 //
 // A bot drives the real game (LobbyGame, fast: stepped by hand, 1/60 s)
-// one lap from pole (a loop's first lap, from the grid): pure pursuit
+// one lap from pole (a loop's first lap, from the grid). Loop layouts: the
+// racing-line bot (lineBot.ts, plan .claude/tasks/racing-line-bot.md
+// phase 3). One-way layouts: pure pursuit
 // along the centreline route from the rear axle (look-ahead max(2.5 m,
 // 0.45 s × speed)), corner speed = setting × √(gripG · g · radius) capped
 // at maxSpeed, braking planned at what rear-only brakes can do without
@@ -29,12 +31,18 @@ import { readOnlyBucket, writableBucket } from '../src/storage';
 import { TRACK_PREFIXES } from '../src/trackStore';
 import { spaceSettings } from './space';
 import { fastestLap } from './lapBot';
+import { driveLine } from './lineBot';
+import { createTrack, trackRef } from '../src/game/tracks/registry';
 
 const PX = 24; // px per metre
 const G = 9.81;
 const DT = 1 / 60;
 const MAX_SECONDS = 400;
 const MARGIN = 1.3;
+// One-way (training) layouts are skipped — kept as they are (Robin 2026-12-09:
+// they will be removed).
+const SKIP_ONE_WAY = true;
+const fallbacks = new Set<string>(); // track::layout::kart that fell back to the centreline bot
 const BLOCK = /("expectedLapTimes": \{)([^}]*)(\})/g;
 // Braking: planned at this share of the braking where the rear wheels lock
 // (lockDeceleration) — so it's done before the turn-in — and pressed
@@ -132,8 +140,16 @@ function drive(trackName: string, layoutId: string, kart: string, setting: numbe
 }
 
 // The new value for one layout + kart; null if no run was clean.
+// Loop layouts: the racing-line bot (lineBot.driveLine, its first lap from
+// the grid); one-way layouts: the centreline bot above.
 function expected(trackName: string, layoutId: string, kart: string): number | null {
-    const best = fastestLap(setting => drive(trackName, layoutId, kart, setting));
+    const loop = createTrack(trackRef(trackName, layoutId))?.isLoop ?? false;
+    if (!loop && SKIP_ONE_WAY) return null;
+    let best = loop ? fastestLap(setting => driveLine(trackName, layoutId, kart, setting, 1)?.laps[0] ?? null) : null;
+    // no clean run on the racing line (a passage narrower than the line's
+    // margin, 2026-12-09: Jarfalla GP Short, Helsingborg Vala GP) → the
+    // centreline bot, slower but clean; marked † in the table
+    if (best === null) { best = fastestLap(setting => drive(trackName, layoutId, kart, setting)); if (best !== null && loop) fallbacks.add(`${trackName}::${layoutId}::${kart}`); }
     return best === null ? null : Math.round(best * MARGIN * 10) / 10;
 }
 
@@ -186,10 +202,10 @@ async function main(): Promise<void> {
             const cells = CAR_CLASSES.map(kart => {
                 const now = layout.expectedLapTimes?.[kart];
                 const next = expected(json.name, layout.id, kart);
-                if (next === null) return `${now ?? '–'} (no clean run, kept)`.padEnd(22);
+                if (next === null) return `${now ?? '–'} (${createTrack(trackRef(json.name, layout.id))?.isLoop ? 'no clean run, kept' : 'one-way, kept'})`.padEnd(22);
                 row[kart] = next;
                 if (next !== now) values++;
-                return `${String(now ?? '–').padStart(5)} → ${String(next).padStart(5)}${next !== now ? ' *' : ''}`.padEnd(22);
+                return `${String(now ?? '–').padStart(5)} → ${String(next).padStart(5)}${next !== now ? ' *' : ''}${fallbacks.has(`${json.name}::${layout.id}::${kart}`) ? ' †' : ''}`.padEnd(22);
             });
             console.log(`${`${json.name} / ${layout.name}`.padEnd(28)}${cells.join('')}`);
             return row;
@@ -197,7 +213,7 @@ async function main(): Promise<void> {
         const after = withTimes(key, text, json, times);
         if (after !== text) changed.push({ key, before: text, after });
     }
-    console.log(`\n${values} value(s) change in ${changed.length} file(s) (* = changed)`);
+    console.log(`\n${values} value(s) change in ${changed.length} file(s) (* = changed, † = centreline bot: no clean run on the racing line)`);
     if (changed.length === 0) return;
     if (!write) {
         console.log('Nothing written. Write them into the Space: npm run laptimes -- --yes');

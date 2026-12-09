@@ -65,6 +65,9 @@ cd server && npm run laptimes            # a bot drives every Space track: now �
 cd server && npm run laptimes -- --yes   # writes the new values into the Space
 ```
 
+Loop layouts are driven on a racing line (`scripts/racingLine.ts` + `lineBot.ts`),
+the best clean first lap × 1.3; one-way (training) layouts are skipped.
+
 Only those numbers change in the track files. The hosted server reads S3
 at start: restart it to load them (`docker compose restart server` on the
 Droplet; running lobbies are dropped), and `npm run fetch` for local.
@@ -226,7 +229,7 @@ every save — run ONE server per bucket.
 ### Pages (the App)
 | Page | What |
 |---|---|
-| `/racing/player` | Player mode — drive yourself (your own lobby on the server) |
+| `/racing/player` | Player mode — drive yourself (your own lobby on the server); `?track=Torslanda&layout=GP&kart=Hyrkart270cc&laps=5` drives one track with one kart |
 | `/lobbies` | Watch lobbies — follow a client (its front car; a crashed car hands over to the next in line), a stage (its leader) or one car, in a running lobby; shows the world record (kept in S3; not in fast training lobbies), the stage's session best and every car's live delta (against the session best's split times, else the WR's; click a row to follow that car) for the followed kart class; delete an empty lobby (nobody driving in it) |
 | `/lobby/create` | Create a lobby fast from an existing session — optionally **fast training** (lockstep: as fast as the agents answer, agents only); gives the lobby id for agents |
 | `/session/editor` | Build, edit, save and delete sessions; create a lobby with an unsaved one |
@@ -421,5 +424,5 @@ where published, the rest estimates.
 | Car (`name`) | Kart | `maxSpeed` (km/h) | 0–60 km/h | Size (m) | Grip (g) | Used by |
 |---|---|---|---|---|---|---|
 | HyrkartCentralen | Sodi RSX2 electric rental kart (Gokartcentralen Gothenburg; 42 Nm, regen) | 60 | 5.8 s | 1.865 × 1.35 | 1.15 | Training One, Training Endless (Player mode drives this one) |
-| Hyrkart270cc | Caroli Hammerhead, Honda GX270 petrol rental kart (Göteborgs Gokartcenter, Torslanda; 9 hp, centrifugal clutch; Honda's torque curve) | 80 | 13.9 s | 1.95 × 1.35 | 1.15 | Training One, Training Endless (agents) |
+| Hyrkart270cc | Sodi SR5, Honda GX270 petrol rental kart (Göteborgs Gokartcenter, Torslanda; 9 hp, de-governed, 2:1 wet clutch + belt; Honda's torque curve) — checked against real Torslanda GP lap times and a lap video | 80 | 11.3 s | 1.95 × 1.35 | 1.45 | Training One, Training Endless (agents) |
 | Racingkart125cc | Rotax 125 Max Senior racing kart (30 hp, centrifugal clutch, slicks, rear brake only) | 115 | 3.4 s | 1.8 × 1.4 | 1.6 | Training One, Training Endless (agents) |
