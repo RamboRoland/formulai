@@ -26,7 +26,7 @@ package.json; run `npm run dev` inside it).
 
 | Page | What |
 |---|---|
-| `/racing/player` | Player mode: own lobby (TrainingOne, auto-advance), keyboard car |
+| `/racing/player` | Player mode: own lobby (TrainingOne, auto-advance), keyboard car; `?track=Torslanda&layout=GP&kart=Hyrkart270cc&laps=5` = one track + kart (an inline one-stage session, nothing saved; `SinglePlayerView.playerSession`) |
 | `/lobbies`, `/lobbies/:id` | Watch a lobby: follow a client (its front car, past crashed ones), a stage (its leader) or one car; lap records (WR + session best + live delta, click a row to follow that car); delete an empty lobby (list) |
 | `/lobby/create` | Create a lobby from a session (optionally fast training) |
 | `/session/editor` | Build / save / delete sessions; create a lobby with one |
@@ -77,7 +77,13 @@ server/
 │                                 #   (npm run physics-trace: every state field
 │                                 #   per tick as exact doubles → cmp),
 │                                 #   sensitivity.ts (npm run sensitivity:
-│                                 #   each kart value ±10 % → what moves)
+│                                 #   each kart value ±10 % → what moves),
+│                                 #   racingLine.ts + lineBot.ts (the racing
+│                                 #   line + its bot: laptimes' loops),
+│                                 #   minTimeLine.ts (lap calc with the exit
+│                                 #   drag, a lap-time line, kerbs / rpm
+│                                 #   what-ifs), botApex.ts (the bot's apex
+│                                 #   speeds + times vs a real video)
 └── Dockerfile                    # image, no data (+ app/Dockerfile,
                                   #   docker-compose.yml: s3 = SeaweedFS,
                                   #   server, app; seed service commented out)
@@ -230,12 +236,28 @@ the last one out pauses it.
 - Karts (`game/cars/gokarts/`, `CAR_CLASSES` in `game/tracks/serialize.ts`,
   `Session.chooseCar`): HyrkartCentralen (Sodi RSX2 electric rental kart,
   Gokartcentralen Gothenburg, 60 km/h), Hyrkart270cc (petrol rental kart,
-  Torslanda, 80 km/h), Racingkart125cc (125cc racing kart, 115 km/h)
+  Torslanda: Sodi SR5 + 9 hp Honda GX270 since ~2023, Caroli Hammerhead
+  before; 80 km/h), Racingkart125cc (125cc racing kart, 115 km/h).
+  Hyrkart270cc is VERIFIED against real Torslanda GP data (2026-12-09,
+  plan `.claude/tasks/racing-line-bot.md`, baseline note
+  `.claude/tasks/torslanda-270cc-reference.md`: lap 59 s, video apex
+  splits, venue line); the other two wait for Genk (real lap times)
 - expectedLapTimes (per layout, per car class, track JSON; GameState
   `track.expectedLapTime`, 0 = not set): fastest clean run of a headless
   bot driving the real GameEngine × 1.3 (corner-speed settings, then the
   crash edge narrowed to 0.3 % — `scripts/lapBot.ts`, shared with
-  sensitivity; the coarse grid alone jumped 1.5 %; loops: lap 1 from the grid; it
+  sensitivity; the coarse grid alone jumped 1.5 %; loops: lap 1 from the grid).
+  Since 2026-12-09 (racing-line-bot.md phase 3): LOOP layouts are driven by
+  the racing-line bot (`scripts/racingLine.ts`: a minimum-curvature line
+  inside the edges, half the kart + 0.5 m clear, kept on the layout's own
+  road; `scripts/lineBot.ts`: feed-forward + Stanley + turn-rate steering,
+  the front kept within its tyre's peak slip, a speed plan with the
+  corner-exit scrub drag and the brakeTable); no clean run on the line →
+  the centreline bot (marked †; Helsingborg Vala GP; Jarfalla GP Short has
+  none with either, kept). ONE-WAY (training) layouts are skipped
+  (kept; Robin: they will be removed). Dry run 2026-12-09: 21 values
+  change, not written yet (`--yes` at deploy). The centreline bot (one-way,
+  fallback): it
   brakes at 0.7 × brakeLock, planned at 0.65 × the braking at the lock
   point (brakeLock × brakeDeceleration / 3.6, m/s²); coasts while
   cornering hard; updated for the new tyre model 2026-11-13 — the old
@@ -276,8 +298,15 @@ the last one out pauses it.
   (rearAxle: drive from drivetrain, brake + lift-off) → lock flag, spool +
   outer-brake moments (rearAxle) → lateralG / longitudinalG / grip shares
   → longAccel lag (loads) → the body (chassis)
-- tyre (`physics/tyre.ts`: slip + load → force = the grip budget). Front:
-  side force only, Pacejka Magic Formula F = peak × sin(C × atan(B × α)):
+- tyre (`physics/tyre.ts`: slip + load → force = the grip budget). Front
+  of Hyrkart270cc (`slip.frontTyreData`, 2026-12-09): `frontKartTyre` =
+  the fastest-lap kart front tyre's MF 5.2 lateral shape (C 2.13, E 0.8,
+  stiffness from pKy1/2/4 at the kart's static front wheel load, D =
+  gripG × load) → peak ~4.9°, 83 % at 13°, 69 % at 20°: overdriven, the
+  kart PUSHES (the old curve kept 96 % at 13° → at gripG 1.45 the kart
+  spun once the inner rear was fully up); peak in
+  `kartConstants.frontPeakSlipDeg` (the lap bot). The other karts (until
+  Genk): side force only, Pacejka Magic Formula F = peak × sin(C × atan(B × α)):
   most grip (gripG × axle load) at `peakSlipDeg`, less beyond, `slideGrip`
   of it when fully sliding (C from sin(C × 90°) = slideGrip, B puts the
   peak at peakSlipDeg) → steering too much at speed UNDERSTEERS (40 km/h:
@@ -361,8 +390,10 @@ the last one out pauses it.
   by r × track → a moment against the turn ∝ 1 − u² (u = share of the
   inner load moved across = 1 − rearLift; Milliken, Race Car Vehicle
   Dynamics ch. 20), at most the inner wheel's grip. Outer-rear brake
-  moment (`outerBrakeMoment`) = the tyres' braking (max(0, −Fx)) × u ×
-  rear track / 2, against the turn, rolling AND locked (each wheel's force
+  moment (`outerBrakeMoment`) = the tyres' −Fx × u × rear track / 2:
+  braking against the turn, and (2026-12-08, the "gas push") drive INTO
+  it — each wheel's Fx follows its own load, so the loaded outer rear
+  drives more (oversteer on the gas; Lot & Dal Bianco 2016) — rolling AND locked (each wheel's force
   follows its own load, sliding friction too; Milliken ch. 20, Lot & Dal
   Bianco 2016; 2f — the old "none while locked" made the kart hold, then
   snap). Reverse keeps the old force rule (`reverseBrake`, no spin state):
@@ -396,11 +427,14 @@ the last one out pauses it.
   power / ratio / CdA / Crr / lift-off):
   HyrkartCentralen 42 Nm / 10 kW / 3.657 / 0.55 / 0.02 / regen 0.1 g;
   Hyrkart270cc (GX270, Honda's curve 18.6 / 19.1 / 18.5 / 17.2 / 16.8 Nm
-  at 2000 / 2500 / 3000 / 3500 / 3600 rpm) curve / 6.3 kW / 3.085 / 0.55
-  / 0.02 / 0;
+  at 2000 / 2500 / 3000 / 3500 / 3600 rpm) curve / 6.3 kW / 3.778 (Sodi
+  SR5: Honda 2:1 reduction + 27/51 belt → 80 km/h ≈ 5500 rpm, de-governed;
+  was 3.085 = 4500 rpm until 2026-12-09) / 0.55 / 0.02 / 0, efficiency
+  0.92, driver 75 kg (225 kg);
   Racingkart125cc (Rotax, centrifugal clutch ~4000 rpm + chain) 21 Nm /
   22 kW / 77/13 / 0.45 / 0.018 / 0.05 g. Full gas 0–58 km/h: 5.8 /
-  13.9 / 3.5 s, top 59.9 / 79.5 / 114.2 km/h (measured 2026-11-13 / -14;
+  13.9 / 3.5 s, top 59.9 / 79.5 / 114.2 km/h (270cc since 2026-12-09:
+  10.7 s, 79.6 km/h) (measured 2026-11-13 / -14;
   before the axle spin 5.5 / 13.3 / 3.3 s, 60.0 / 73.3 / 115.0 —
   the axle spins up, the governor reads wheel speed);
   part gas settles (no fixed acceleration)
@@ -422,8 +456,9 @@ the last one out pauses it.
   where the wheel IS) and wheelAngle in degrees. Per car (steeringLock /
   wheelLock / wheelbase / gripG): HyrkartCentralen 90/32/1.04/1.15 (Sodi
   RSX2 electric, Gokartcentralen Gothenburg), Hyrkart270cc
-  90/32/1.07/1.15 (Caroli Hammerhead GX270, Göteborgs Gokartcenter
-  Torslanda), Racingkart125cc 60/35/1.04/1.6 (Rotax 125 Max Senior, D5
+  90/32/1.07/1.45 (Sodi SR5 GX270, Göteborgs Gokartcenter Torslanda;
+  gripG set from real lap times + video splits 2026-12-09, ≈ 1.36–1.40 g
+  steady), Racingkart125cc 60/35/1.04/1.6 (Rotax 125 Max Senior, D5
   slicks; brakeDeceleration 35 = rear brake only). Values from the real
   karts where published, the rest estimates (sources in the plan). Reset
   → 0; completed cars keep the values. Self-aligning steering (caster)
@@ -447,6 +482,9 @@ the last one out pauses it.
   s → 1.0–1.5 s), high speed understeers
 - Braking result (2026-11-13, `npm run braking-suite`, plan
   braking-strength.md): 64 PASS / 6 ≈ / 20 FAIL vs 54 / 10 / 23 before.
+  2026-12-09 (270cc data front + gripG 1.45 + gas push): vs main 0 tests
+  worse for the 270cc (270cc g-alarm limits 0.9 / 1.65 g); the Racingkart's
+  P4 ≈ / P6 / COAST worse from the gas push — accepted until Genk.
   A lock with a little steering stays roughly straight below ~30 km/h;
   from ~50 km/h almost any steering brings it round (a self-aligning
   steering is the likely missing stabiliser, 2c / 2d). Trail braking:
@@ -908,20 +946,28 @@ its own copy in `app/src/tracks/vector/grid.ts`):
   "–" when no car runs. Player mode: its own keys; the lobby viewer: the
   followed car's controls from the frame HUD (`HudStats.forward /
   backward / brake` = what it drove with on its last step).
-- Keyboard (`KeyboardControls`, Player mode; `.claude/tasks/analog-pedals.md`):
-  W / S ramp 0 → 1 in 0.3 s (S only reverses from standstill), Space 0 →
-  0.8 × `handling.brakeLock` in 0.6 s (brake aid, `BRAKE_AID`: below where
-  the rear locks), Shift + Space 0 → 1 in 0.6 s (the full pedal, no aid:
-  the rear can lock; releasing Shift drops back to the aid's cap; Robin
-  2026-11-13), released → 0 in 0.1 s.
-  A / D: steering aid = ± (wheelbase · gripG · g / v² + peakSlipDeg) /
-  wheelLock (≤ 1, the wheel angle of the tightest grip-limited circle;
-  Centralen 40 km/h → 0.42). Stability aid (a driver's hands; at the grip
-  limit a lift spins the kart, `.claude/tasks/lift-off.md`): × a trim that
-  falls 4/s while the state's |lateralG| > 0.85 (min 0.2) and recovers
-  1/s, + countersteer 1.5 × (slip − 3°) / wheelLock past 3° of slip.
+- Keyboard (`KeyboardControls`, Player mode; `.claude/tasks/analog-pedals.md`,
+  `keyboard-aid-best.md`): W / S ramp 0 → 1 in 0.3 s (S only reverses
+  from standstill), Space 0 → the BEST brake for the speed and |steering|
+  in 0.6 s (`handling.braking`, bilinear; Robin 2026-12-08 "my spacebar
+  should always brake max what it can"; no table → 0.8 × brakeLock),
+  Shift + Space 0 → 1 in 0.6 s (the full pedal, no aid: the rear can lock;
+  releasing Shift drops back to the aid's cap; Robin 2026-11-13), released
+  → 0 in 0.1 s. A / D: steering aid = ± the BEST steering for the speed
+  (`handling.steering`, between its coasting and full-gas rows by the gas
+  pedal; no table → the old (wheelbase · gripG · g / v² + peakSlipDeg) /
+  wheelLock) + countersteer 1.5 × (slip − 3°) / wheelLock past 3° of slip
+  (the trim at 0.85 g is gone, 2026-12-08). The tables are the server's
+  (`game/cars/steeringTable.ts`, `brakeTable.ts`): found by driving the
+  kart's own physics headless, once per kart class (cached like
+  kartConstants) — steering: per speed (10 km/h → top, 5 km/h steps) the
+  least steering within 98 % of the most steady lateral g (0.8 s runs,
+  body slip < 10°), full lock where the tightest is past it; braking: per
+  speed × |steering| the largest pedal (binary search, −0.02) that slows
+  15 km/h from a lead-in without the rear locking or sliding > 10°.
   Reads `evt:player/state` (speed, lateralG, slipAngle). Handling from
-  `res:player/join { handling }`. Sent (2 decimals) while values change.
+  `res:player/join { handling }` (+ `steering`, `braking` tables). Sent
+  (2 decimals) while values change.
 
 ## WebSocket Protocol
 
