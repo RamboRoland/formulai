@@ -7,7 +7,7 @@ const WHEEL_RADIUS_METERS = 0.1455; // 11x7.10-5, Ø 291 mm
 // Göteborgs Gokartcenter, Torslanda (gokart.se/utomhus, carolimotor.com)
 // until ~2023; since then 20 Sodi SR5 with a 9 hp Honda (gokart.se/information,
 // 2023-10). Gearing below from the SR5.
-// Size and weight from Caroli; the rest are estimates (nothing published):
+// Size from Caroli, weight from Sodi (SR5); the rest are estimates (nothing published):
 // .claude/tasks/tyre-slip-steering.md.
 export class Hyrkart270cc extends Car {
     public name = 'Hyrkart270cc';
@@ -21,7 +21,7 @@ export class Hyrkart270cc extends Car {
     public wheelLock = 32; // degrees per side, front wheels (estimate: inner 35–40, outer 25–30)
     public wheelbaseMeters = 1.07; // estimate 1.04–1.10
     public tyreWidthMeters: [number, number] = [0.114, 0.18]; // 10x4.50-5 / 11x7.10-5: 4.50" / 7.10" section width
-    public weight = 150; // kg, without driver
+    public weight = 153 + 4.5; // kg without driver, WITH a full tank (Robin 2026-12-09: every kart as driven): Sodi SR5 GX270 153 kg dry (sodikart.com; was Caroli's 150 until 2026-12-09) + GX270 6.1 L tank × 0.74 kg/L
     public driverKg = 75; // a fast driver (estimate, 65–85; series minimums 85–90 kg include ballast)
     public override slip: SlipValues = {
         massKg: this.weight + this.driverKg,
