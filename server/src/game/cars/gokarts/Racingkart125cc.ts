@@ -1,6 +1,7 @@
 import type { Track } from "../../tracks/Track";
 import { Car, type DriveValues, type SlipValues } from "../Car";
 import { speedAtRpm } from "../physics/drivetrain";
+import { FERODO_KA, type BrakeValues } from "../physics/brakes";
 
 const GEAR_RATIO = 77 / 13;
 const WHEEL_RADIUS_METERS = 0.14; // 11x7.10-5 D5
@@ -14,7 +15,15 @@ export class Racingkart125cc extends Car {
     public name = 'Racingkart125cc';
     public lengthM = 1.8;
     public widthM = 1.4;
-    public brakeDeceleration = 35; // km/h per s, rear brake only (~0.8–1.1 g)
+    // Rear disc brake, OTK BSD (Rotax: no front brakes). Plan
+    // .claude/tasks/kart-parts-brakes.md (step 1 + step 2 spec, 2026-12-10).
+    public brakes: BrakeValues = {
+        pedalRatio: 3,                        // estimate (kart forums 2–3:1), as the rental karts
+        masterCylinderDiameters: [0.013, 0.013], // OTK BSD pump 2 × Ø13 (listings); acting together (≡ Ø18.4) is an estimate
+        caliperPistonDiameters: [0.0345],     // OTK BSD caliper 2 × Ø34.5 = one per side (listings, Kosmic)
+        padRadiusMeters: 0.085,               // estimate (OTK BSD disc 206 × 16 vented, listings; pad 50 × 54.4, Ferodo FDB3003KA)
+        padFriction: FERODO_KA,               // Ferodo Kart Attack KA at working temperature (maker chart; Robin 2026-12-10)
+    };
     public maxSpeed = 115; // km/h
     public gripG = 1.6; // g sideways, D5 slicks (~1.5–1.7 sustained)
     public steeringLock = 60; // degrees per side (steering wheel; estimate 90–100)

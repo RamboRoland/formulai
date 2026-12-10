@@ -5,6 +5,7 @@ import { fromMetersToPixels } from "../helper";
 import { G } from "./physics/constants";
 import { axleDrive, drivePush, fullPull, governed, liftOffForce, type DriveValues } from "./physics/drivetrain";
 import { airDrag } from "./physics/resistance";
+import { brakeTorque, type BrakeValues } from "./physics/brakes";
 import { axleSlip, peakGrip, slipSpeed, tmeasy, wheelSlip } from "./physics/tyre";
 import { isLocked, outerBrakeMoment, rearAxleMoment, reverseBrake, slipRatio, spinStep, spoolForce } from "./physics/rearAxle";
 import { axleLoads, innerRearLift, jackingTransfer, lag, TRANSFER_SECONDS } from "./physics/loads";
@@ -16,8 +17,8 @@ import { alongNose, frontForces, integrate, kinematicBlend, SLIP_SUBSTEPS, steer
 // front Magic Formula, rear TMeasy combined slip, load sensitivity), loads
 // (weight transfer, inner rear lift), rearAxle (the spool's spin, brake
 // clamp, lock, spool and brake moments), drivetrain (engine, gearing,
-// governor, lift-off), resistance (rolling, air), steering (wheel,
-// Ackermann), chassis (the body, substeps, low-speed blend, steer),
+// governor, lift-off), brakes (hydraulics, pad friction),
+// resistance (rolling, air), steering (wheel, Ackermann), chassis (the body, substeps, low-speed blend, steer),
 // kartConstants (what a kart works out from its own values, once per
 // kart class). The
 // Car holds the state and the order each tick. Short math names (m, vx,
@@ -60,8 +61,9 @@ export abstract class Car {
     // widthM  = across direction of travel.
     public abstract lengthM: number;
     public abstract widthM: number;
-    // Brake fully pressed, km/h per second.
-    public abstract brakeDeceleration: number;
+    // The rear brake's hardware (physics/brakes): pedal 1.0 = the driver's
+    // DRIVER_FOOT_FORCE through it.
+    public abstract brakes: BrakeValues;
     // Top speed (km/h): governor / speed limiter / rev limit.
     public abstract maxSpeed: number;
     // Tyre grip, in g of sideways acceleration: caps the turn rate at
@@ -267,12 +269,21 @@ export abstract class Car {
         return kartConstants(this).brakeLock;
     }
 
+    // The full pedal's deceleration (m/s²): its brake force ÷ the kart's
+    // mass, at top speed (once per kart
+    // class) — the scripts' braking plans (was brakeDeceleration / 3.6).
+    public fullBrakeDeceleration(): number {
+        return kartConstants(this).fullBrakeDeceleration;
+    }
+
     // Reverse (and backing off from standstill): gas, reverse, brake and
     // coasting along the nose (speed, km/h) as forces, no tyre model
     // (Gillespie, Fundamentals of Vehicle Dynamics ch. 2–3). Pedals 0..1.
     // Gas and reverse: drivetrain; against the motion: resistance (rolling,
-    // air), engine braking / regen and the brake (rearAxle.reverseBrake: at
-    // most what the rear tyres can stop, more locks them) — never past
+    // air), engine braking / regen and the brake (brakes.brakeTorque at the
+    // static end, ω = 0 — no spin state in reverse — ÷ the wheel radius;
+    // rearAxle.reverseBrake: at most what the rear tyres can stop, more
+    // locks them) — never past
     // standing still (chassis.alongNose). Capped by drivetrain.governed.
     private longitudinal(deltaTimeSeconds: number): void {
         const drive = this.drive, slip = this.slip!, m = slip.massKg;
@@ -280,7 +291,8 @@ export abstract class Car {
         const v = Math.abs(this.speed) / 3.6;
         const driveForce = drivePush(gas, backward, fullPull(drive, v)); // N, + = forward
         const constants = kartConstants(this);
-        const braking = reverseBrake(liftOffForce(drive, v, gas, m) + brake * this.brakeDeceleration / 3.6 * m, constants.reverseBrakeMax, slip.slideGrip, v);
+        const brakeForce = brakeTorque(brake, constants.brakeClampForce, this.brakes, 0) / drive.wheelRadiusMeters;
+        const braking = reverseBrake(liftOffForce(drive, v, gas, m) + brakeForce, constants.reverseBrakeMax, slip.slideGrip, v);
         const resistance = constants.rollingForce + airDrag(drive.dragArea, v) + braking;
         this.speed = governed(alongNose(this.speed, driveForce, resistance, m, deltaTimeSeconds), this.maxSpeed);
     }
@@ -315,7 +327,6 @@ export abstract class Car {
         const { forward: gas, brake } = this.controls;
         const delta = this.wheelAngle * Math.PI / 180;
         const frontWheelAngles = frontWheels(delta, L, slip.frontTrackMeters);
-        const brakeForce = brake * this.brakeDeceleration / 3.6 * m; // N at the tyre
         const dt = deltaTimeSeconds / SLIP_SUBSTEPS;
         const body: Body = { vx: this.speed / 3.6, vy: this.lateralSpeed, r: this.yawRate, angle: this.angle * Math.PI / 180 };
         if (!this.wheelSpinStarted) { this.wheelSpin = Math.max(0, body.vx) / wheelRadius; this.wheelSpinStarted = true; }
@@ -379,7 +390,10 @@ export abstract class Car {
             // substep (explicit).
             const wheelSpeed = this.wheelSpin * wheelRadius;
             const driveForce = axleDrive(drive, gas, wheelSpeed, this.maxSpeed);
-            const brakingForce = brakeForce + liftOffForce(drive, wheelSpeed, gas, m);
+            // The brake (physics/brakes): its torque at the axle's spin
+            // now, as a force at the tyre.
+            const discTorque = brakeTorque(brake, constants.brakeClampForce, this.brakes, this.wheelSpin);
+            const brakingForce = discTorque / wheelRadius + liftOffForce(drive, wheelSpeed, gas, m);
             this.wheelSpin = spinStep(this.wheelSpin, dt, driveForce, brakingForce, Fx, longitudinalStiffness, body.vx, (longitudinalAccel + body.vy * body.r) * dt, wheelRadius);
             this.slipRatio = kappa;
             this.rearLocked = isLocked(kappa, body.vx);

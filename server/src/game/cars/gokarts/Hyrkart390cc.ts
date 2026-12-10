@@ -1,5 +1,7 @@
 import type { Track } from "../../tracks/Track";
 import { Car, type DriveValues, type SlipValues } from "../Car";
+import type { BrakeValues } from "../physics/brakes";
+import { SODI_RENTAL_BRAKES } from "./sodiRentalBrakes";
 
 const WHEEL_RADIUS_METERS = 0.1455; // rear Ø291 mm (Sodi RT8 / RT10 technical drawing)
 
@@ -15,7 +17,7 @@ export class Hyrkart390cc extends Car {
     public name = 'Hyrkart390cc';
     public lengthM = 1.865; // Sodi RT8 / RT10: 1865 × 1350 mm
     public widthM = 1.35;
-    public brakeDeceleration = 35; // km/h (as Hyrkart270cc: rear brake only, estimate)
+    public brakes: BrakeValues = { ...SODI_RENTAL_BRAKES }; // rear disc brake, the rental values (estimates: sodiRentalBrakes.ts)
     public maxSpeed = 90; // km/h, the venue's figure
     public gripG = 1.45; // as Hyrkart270cc (Torslanda-verified); Genk runs "slicks provided by the organisation" — check against Genk's laps
     public steeringLock = 90; // degrees per side (steering wheel)

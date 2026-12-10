@@ -1,5 +1,7 @@
 import type { Track } from "../../tracks/Track";
 import { Car, type DriveValues, type SlipValues } from "../Car";
+import type { BrakeValues } from "../physics/brakes";
+import { SODI_RENTAL_BRAKES } from "./sodiRentalBrakes";
 import { gearRatioAt } from "../physics/drivetrain";
 
 const WHEEL_RADIUS_METERS = 0.1455; // 11x7.10-5, Ø 291 mm (Sodi)
@@ -13,7 +15,7 @@ export class HyrkartCentralen extends Car {
     public name = 'HyrkartCentralen';
     public lengthM = 1.865;
     public widthM = 1.35;
-    public brakeDeceleration = 40; // km/h
+    public brakes: BrakeValues = { ...SODI_RENTAL_BRAKES }; // rear disc brake, the rental values (estimates: sodiRentalBrakes.ts)
     public maxSpeed = 60; // km/h
     public gripG = 1.15; // g sideways, hard rental tyres (estimate 1.0–1.3; same tyres as Hyrkart270cc)
     public steeringLock = 90; // degrees per side (steering wheel)

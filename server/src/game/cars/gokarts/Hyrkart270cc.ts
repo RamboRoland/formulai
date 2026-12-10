@@ -1,5 +1,7 @@
 import type { Track } from "../../tracks/Track";
 import { Car, type DriveValues, type SlipValues } from "../Car";
+import type { BrakeValues } from "../physics/brakes";
+import { SODI_RENTAL_BRAKES } from "./sodiRentalBrakes";
 
 const WHEEL_RADIUS_METERS = 0.1455; // 11x7.10-5, Ø 291 mm
 
@@ -13,7 +15,7 @@ export class Hyrkart270cc extends Car {
     public name = 'Hyrkart270cc';
     public lengthM = 1.95;
     public widthM = 1.35;
-    public brakeDeceleration = 35; // km/h
+    public brakes: BrakeValues = { ...SODI_RENTAL_BRAKES }; // rear disc brake, the rental values (estimates: sodiRentalBrakes.ts)
     public maxSpeed = 80; // km/h
     public gripG = 1.45; // g sideways, hard rental tyres → ~1.36–1.4 g steady (2026-12-09, .claude/tasks/racing-line-bot.md): set from real lap times (Robin + a 2022 video: 59 s, splits match; venue best 58.0 s, gokart.se) — the line bot laps Torslanda GP in 59.8 s (lap-time line + kerbs ≈ 58.9). Clean in the braking suite with the data front tyre (tyre.frontKartTyre: an overdriven kart pushes); with the old front (96 % grip at 13° slip) 1.45 spun, 1.3 was the limit. Published range for rental tyres 1.0–1.5
     public steeringLock = 90; // degrees per side (steering wheel)

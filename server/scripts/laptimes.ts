@@ -56,7 +56,7 @@ const STRAIGHT_LINE_G = 0.5;
 // The braking (m/s²) at the pedal where the rear wheels lock in a straight
 // line (Car.brakeLock: worked out from the rear tyres, braking-strength).
 function lockDeceleration(car: Car): number {
-    return car.brakeLock() * car.brakeDeceleration / 3.6;
+    return car.brakeLock() * car.fullBrakeDeceleration();
 }
 
 type Point = { x: number; y: number };
@@ -83,7 +83,7 @@ function speedPlan(points: Point[], car: Car, setting: number): number[] {
         const radius = cross < 1e-6 ? Infinity : (ab * bc * ca) / (2 * cross) / PX;
         return Math.min(top, setting * Math.sqrt(car.gripG * G * radius));
     });
-    const brake = Math.min(car.brakeDeceleration / 3.6, BRAKE_PLAN_SHARE * lockDeceleration(car));
+    const brake = Math.min(car.fullBrakeDeceleration(), BRAKE_PLAN_SHARE * lockDeceleration(car));
     for (let i = n - 2; i >= 0; i--) {
         const ds = Math.hypot(points[i + 1].x - points[i].x, points[i + 1].y - points[i].y) / PX;
         v[i] = Math.min(v[i], Math.sqrt(v[i + 1] ** 2 + 2 * brake * ds));

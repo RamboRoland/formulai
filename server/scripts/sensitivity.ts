@@ -80,8 +80,9 @@ const field = (label: string, holder: (car: any) => any, key: string): Nudge => 
 const top = (k: string) => field(k, c => c, k);
 const slip = (k: string) => field(`slip.${k}`, c => c.slip, k);
 const drive = (k: string) => field(`drive.${k}`, c => c.drive, k);
+const brakes = (k: string) => field(`brakes.${k}`, c => c.brakes, k);
 const NUDGES: Nudge[] = [
-    top('lengthM'), top('widthM'), top('brakeDeceleration'), top('maxSpeed'), top('gripG'),
+    top('lengthM'), top('widthM'), top('maxSpeed'), top('gripG'),
     top('steeringLock'), top('steeringRate'), top('wheelLock'), top('wheelbaseMeters'),
     { label: 'tyreWidthMeters', apply: (c, f) => { c.tyreWidthMeters = c.tyreWidthMeters.map((w: number) => w * f); return true; } },
     top('weight'),
@@ -89,6 +90,7 @@ const NUDGES: Nudge[] = [
         'axleStiffness', 'jacking', 'liftSeconds', 'cgHeightMeters', 'loadSensitivity'].map(slip),
     drive('torqueNm'),
     { label: 'drive.torqueCurve', apply: (c, f) => { if (!c.drive.torqueCurve) return false; c.drive.torqueCurve = c.drive.torqueCurve.map(([r, t]: number[]) => [r, t * f]); return true; } },
+    ...['pedalRatio', 'padRadiusMeters', 'padFriction'].map(brakes),
     ...['powerW', 'gearRatio', 'efficiency', 'wheelRadiusMeters', 'dragArea', 'rollingResistance', 'liftOffG', 'liftOffFromKmh'].map(drive),
 ];
 const CONSTANTS: { label: string; file: string; name: string }[] = [
@@ -170,7 +172,7 @@ const speedPlan = (points: { x: number; y: number }[], car: any, setting: number
         const radius = cross < 1e-6 ? Infinity : (ab * bc * ca) / (2 * cross) / PX;
         return Math.min(topV, setting * Math.sqrt(car.gripG * G * radius));
     });
-    const brake = Math.min(car.brakeDeceleration / 3.6, 0.65 * car.brakeLock() * car.brakeDeceleration / 3.6);
+    const brake = Math.min(car.fullBrakeDeceleration(), 0.65 * car.brakeLock() * car.fullBrakeDeceleration());
     for (let i = n - 2; i >= 0; i--) {
         const ds = Math.hypot(points[i + 1].x - points[i].x, points[i + 1].y - points[i].y) / PX;
         v[i] = Math.min(v[i], Math.sqrt(v[i + 1] ** 2 + 2 * brake * ds));
