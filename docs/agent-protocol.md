@@ -413,9 +413,10 @@ gets `res:lobby/createError` — run fast training against a local server
                               // Load moves with ACCELERATION, not speed (≈ 0.08 s behind it):
                               //   braking → front > 1, rear < 1 (e.g. 1.25 / 0.82)
                               //   gas     → front < 1, rear > 1 (e.g. 0.82 / 1.13)
-                              //   turning → the inner rear < 1 (lifting), the outer rear > 1; the
-                              //             front stays equal left / right (no left / right transfer
-                              //             at the front in this kart)
+                              //   turning → the inner rear < 1 (lifting), the outer rear > 1;
+                              //   steering → the front wheel on the steering side > 1, the other < 1
+                              //             (caster jacking; grows with the steering angle; no
+                              //             roll transfer at the front)
                               // All four are exactly 1 when standing still, at a steady speed in a
                               // straight line, while reversing (reverse has no weight transfer — even
                               // braking backwards shows 1), crashed (hasCollision) and after a restart.

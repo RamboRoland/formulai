@@ -305,21 +305,29 @@ the last one out pauses it.
   outer-brake moments (rearAxle) → lateralG / longitudinalG / grip shares
   → longAccel lag (loads) → the body (chassis)
 - tyre (`physics/tyre.ts`: slip + load → force = the grip budget). Front
-  of Hyrkart270cc (`slip.frontTyreData`, 2026-12-09): `frontKartTyre` =
+  of Hyrkart270cc (`slip.frontTyreData`, 2026-12-09), Hyrkart390cc and
+  Racingkart125cc (2026-12-10, step-out.md 6h: the source is a racing
+  kart; Racingkart peak ~5.3°): `frontKartTyre` =
   the fastest-lap kart front tyre's MF 5.2 lateral shape (C 2.13, E 0.8,
   stiffness from pKy1/2/4 at the kart's static front wheel load, D =
   gripG × load) → peak ~4.9°, 83 % at 13°, 69 % at 20°: overdriven, the
   kart PUSHES (the old curve kept 96 % at 13° → at gripG 1.45 the kart
   spun once the inner rear was fully up); peak in
-  `kartConstants.frontPeakSlipDeg` (the lap bot). The other karts (until
-  Genk): side force only, Pacejka Magic Formula F = peak × sin(C × atan(B × α)):
+  `kartConstants.frontPeakSlipDeg` (the lap bot). HyrkartCentralen (until
+  checked against real laps): side force only, Pacejka Magic Formula F = peak × sin(C × atan(B × α)):
   most grip (gripG × axle load) at `peakSlipDeg`, less beyond, `slideGrip`
   of it when fully sliding (C from sin(C × 90°) = slideGrip, B puts the
   peak at peakSlipDeg) → steering too much at speed UNDERSTEERS (40 km/h:
   tightest at ~20 % steering on the rental karts, ~30 % on the Racingkart;
-  full lock ploughs). Tyre per kart: rental peak 8° / slide 0.75,
-  Racingkart slicks 6° / 0.7 (sharper). Each front wheel its own slip
-  angle (`wheelSlip`, Ackermann) and half the axle's grip. Rear: TMeasy
+  full lock ploughs). peakSlipDeg / slideGrip per kart: rental 8° / 0.75,
+  Racingkart 6° / 0.7 (with frontTyreData peakSlipDeg is for the steering
+  aids only; slideGrip is the rear's sliding share). Each front wheel its
+  own slip angle (`wheelSlip`, Ackermann) from its OWN speed along the
+  nose, vx − r × y (y = its place across the kart, ± front track / 2;
+  2026-12-10, step-out.md 6b: without it the two Ackermann wheels fought
+  at big lock / low speed — hidden while both carried the same load), and
+  its own load (axle half ± caster jacking's diagonal transfer, loads) →
+  its own peak (load sensitivity). Rear: TMeasy
   (Rill) combined slip, per wheel at half the axle load (computed once,
   doubled) — ONE grip budget per tyre: braking, gas and turning each take
   a share, no priority; over it → the tyre slides (lock / wheelspin / past
@@ -355,9 +363,17 @@ the last one out pauses it.
   Mihalić 2023's 0.32 m for 80 + 50 kg). Inner rear lift (`rearLift`,
   1 = down, 0 = lifted, over `liftSeconds`) = roll (|lateralG| × m·g ×
   cgHeight / mean track, rear static share) + caster jacking
-  (`SlipValues.jacking` × inner static load × sin|δ| / sin wheelLock; 0.5
-  rental karts, 0 Racingkart — estimated, tuned against the tests, plan
-  `.claude/tasks/braking-spin.md` 2026-11-11) ÷ the inner wheel's load
+  (`loads.jackingTransfer`: `SlipValues.jacking` × inner static load ×
+  sin|δ| / sin wheelLock; 0.5 rental karts, 0 Racingkart — calibrated,
+  plan `.claude/tasks/braking-spin.md` 2026-11-11; from caster geometry
+  ~0.2–0.3 with a measured frame, ~0.47 in fastest-lap's model,
+  `.claude/tasks/kart-parts-frontend-research.md`; a Racingkart > 0 makes
+  it spin, step-out.md 6h). Caster jacking is DIAGONAL (2026-12-10,
+  step-out.md: four-corner statics on a stiff frame): the inner front
+  gains, the outer front loses rear × rearTrack / frontTrack (capped at
+  half the axle) — each front wheel its own peak; the uneven front loses a
+  little total grip (load sensitivity), which keeps a rental kart pushing
+  at big lock (HAIRPIN) ÷ the inner wheel's load
   (roll alone lifts it fully only past ~2 g: in a kart the steering does
   it, in slow corners; braking unloads the rear → it lifts sooner).
   Lift check 2f: moved share 0.21 / 0.42 / 0.56 at 0.4 / 0.8 / ~1 g
@@ -511,9 +527,11 @@ the last one out pauses it.
   ploughing at full lock shows ~0.9), `gripRear` (the WHOLE rear grip
   budget in use: hypot(Fx, rear side force) ÷ the rear peak — braking,
   gas and turning together), `gripFrontLeft` / `gripFrontRight` (each
-  front wheel: |its side force| ÷ its share of the peak; Ackermann: the
+  front wheel: |its side force| ÷ its own peak; Ackermann: the
   inner one usually higher; `tyreGrips()` = [FL, FR, gripRear, gripRear]),
-  `tyreLoads()` (output only: front both loadShareFront; rear inner =
+  `tyreLoads()` (output only: front = `frontWheelShares` [inner, outer],
+  the axle's share ± caster jacking, inner = the side the wheels point
+  to; rear inner =
   loadShareRear × rearLift, outer × (2 − rearLift), inner = the side of
   lateralG, as rearAxleMoment's outer brake; the grip still takes half the
   axle per rear wheel), `slipFront` / `slipRear` (rad, the axle slip
@@ -1016,7 +1034,7 @@ agents send `Authorization: Basic …`. ONE subprotocol:
          yawRate, slipAngle, slipAngleFront, slipAngleRear /* axles' tyre slip ÷ 90° */,
          lateralG, lateralSpeed /* tyre slip, -1..1, + = right */,
          longitudinalG /* -1..1, + = speeding up, − = braking */,
-         tyreLoad /* [FL, FR, RR, RL] load ÷ static; front L = R */,
+         tyreLoad /* [FL, FR, RR, RL] load ÷ static; front: the inner wheel (steering side) gains with caster jacking */,
          tyreGrip /* [FL, FR, RR, RL] 0–1 grip budget in use (brake, gas, turning); rear L = R */,
          rays: [forward, forward-right, right, forward-left, left, back, back-right, back-left, fr10, fr25, fl10, fl25] /* from the body */ },
   track: { name /* track file name, e.g. "Torslanda" */, layout /* layout name, e.g. "Training 1" */, loop /* true = loop, false = one-way */, totalSectorLines, currentSectorLine /* + old totalCheckpoints, currentCheckpoint for now */,
