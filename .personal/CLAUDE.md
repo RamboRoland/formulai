@@ -80,6 +80,8 @@ server/
 │                                 #   each kart value ±10 % → what moves),
 │                                 #   racingLine.ts + lineBot.ts (the racing
 │                                 #   line + its bot: laptimes' loops),
+│                                 #   lineHints.ts (driving knowledge per
+│                                 #   layout the line can't find itself),
 │                                 #   minTimeLine.ts (lap calc with the exit
 │                                 #   drag, a lap-time line, kerbs / rpm
 │                                 #   what-ifs), botApex.ts (the bot's apex
@@ -256,7 +258,10 @@ the last one out pauses it.
   Since 2026-12-09 (racing-line-bot.md phase 3): LOOP layouts are driven by
   the racing-line bot (`scripts/racingLine.ts`: a minimum-curvature line
   inside the edges, half the kart + 0.5 m clear, kept on the layout's own
-  road; `scripts/lineBot.ts`: feed-forward + Stanley + turn-rate steering,
+  road, + the layout's line hints — `scripts/lineHints.ts`, per track +
+  layout name: keep N m more off one edge near a point; Torslanda GP: 2 m
+  off apex 9's inside, Robin: "from turn 9 aim at apex 10" (2026-12-10:
+  270cc 60.25 → 59.75 s, the bot runs 0.97); `scripts/lineBot.ts`: feed-forward + Stanley + turn-rate steering,
   the front kept within its tyre's peak slip, a speed plan with the
   corner-exit scrub drag and the brakeTable); no clean run on the line →
   the centreline bot (marked †; Helsingborg Vala GP; Jarfalla GP Short has

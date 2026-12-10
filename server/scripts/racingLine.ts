@@ -13,6 +13,8 @@
 // minimum-curvature line: outside → apex → outside.
 import type { Track } from '../src/game/tracks/Track';
 
+import { hintExtra, lineHints } from './lineHints';
+
 export type Point = { x: number; y: number };
 
 const PX = 24;                 // px per metre (game/helper PIXELS_PER_METER)
@@ -89,7 +91,9 @@ function curvatureAt(line: Point[], i: number): number {
 // Is p at least `clear` px from both edges across `heading`?
 function inside(track: Track, p: Point, heading: number, clear: number): boolean {
     const deg = heading * 180 / Math.PI, rayMax = RAY_MAX_METERS * PX;
-    return track.castRay(p.x, p.y, deg + 90, rayMax) >= clear && track.castRay(p.x, p.y, deg - 90, rayMax) >= clear;
+    const hints = lineHints(track);
+    return track.castRay(p.x, p.y, deg + 90, rayMax) >= clear + hintExtra(hints, p, 'right', PX)
+        && track.castRay(p.x, p.y, deg - 90, rayMax) >= clear + hintExtra(hints, p, 'left', PX);
 }
 
 // The layout's own road around the centreline (2026-12-09): per centreline
@@ -179,7 +183,7 @@ export function radii(line: Point[], chord = 3): number[] {
 // normal (+ = right of travel, angle + 90); a point off the track goes back
 // towards the centreline point it came from.
 function pushInside(track: Track, line: Point[], centreEven: Point[], clear: number): void {
-    const n = line.length, rayMax = RAY_MAX_METERS * PX, m = centreEven.length, road = roadOf(track, centreEven);
+    const n = line.length, rayMax = RAY_MAX_METERS * PX, m = centreEven.length, road = roadOf(track, centreEven), hints = lineHints(track);
     // the centreline point each line point belongs to, matched IN ORDER (the
     // first one globally, then onwards from the previous match): in a hairpin
     // the other side's centreline is nearer than the window a guess needs
@@ -206,8 +210,9 @@ function pushInside(track: Track, line: Point[], centreEven: Point[], clear: num
             continue;
         }
         let shift = 0;
-        if (toRight < clear) shift -= clear - toRight;   // too near the right edge → move left
-        if (toLeft < clear) shift += clear - toLeft;     // too near the left edge → move right
+        const clearRight = clear + hintExtra(hints, p, 'right', PX), clearLeft = clear + hintExtra(hints, p, 'left', PX); // + the layout's line hints
+        if (toRight < clearRight) shift -= clearRight - toRight;   // too near the right edge → move left
+        if (toLeft < clearLeft) shift += clearLeft - toLeft;       // too near the left edge → move right
         if (shift !== 0) line[i] = { x: p.x + right.x * shift, y: p.y + right.y * shift };
     }
 }
