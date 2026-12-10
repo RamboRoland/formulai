@@ -20,6 +20,7 @@ export class Hyrkart270cc extends Car {
     public gripG = 1.45; // g sideways, hard rental tyres → ~1.36–1.4 g steady (2026-12-09, .claude/tasks/racing-line-bot.md): set from real lap times (Robin + a 2022 video: 59 s, splits match; venue best 58.0 s, gokart.se) — the line bot laps Torslanda GP in 59.8 s (lap-time line + kerbs ≈ 58.9). Clean in the braking suite with the data front tyre (tyre.frontKartTyre: an overdriven kart pushes); with the old front (96 % grip at 13° slip) 1.45 spun, 1.3 was the limit. Published range for rental tyres 1.0–1.5
     public steeringLock = 90; // degrees per side (steering wheel)
     public override steeringRate = 360; // °/s on the wheel: 0 → full lock in 0.25 s
+    public override antiGasBrake = true; // Sodi SR5: "Anti gas brake system" (sodikart.com)
     public wheelLock = 32; // degrees per side, front wheels (estimate: inner 35–40, outer 25–30)
     public wheelbaseMeters = 1.07; // estimate 1.04–1.10
     public tyreWidthMeters: [number, number] = [0.114, 0.18]; // 10x4.50-5 / 11x7.10-5: 4.50" / 7.10" section width

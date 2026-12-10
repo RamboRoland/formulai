@@ -86,6 +86,13 @@ export abstract class Car {
     // Steering wheel, degrees per second it can turn (a driver's hands);
     // not set → it jumps to controls.steering at once.
     public steeringRate?: number;
+    // Anti gas/brake (Sodi's rental karts: "prevents the driver to
+    // accelerate and to brake at the same time", sodikart.com feature page
+    // "Anti gas brake system"; plan .claude/tasks/anti-gas-brake.md): any
+    // brake > 0 gives the engine nothing — gas and reverse — as with the
+    // pedal up (lift-off / regen act). The controls stay as sent (HUD,
+    // incident logs show the foot). Not set → gas and brake act together.
+    public antiGasBrake?: boolean;
     // Set → tyre-slip steering (slide; every kart has it); not set → steer
     // (.claude/tasks/tyre-slip-steering.md). steer also does reverse.
     public slip?: SlipValues;
@@ -287,7 +294,7 @@ export abstract class Car {
     // standing still (chassis.alongNose). Capped by drivetrain.governed.
     private longitudinal(deltaTimeSeconds: number): void {
         const drive = this.drive, slip = this.slip!, m = slip.massKg;
-        const { forward: gas, backward, brake } = this.controls;
+        const { gas, backward, brake } = this.pedals();
         const v = Math.abs(this.speed) / 3.6;
         const driveForce = drivePush(gas, backward, fullPull(drive, v)); // N, + = forward
         const constants = kartConstants(this);
@@ -324,7 +331,7 @@ export abstract class Car {
         const constants = kartConstants(this);
         const { a, b, staticFront, staticRear, frontTyreForce } = constants;
         const loadSensitivity = slip.loadSensitivity ?? 0;
-        const { forward: gas, brake } = this.controls;
+        const { gas, brake } = this.pedals();
         const delta = this.wheelAngle * Math.PI / 180;
         const frontWheelAngles = frontWheels(delta, L, slip.frontTrackMeters);
         const dt = deltaTimeSeconds / SLIP_SUBSTEPS;
@@ -462,6 +469,14 @@ export abstract class Car {
         this.wheelAngle = 0;
         this.stopSliding();
         this.spawnId = ++spawnCounter;
+    }
+
+    // The pedals the engine and brake get: the controls, with gas and
+    // reverse cut while braking on an antiGasBrake kart.
+    private pedals(): { gas: number; backward: number; brake: number } {
+        const { forward, backward, brake } = this.controls;
+        const cut = !!this.antiGasBrake && brake > 0;
+        return { gas: cut ? 0 : forward, backward: cut ? 0 : backward, brake };
     }
 
     public applyControls(deltaTimeSeconds: number): void {

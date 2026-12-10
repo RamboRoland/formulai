@@ -20,6 +20,7 @@ export class HyrkartCentralen extends Car {
     public gripG = 1.15; // g sideways, hard rental tyres (estimate 1.0–1.3; same tyres as Hyrkart270cc)
     public steeringLock = 90; // degrees per side (steering wheel)
     public override steeringRate = 360; // °/s on the wheel: 0 → full lock in 0.25 s
+    public override antiGasBrake = true; // Sodi RSX2: "Anti gas brake system" (sodikart.com)
     public wheelLock = 32; // degrees per side, front wheels (estimate)
     public wheelbaseMeters = 1.04; // from Sodi's drawing
     public tyreWidthMeters: [number, number] = [0.114, 0.18]; // 10x4.50-5 / 11x7.10-5: 4.50" / 7.10" section width

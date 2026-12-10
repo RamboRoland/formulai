@@ -22,6 +22,7 @@ export class Hyrkart390cc extends Car {
     public gripG = 1.45; // as Hyrkart270cc (Torslanda-verified); Genk runs "slicks provided by the organisation" — check against Genk's laps
     public steeringLock = 90; // degrees per side (steering wheel)
     public override steeringRate = 360; // °/s on the wheel: 0 → full lock in 0.25 s
+    public override antiGasBrake = true; // Sodi RT10: "Anti gas brake system" (sodikart.com)
     public wheelLock = 32; // degrees per side, front wheels (estimate, as Hyrkart270cc)
     public wheelbaseMeters = 1.07; // estimate: Sodi's side drawing scales to ~1.04–1.07 (not published)
     public tyreWidthMeters: [number, number] = [0.114, 0.18]; // 10x4.50-5 / 11x7.10-5 (inferred from Sodi's Ø262 / Ø291 mm)
