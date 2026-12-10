@@ -7,7 +7,7 @@ import { axleDrive, drivePush, fullPull, governed, liftOffForce, type DriveValue
 import { airDrag } from "./physics/resistance";
 import { axleSlip, peakGrip, slipSpeed, tmeasy, wheelSlip } from "./physics/tyre";
 import { isLocked, outerBrakeMoment, rearAxleMoment, reverseBrake, slipRatio, spinStep, spoolForce } from "./physics/rearAxle";
-import { axleLoads, innerRearLift, lag, TRANSFER_SECONDS } from "./physics/loads";
+import { axleLoads, innerRearLift, jackingTransfer, lag, TRANSFER_SECONDS } from "./physics/loads";
 import { kartConstants } from "./physics/kartConstants";
 import { frontWheels, steeringWheel, wheelAngleFrom } from "./physics/steering";
 import { alongNose, frontForces, integrate, kinematicBlend, SLIP_SUBSTEPS, steer, toDegrees, type Body } from "./physics/chassis";
@@ -141,6 +141,10 @@ export abstract class Car {
     // < 1 = lighter; slide, last substep): scrub.
     public loadShareFront = 1;
     public loadShareRear = 1;
+    // Each front wheel's load ÷ its static load, [inner, outer] (inner = the
+    // side the wheels point to): the axle's share ± caster jacking's diagonal
+    // transfer (loads.jackingTransfer; slide, last substep).
+    public frontWheelShares: [number, number] = [1, 1];
     // Acceleration along the nose (m/s², + = forward; the actual one) the
     // axle loads follow, lagged by TRANSFER_SECONDS (slide; 0 with steer).
     private longAccel = 0;
@@ -228,20 +232,23 @@ export abstract class Car {
     }
 
     // Each tyre's vertical load ÷ its static load: [FL, FR, RR, RL] (1 =
-    // standing; slide, last substep). Front: half the axle each (no
-    // left / right transfer at the front). Rear: the lifted share of the
+    // standing; slide, last substep). Front: the axle's share ± caster
+    // jacking (frontWheelShares; inner = the side the wheels point to; no
+    // roll transfer at the front). Rear: the lifted share of the
     // inner wheel's load (1 − rearLift) is on the outer one; inner = the
     // side the tyres push the kart to (lateralG, as rearAxleMoment's outer
     // brake) — the split drives the spool and outer-brake moments, the grip
     // takes half the axle per wheel. 1 without slide (reverse, blocked).
     public tyreLoads(): [number, number, number, number] {
-        const front = this.loadShareFront;
+        const [frontInner, frontOuter] = this.frontWheelShares;
+        const frontRight = this.wheelAngle > 0 ? frontInner : this.wheelAngle < 0 ? frontOuter : frontInner;
+        const frontLeft = this.wheelAngle < 0 ? frontInner : this.wheelAngle > 0 ? frontOuter : frontInner;
         const inner = this.loadShareRear * this.rearLift;
         const outer = this.loadShareRear * (2 - this.rearLift);
         const side = Math.sign(this.lateralG);
         const right = side > 0 ? inner : side < 0 ? outer : this.loadShareRear;
         const left = side < 0 ? inner : side > 0 ? outer : this.loadShareRear;
-        return [front, front, right, left];
+        return [frontLeft, frontRight, right, left];
     }
 
     // Each tyre's share of its grip budget in use: [FL, FR, RR, RL] (slide,
@@ -316,16 +323,33 @@ export abstract class Car {
             const { front: loadFront, rear: loadRear } = axleLoads(staticFront, staticRear, m, this.longAccel, slip.cgHeightMeters, L);
             this.loadShareFront = loadFront / staticFront;
             this.loadShareRear = loadRear / staticRear;
-            const frontPeak = peakGrip(this.gripG, loadFront, staticFront, loadSensitivity);
+            // Front: each wheel its own load — half the axle ± caster jacking's
+            // diagonal transfer (inner +, outer −; loads.jackingTransfer, capped at
+            // half the axle) — and its own peak (load sensitivity, tyre.peakGrip).
+            // [inner, outer] as frontWheels; one wheel (straight) = the axle.
+            const jackingFront = Math.min(loadFront / 2, jackingTransfer(slip, staticRear, delta, constants.sinWheelLock).front);
+            const frontWheelLoads = frontWheelAngles.length > 1 ? [loadFront / 2 + jackingFront, loadFront / 2 - jackingFront] : [loadFront];
+            const frontWheelPeaks = frontWheelLoads.map(load => peakGrip(this.gripG, load, staticFront / frontWheelLoads.length, loadSensitivity));
+            const frontPeak = frontWheelPeaks.reduce((sum, peak) => sum + peak, 0);
+            this.frontWheelShares = frontWheelLoads.length > 1
+                ? [frontWheelLoads[0] / (staticFront / 2), frontWheelLoads[1] / (staticFront / 2)]
+                : [this.loadShareFront, this.loadShareFront];
             const rearWheelLoad = loadRear / 2; // each rear wheel's load (the inner one lifts: rearLift)
             this.rearLift = lag(this.rearLift, innerRearLift(slip, rearWheelLoad, this.lateralG, staticFront, staticRear, delta, constants.sinWheelLock, constants.meanTrackMeters), dt, slip.liftSeconds);
             // Front: each wheel's velocity in its own direction → slip angle
-            // (Ackermann: each its own angle and its share of the grip).
-            // vyFront: the front axle's sideways speed (m/s, + = right).
+            // (Ackermann: each its own angle and its own grip).
+            // vyFront: the front axle's sideways speed (m/s, + = right) — the
+            // same at both wheels; along the nose each wheel has its own,
+            // vx − r × wheelAcross (wheelAcross = its place across the kart,
+            // m, + = right; inner = the side the wheels point to): without it,
+            // at big lock and low speed the two Ackermann wheels fight each
+            // other — hidden while both carried the same load, not with caster
+            // jacking's heavier inner front (step-out.md 6b, "Skovde").
             const vyFront = body.vy + a * body.r;
-            const frontTyres = frontWheelAngles.map(wheelAngle => {
-                const alpha = wheelSlip(body.vx, vyFront, wheelAngle);
-                return { side: frontTyreForce(-alpha, frontPeak / frontWheelAngles.length), slip: alpha, angle: wheelAngle };
+            const frontTyres = frontWheelAngles.map((wheelAngle, wheel) => {
+                const wheelAcross = frontWheelAngles.length > 1 ? (wheel === 0 ? 1 : -1) * Math.sign(delta) * slip.frontTrackMeters / 2 : 0;
+                const alpha = wheelSlip(body.vx - body.r * wheelAcross, vyFront, wheelAngle);
+                return { side: frontTyreForce(-alpha, frontWheelPeaks[wheel]), slip: alpha, angle: wheelAngle };
             });
             const { side: frontSide, drag: frontDrag } = frontForces(frontTyres);
             const frontForce = Math.hypot(frontSide, frontDrag);
@@ -367,10 +391,10 @@ export abstract class Car {
             this.longitudinalG = longitudinalAccel / G;
             this.gripFront = frontPeak > 0 ? frontForce / frontPeak : 0;
             this.gripRear = rearPeak > 0 ? Math.hypot(Fx, rearSide) / rearPeak : 0;
-            // Each front wheel: its side force ÷ its share of the peak
+            // Each front wheel: its side force ÷ its own peak
             // ([inner, outer]; inner = the side the wheels point to; one
             // wheel straight = both).
-            const wheelGrips = frontTyres.map(tyre => frontPeak > 0 ? Math.abs(tyre.side) / (frontPeak / frontTyres.length) : 0);
+            const wheelGrips = frontTyres.map((tyre, wheel) => frontWheelPeaks[wheel] > 0 ? Math.abs(tyre.side) / frontWheelPeaks[wheel] : 0);
             const [inner, outer = inner] = wheelGrips;
             this.gripFrontRight = delta < 0 ? outer : inner;
             this.gripFrontLeft = delta < 0 ? inner : outer;
@@ -391,6 +415,7 @@ export abstract class Car {
         this.rearLift = 1;
         this.loadShareFront = 1;
         this.loadShareRear = 1;
+        this.frontWheelShares = [1, 1];
         this.longAccel = 0;
         this.lateralG = 0;
         this.longitudinalG = 0;

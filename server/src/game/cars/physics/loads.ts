@@ -41,8 +41,27 @@ export const axleLoads = (staticFront: number, staticRear: number, massKg: numbe
 export const innerRearLift = (slip: SlipValues, rearWheelLoad: number, lateralG: number, staticFront: number, staticRear: number,
     delta: number, sinWheelLock: number, meanTrackMeters: number): number => {
     const rollLoadTransfer = Math.abs(lateralG) * slip.massKg * G * slip.cgHeightMeters / meanTrackMeters;
-    const jackingLoad = staticRear / 2 * slip.jacking * Math.sin(Math.abs(delta)) / sinWheelLock;
+    const jackingLoad = jackingTransfer(slip, staticRear, delta, sinWheelLock).rear;
     return rearWheelLoad > 0 ? Math.max(0, 1 - (rollLoadTransfer * staticRear / (staticFront + staticRear) + jackingLoad) / rearWheelLoad) : 0;
+};
+
+// Caster jacking's load transfer (N), DIAGONAL (.claude/tasks/step-out.md,
+// "Diagonal jacking"): steering presses the inner front down and lifts the
+// outer front; on a stiff frame on four tyres, with the total load and the
+// pitch and roll moments unchanged, the only possible change is the
+// diagonal pattern — inner front +front, outer front −front, inner rear
+// −rear, outer rear +rear — with equal roll moments: front × frontTrack =
+// rear × rearTrack (four-corner statics). Size: `jacking` of a rear
+// wheel's static load off the inner rear at full lock, ∝ sin|delta|
+// (calibrated, 0.5 on the rental karts; from caster geometry: ~0.2–0.3 with a
+// measured frame twist stiffness, ~0.47 with fastest-lap's kart model —
+// .claude/tasks/kart-parts-frontend-research.md). The front part matters: the
+// uneven front loads lose a little total grip through load sensitivity
+// (step-out.md 6e). The caller caps the front part at half the front axle
+// load (Car.slide).
+export const jackingTransfer = (slip: SlipValues, staticRear: number, delta: number, sinWheelLock: number): { front: number; rear: number } => {
+    const rear = staticRear / 2 * slip.jacking * Math.sin(Math.abs(delta)) / sinWheelLock;
+    return { front: rear * slip.rearTrackMeters / slip.frontTrackMeters, rear };
 };
 
 // A value following its target over `seconds` (first-order lag, step dt).

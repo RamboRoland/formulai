@@ -26,8 +26,9 @@ File keys: Car = `Car.ts`. The others are `physics/<name>.ts`.
 | `vx` | speed along the nose | m/s | + = forward | Car, chassis, rearAxle, tyre |
 | `vy` | sideways speed | m/s | + = right | Car, chassis, tyre |
 | `vyFront` | the front axle's sideways speed (vy + a·r) | m/s | + = right | Car |
+| `wheelAcross` | a front wheel's place across the kart (± frontTrack / 2): its own speed along the nose is vx − r·wheelAcross | m | + = right | Car |
 | `dvx` | change in vx during this substep | m/s | + = speeding up | rearAxle |
-| `r` | yaw rate: how fast the kart turns | rad/s | + = turning right | Car, chassis (Body), rearAxle (spoolForce) |
+| `r` | yaw rate: how fast the kart turns | rad/s | + = turning right | Car (front wheel speeds), chassis (Body), rearAxle (spoolForce) |
 | `angle` (Body) | heading of the kart | rad (`Car.angle`: degrees, 0..360) | clockwise on screen | Car, chassis |
 | `a` | distance from the centre of gravity (CoG) to the front axle | m | – | Car, chassis, kartConstants, loads |
 | `b` | distance from the CoG to the rear axle | m | – | Car, chassis, kartConstants, loads |
