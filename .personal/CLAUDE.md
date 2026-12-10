@@ -466,7 +466,13 @@ the last one out pauses it.
   speed (ω·r: the engine sees the wheels), cut by the governor / limiter
   / rev limit on wheel speed at maxSpeed; it spins the axle, the tyres
   decide what reaches the road (past the budget: wheelspin). Gas and brake
-  act together. Reverse does nothing while the kart rolls forward (none
+  act together on the Racingkart; the rental karts have Sodi's anti
+  gas/brake (`antiGasBrake`, `Car.pedals()`, 2026-12-10, plan
+  `.claude/tasks/anti-gas-brake.md`; sodikart.com: "prevents the driver
+  to accelerate and to brake at the same time", SR5 / RT10 / RSX2): any
+  brake > 0 → the engine gets no gas and no reverse (lift-off / regen act
+  as with the gas up); the controls stay as sent (HUD GAS bar, incident
+  logs show the foot). Reverse does nothing while the kart rolls forward (none
   of the karts reverses while rolling: the 270cc has none, the Centralen
   backs up from standstill; Robin 2026-11-13) — S alone coasts; standing
   with S and no gas → reverse (`Car.longitudinal`: the same pull

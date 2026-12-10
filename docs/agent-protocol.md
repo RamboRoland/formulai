@@ -191,8 +191,11 @@ req:agent/controls  { tick, cars: [ { carId, forward, backward, steering, brake 
   .. 1 (fully pressed); numbers are clamped, `true` / `false` count as
   1 / 0, anything else as 0. The gas pulls with the engine's force (part
   gas → the kart settles at a lower speed); off the gas, rolling
-  resistance, air drag and engine braking / regen slow it. Gas and brake
-  act together; gas wins over reverse. `backward` does nothing while the
+  resistance, air drag and engine braking / regen slow it. Gas wins over
+  reverse. Racingkart125cc: gas and brake act together. The rental karts
+  (HyrkartCentralen, Hyrkart270cc, Hyrkart390cc) have Sodi's anti
+  gas/brake system: any `brake` above 0 cuts the gas (and reverse) —
+  the engine gets nothing until you release the brake. `backward` does nothing while the
   kart rolls forward (none of the real karts reverses while rolling): it
   only backs the kart up once it stands still.
 - **Karts are brake-sensitive.** All three brake on the rear axle only.
