@@ -121,3 +121,26 @@ hairpin should push; overspeed + T7 step out, catchable; braking suite; laps);
   TypeScript classes; the protocol / App only see the kart class.
 - Re-calibration: once a tuned value becomes a part, gripG etc. must be re-set
   against real lap times (Torslanda 58.59 s, Genk).
+
+## Goal (Robin 2026-12-10)
+"we continue with another part until we get the correct time on torslanda" —
+build part after part until the 270cc bot laps Torslanda GP at the real
+58.59 s (bot today 60.25 s flying). Parts done: brakes (d2db722),
+anti gas/brake (9b97570).
+
+## Next part: the inner-rear lift (Robin 2026-12-10: "inner-rear") — PLAN, not started
+Today (`loads.innerRearLift`): lift = roll (|lateralG| · m·g · cgHeight /
+mean track × rear static share) + caster jacking (`jacking` 0.5 TUNED ×
+inner static rear load × sin|δ| / sin wheelLock), lagged `liftSeconds` 0.15
+(estimate). Known: no rear roll share gives the speed-dependent balance
+(step-out.md 11); jacking from geometry would be 0.2–0.3 with the measured
+frame (front-end research), and 0.2–0.3 pushed everywhere + crashed the 270cc
+bot at Torslanda (step-out.md 6e) — so the part may NOT speed the lap up by
+itself; measured, not assumed.
+Part inputs: caster, KPI, spindle lever (front end); frame twist stiffness
+(120 N·m/°, Horváth & Zelei 2024); tyre vertical stiffness; CoG height +
+tracks (roll). Out: jacking from geometry (no tuned factor), roll as today.
+Rental geometry: NO data (racing karts: caster 14–18°, KPI 10.5–13°).
+Steps: 1 paper calc per kart from the parts (what jacking it gives) → 2 copy
+build → 3 measure (hairpin push, T7 / overspeed step-out, braking + step-out
+suites, Torslanda lap) → 4 Robin decides.
