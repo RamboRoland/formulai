@@ -47,8 +47,9 @@ export const magicFormula = (peakSlipDeg: number, slideGrip: number): (alpha: nu
 // .claude/tasks/racing-line-bot.md; replaced peakSlipDeg 8° / slideGrip
 // 0.75 estimates that held 96 % at 13°). Returns F(α, peakForce) and the
 // slip angle of the peak (°). Only karts with SlipValues.frontTyreData
-// (Hyrkart270cc; the others keep magicFormula until checked against real
-// lap times — Robin 2026-12-09).
+// (Hyrkart270cc, Hyrkart390cc, Racingkart125cc — the source is a racing
+// kart, nothing in it is rental-specific; 2026-12-10, step-out.md 6h;
+// HyrkartCentralen keeps magicFormula until checked against real lap times).
 const FRONT_C = 2.13, FRONT_E = 0.8, FRONT_PKY1 = 34.1, FRONT_PKY2 = 1.6, FRONT_PKY4 = 2.0, FRONT_FZ0 = 896 * 1.6;
 export const frontKartTyre = (gripG: number, wheelLoad: number): { force: (alpha: number, peakForce: number) => number; peakSlipDeg: number } => {
     const K = FRONT_PKY1 * FRONT_FZ0 * Math.sin(FRONT_PKY4 * Math.atan(wheelLoad / (FRONT_PKY2 * FRONT_FZ0)));

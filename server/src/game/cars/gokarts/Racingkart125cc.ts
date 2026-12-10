@@ -28,8 +28,9 @@ export class Racingkart125cc extends Car {
         massKg: this.weight + this.driverKg, // 162: Rotax Senior minimum, kart + driver
         rearShare: 0.42,       // ~42 / 58 front / rear (scale readings 39–42 %, setup targets 41–44 %; kart-values research)
         yawInertia: 27,        // estimate 20–33
-        peakSlipDeg: 6,        // estimate 5–7 (slicks: sharper than rental)
-        slideGrip: 0.7,        // estimate
+        peakSlipDeg: 6,        // steering aids only (the tyre: frontTyreData)
+        frontTyreData: true,   // front = tyre.frontKartTyre (fastest-lap's racing-kart tyre, peak ~5.3° here): the push at big lock comes from the tyre (2026-12-10, .claude/tasks/step-out.md 6h — with the front-wheel slip fix the old magicFormula front let the rear come round at full lock)
+        slideGrip: 0.7,        // estimate (rear sliding share; the front: frontTyreData)
         rearTrackMeters: 1.18, // 1.39 m usual rear width (≤ 1.40, Rotax / CIK) − 0.21 m rim; kart-values research
         axleStiffness: 10,
         frontTrackMeters: 1.05, // estimate (Ackermann, roll)
