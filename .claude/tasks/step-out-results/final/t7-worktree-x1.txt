@@ -1,0 +1,8 @@
+Hyrkart270cc setting 0.95: laps 66.33 / 60.25 s (lap 2 = flying); video lap 58.59 s, T7 apex at 0:38.29 → 0.654 of the lap
+  apex t 15.20 s (0.252 of lap) 42 km/h, near @272, turning right (latG 1.39)
+  apex t 23.33 s (0.387 of lap) 59 km/h, near @395, turning left (latG -1.18)
+  apex t 24.42 s (0.405 of lap) 54 km/h, near @413, turning left (latG -1.32)
+  apex t 35.50 s (0.589 of lap) 50 km/h, near @605, turning right (latG 1.29)
+  apex t 44.15 s (0.733 of lap) 41 km/h, near @740, turning left (latG -1.37)
+  apex t 51.47 s (0.854 of lap) 64 km/h, near @846, turning right (latG 1.09)
+  apex t 53.38 s (0.886 of lap) 54 km/h, near @878, turning right (latG 1.36)

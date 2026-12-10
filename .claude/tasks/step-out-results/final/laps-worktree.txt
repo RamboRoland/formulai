@@ -1,0 +1,16 @@
+Hyrkart270cc|Torslanda|66.33|60.25|0.95
+Hyrkart270cc|Karting Genk|78.82|74.37|0.97+
+Hyrkart270cc|Skovde|54.58|49.03|0.97+
+Hyrkart270cc|Lycksele|47.53|42.50|0.97+
+Hyrkart390cc|Torslanda|64.18|crash|0.94
+Hyrkart390cc|Karting Genk|76.23|71.72|0.97+
+Hyrkart390cc|Skovde|53.38|47.92|0.96
+Hyrkart390cc|Lycksele|46.47|41.62|0.97+
+HyrkartCentralen|Torslanda|69.78|crash|–
+HyrkartCentralen|Karting Genk|84.15|crash|0.93
+HyrkartCentralen|Skovde|56.78|crash|–
+HyrkartCentralen|Lycksele|49.22|crash|–
+Racingkart125cc|Torslanda|53.42|crash|–
+Racingkart125cc|Karting Genk|64.90|crash|0.94
+Racingkart125cc|Skovde|46.07|crash|0.93
+Racingkart125cc|Lycksele|40.10|crash|–

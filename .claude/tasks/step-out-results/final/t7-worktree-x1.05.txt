@@ -1,0 +1,14 @@
+/private/tmp/claude-501/-Users-robinljungstrom-Projects-formula-ai-formulai/68d224d1-9b99-4136-9cd0-9b1cdb5f2dab/scratchpad/t5.ts:13
+const lap1 = r.laps[0], lap2 = r.laps[1], DT = 1 / 60, start = Math.round(lap1 / DT);
+               ^
+TypeError: Cannot read properties of null (reading 'laps')
+    at Object.<anonymous> (/private/tmp/claude-501/-Users-robinljungstrom-Projects-formula-ai-formulai/68d224d1-9b99-4136-9cd0-9b1cdb5f2dab/scratchpad/t5.ts:13:16)
+    at Module._compile (node:internal/modules/cjs/loader:1929:14)
+    at Module.m._compile (/Users/robinljungstrom/Projects/formula-ai/formulai/server/node_modules/ts-node/src/index.ts:1618:23)
+    at node:internal/modules/cjs/loader:2060:10
+    at Object.require.extensions.<computed> [as .ts] (/Users/robinljungstrom/Projects/formula-ai/formulai/server/node_modules/ts-node/src/index.ts:1621:12)
+    at Module.load (node:internal/modules/cjs/loader:1651:32)
+    at Module._load (node:internal/modules/cjs/loader:1443:12)
+    at wrapModuleLoad (node:internal/modules/cjs/loader:261:19)
+    at Module.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:154:5)
+    at node:internal/main/run_main_module:33:47
