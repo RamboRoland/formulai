@@ -58,7 +58,7 @@ server/
 │   └── game/                     # the game: engine/ (GameEngine, rays,
 │                                 #   carBody, trackProps), cars/ (Car, gokarts/,
 │                                 #   physics/: tyre, loads, rearAxle,
-│                                 #   drivetrain, resistance, steering,
+│                                 #   brakes, drivetrain, resistance, steering,
 │                                 #   chassis, kartConstants, constants
 │                                 #   + SYMBOLS.md),
 │                                 #   sessions/ (Session, SessionProgress,
@@ -265,7 +265,7 @@ the last one out pauses it.
   change, not written yet (`--yes` at deploy). The centreline bot (one-way,
   fallback): it
   brakes at 0.7 × brakeLock, planned at 0.65 × the braking at the lock
-  point (brakeLock × brakeDeceleration / 3.6, m/s²); coasts while
+  point (brakeLock × fullBrakeDeceleration(), m/s²); coasts while
   cornering hard; updated for the new tyre model 2026-11-13 — the old
   √(1 − gripRear²) factor held it back now that gripRear includes the
   braking). Dry run 2026-11-13: 42 values change (mostly +0.5–1.5 %),
@@ -283,7 +283,7 @@ the last one out pauses it.
   per part (below; `constants.ts` = G 9.81; `kartConstants.ts` = what a
   kart works out from its own values alone — a / b, static axle loads,
   the front tyre's curve, rolling force, sin wheelLock, mean track,
-  brakeLock, the reverse brake cap — ONCE per kart class, the first time
+  the brake clamp, the full-pedal braking, brakeLock, the reverse brake cap — ONCE per kart class, the first time
   a kart of it asks, reused for the life of the process (Robin
   2026-11-14: "static values calculated once per build"); a kart's values
   must not change after that — scripts/sensitivity.ts builds a class per
@@ -400,14 +400,17 @@ the last one out pauses it.
   the tyres decide what reaches the road. Locked (`rearLocked`, `isLocked`)
   = κ ≤ −0.5 while moving forward (estimate: well past the peak) — tyre
   marks, scrub, incident logs. The lock isn't instant (the axle has to
-  stop): full brake ≈ 0.05 / 0.08 / 0.17 s (Centralen / 270cc /
-  Racingkart, measured in a corner on the final code, 2026-11-13). `brakeLock()` (`lockingBrake`) =
-  the brake at which the rear locks with the gas up, analytic: straight,
-  the axle's peak Fx under the transfer its own braking makes, + slowing
-  the axle with the kart (I·a / r), − lift-off; worst case at TOP speed
-  (drag + rolling move load forward too) → 0.40 / 0.55 / 0.60; at lower
-  speed it locks a little later, in a corner the true lock pedal is rental
-  1.00–1.04 × it, Racingkart 1.12–1.15 × (2f). Spool moment
+  stop): full brake ≈ 0.03–0.05 s on every kart (straight from 60 km/h
+  or 50 km/h with steering, 2026-12-10; before the brakes part 0.05–0.17
+  s). `brakeLock()` (`lockingBrake`) = the brake at which the rear locks
+  with the gas up, analytic: straight, the axle's peak Fx under the
+  transfer its own braking makes, + slowing the axle with the kart (I·a /
+  r), − lift-off, ÷ the full pedal's torque at that speed (brakes); the
+  LOWEST over 5 km/h → top (kartConstants: drag moves load forward at the
+  top, the pads bite more as the disc slows) → Centralen 0.338, 270cc
+  0.433, 390cc 0.469, Racingkart 0.234 (2026-12-10). The lock pedal falls
+  as the kart slows (270cc 0.52 at 80 km/h → 0.45 at 20, short stops):
+  brake hard at speed, ease off as it slows. Spool moment
   (`spoolForce`): both wheels at one speed, the ground under them differs
   by r × track → a moment against the turn ∝ 1 − u² (u = share of the
   inner load moved across = 1 − rearLift; Milliken, Race Car Vehicle
@@ -418,10 +421,39 @@ the last one out pauses it.
   drives more (oversteer on the gas; Lot & Dal Bianco 2016) — rolling AND locked (each wheel's force
   follows its own load, sliding friction too; Milliken ch. 20, Lot & Dal
   Bianco 2016; 2f — the old "none while locked" made the kart hold, then
-  snap). Reverse keeps the old force rule (`reverseBrake`, no spin state):
-  brake + lift-off at most `rearBrakeLimit` = μ·g·rear share / (1 + μ·h/L),
+  snap). Reverse keeps the old force rule (`reverseBrake`, no spin state;
+  the brake = its torque at ω = 0 ÷ wheel radius): brake + lift-off at most `rearBrakeLimit` = μ·g·rear share / (1 + μ·h/L),
   asking more → slideGrip × it (`rearBrakeLimit` also used by
   scripts/laptimes.ts)
+- brakes (`physics/brakes.ts`, every kart has `brakes: BrakeValues`;
+  plan + sources `.claude/tasks/kart-parts-brakes.md`, 2026-12-10, the
+  first kart part): a hydraulic rear disc brake built from its parts.
+  Pedal 1.0 = the DRIVER's full foot force, `DRIVER_FOOT_FORCE` 800 N
+  (estimate; seated car drivers 592–1241 N, no kart measurement), the
+  same in every kart → a light kart with a strong brake locks at a light
+  pedal. Clamp per side (`fullClampForce`, once per kart class) = foot ×
+  `pedalRatio` × caliper piston area (one side) ÷ master cylinder area;
+  torque (`brakeTorque`) = 2 faces × μ × Stribeck(rubbing speed ω ×
+  padRadius) × pedal × clamp × `padRadiusMeters` → `rearAxle.spinStep`
+  (and reverse at ω = 0). Pad μ = Ferodo Kart Attack KA 0.39 (`FERODO_KA`,
+  maker chart, at the only measured kart disc temperatures 139–172 °C,
+  Vroomkart 2016) — held there: NO disc temperature, heating, cooling or
+  fade (Robin 2026-12-10: "constant optimal braking window"; agents
+  don't see temperatures; a full temperature version was built and
+  measured, kept out). Stribeck: μ × (1 + 0.108·e^(−v/5.5 m/s)) on the
+  rubbing speed = +5 % at 20 vs 80 km/h (estimate, centre of the pad
+  data's 0–10 %). New pads and discs always (no wear). Hardware: rental
+  karts share `SODI_RENTAL_BRAKES` (`gokarts/sodiRentalBrakes.ts`, each
+  kart a copy): TEKNEEX F15 values BORROWED from Sodi's racing karts
+  (master Ø19, 2 × Ø25 per side) — the SR5 / RT8 / RT10 / RSX2 brakes
+  aren't published (Robin asks Sodi / Karting Genk for the RT10's);
+  pedal ratio 3 and pad radius 0.072 m estimates. Racingkart: OTK BSD
+  (master 2 × Ø13 together, caliper Ø34.5 per side, disc 206 × 16), pad
+  radius 0.085 m estimate. Full pedal at top speed (`kartConstants
+  .fullBrakeDeceleration`, `Car.fullBrakeDeceleration()` — the scripts'
+  braking plans; replaces `brakeDeceleration`): Centralen 1.26 g, 270cc
+  1.43, 390cc 1.31, Racingkart 2.53 g; lock line pressure 270cc 37 bar,
+  Racingkart 21 bar (AiM Lonato 2008, a Birel: best braking at ~8–28 bar)
 - drivetrain (`physics/drivetrain.ts`, every kart has `drive:
   DriveValues`; plan + sources `.claude/tasks/analog-pedals.md`, Gillespie
   ch. 2–3): pedals `forward` / `backward` / `brake` are 0..1
@@ -488,7 +520,7 @@ the last one out pauses it.
   gripG set from real lap times + video splits 2026-12-09, ≈ 1.36–1.40 g
   steady), Hyrkart390cc 90/32/1.07/1.45 (Sodi RT10 / RT8 GX390, Karting
   Genk; as the 270cc, checked against Genk), Racingkart125cc 60/35/1.04/1.6 (Rotax 125 Max Senior, D5
-  slicks; brakeDeceleration 35 = rear brake only). Values from the real
+  slicks; rear brake only). Values from the real
   karts where published, the rest estimates (sources in the plan). Reset
   → 0; completed cars keep the values. Self-aligning steering (caster)
   = its own later task (braking-strength.md 2d)
