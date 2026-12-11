@@ -88,6 +88,25 @@ type SectorLine = {
 // shape as the outline). Per layout — see "Tyre walls".
 type TyreWall = { nodes: OutlineNode[] };   // ≥ 2 nodes
 
+// An extra asphalt area: a CLOSED area (outline node shape) beside the
+// main line, for shapes the paths can't make. Per track — see "Extra
+// areas". Only shapes the outline (merged into it / used by Generate).
+type TrackArea = { nodes: OutlineNode[] };  // ≥ 3, closed
+
+// A kerb: a CLOSED area (outline node shape) over the track edge. Per
+// track — see "Kerbs". Profile omitted = KERB_DEFAULTS (5 cm, 8° over
+// 0.2 m, then 25°).
+type Kerb = {
+    nodes: OutlineNode[];      // ≥ 3, closed
+    flat?: boolean;            // true = painted at track level (no rise)
+    stripes?: 'along';         // bands parallel to the edge; omitted = blocks across it
+    band?: { start: Vector; end: Vector; widthM: number; taperM: number; side: 1 | -1 }; // a kerb ALONG the edge (nodes rebuilt from it)
+    heightM?: number;          // raised kerbs: top above the asphalt (m)
+    firstAngleDeg?: number;    // the shallow part where it meets the asphalt (°) ...
+    firstWidthM?: number;      // ... this wide (m)
+    secondAngleDeg?: number;   // then the steeper part, up to heightM (°)
+};
+
 // One sectorLine setup on a track. A track has one or more layouts.
 type Layout = {
     id: string;                      // stable key, e.g. "full", "short"
@@ -120,6 +139,11 @@ type VectorTrack = {
     // game draws, collides with and casts rays against. Missing = not
     // raceable (Publish requires it).
     outline?: OutlineRing[];
+    // Kerbs, shared by every layout. Drawn only (for now): the outline
+    // stays the crash edge. Omitted = none.
+    kerbs?: Kerb[];
+    // Extra asphalt areas (Track tab): shape the outline only. Omitted = none.
+    areas?: TrackArea[];
     // Car spawn is derived per layout from its START sectorLine:
     //   startPosition = start sectorLine, projected onto its path
     //   startAngle    = that path's direction there × the sectorLine's `dir`
@@ -234,6 +258,73 @@ hand-tuned once).
   Delete = the selected point (walls keep ≥ 2) or the whole wall;
   inspector: tyres / length, Add/Remove curve handles, Delete point,
   Delete wall. Only the active layout's walls are drawn.
+
+### Kerbs
+
+Per-track kerb areas (2026-12-11, plan `.claude/tasks/kerbs.md`; Robin
+draws the real ones in the live editor first, the physics comes later).
+
+- **Shape**: a CLOSED bezier area (outline node shape) over the track
+  edge; Robin places every point — where it starts and ends, how far out
+  and in it reaches; pointy ends = a taper. CONNECTED vs free-standing
+  (Robin): a side whose two points sit on the track edge (snapped onto it)
+  follows the edge (`vector/edgeFollow.ts`, both copies: the server sends
+  that shape as `RenderTrack.kerbs[].ring`), so a connected kerb reaches
+  the asphalt exactly; every other side keeps its drawn curve.
+- **Kerb along edge** (Robin: "the outer side isn't parallel"; settings
+  per kerb): two clicks ON the edge (start, end); the track side follows
+  the edge, the outer side runs parallel at `widthM` (default 1 m) on
+  `side`, tapering over `taperM` (1 m) into the ends (`vector/kerbBand.ts`).
+  Stored as `band`; the editor rebuilds its nodes from it — when the
+  settings change, its two end handles are dragged (they glide along the
+  edge) or the outline is edited; the game reads the nodes. Inspector:
+  Width, Taper, Other side, Convert to free kerb. Two kerbs that meet share
+  their edge points (a placed / dragged point near another kerb's point
+  lands exactly on it).
+- **Kind**: raised (default; the profile: `heightM`, `firstAngleDeg` over
+  `firstWidthM`, then `secondAngleDeg` — Robin: "a shallow one where it
+  touches the track, then a higher one") or `flat` (painted, no rise);
+  stripes across the edge (red 0.2 m / white 0.3 m blocks, apex kerbs) or `along` it
+  (0.5 m bands, wide run-off kerbs).
+- **Drawing** (`vector/kerbs.ts` kerbShape / drawKerb, shared by the
+  editor and the game view): red / white following the track edge that
+  passes through the kerb (so it bends round a hairpin); 3D = the same
+  painting as a texture on a flat mesh (`engine/kerbMeshes.ts`).
+- **Runtime**: `Track.kerbs` + `RenderTrack.kerbs`; NOT in `TrackGeometry`
+  → collision, rays, sector lines, bots and lap times ignore them (phase 1).
+- **Editor** (Outline tab, `editorTabs/KerbEditor.ts`, over the trace
+  background): "Add kerb" — click the area's points (grid snap, Shift =
+  free; near another kerb's point or an outline node = exactly on it; hold
+  Alt = onto the nearest point of the track edge, unless a point is that
+  close); Enter / double-click / Finish closes it (< 3 points = cancelled).
+  Click a kerb's edge or inside it (or its row in the "Kerbs" list) to
+  select; drag points / handles (mirrored, Alt = independent); click the
+  selected kerb's edge to insert a point; Delete = the point (≥ 3 kept)
+  or the kerb. Inspector: flat, stripes, the profile, curve handles,
+  delete.
+
+### Extra areas
+
+Per-track extra asphalt (2026-12-11, Robin: "a weird shape the main line
+can't make — easier to add an extra curve beside it").
+
+- **Shape**: a CLOSED bezier area on the Track tab ("Add area", the
+  "Areas" list, its inspector) — the same editor as kerbs
+  (`editorTabs/AreaEditor.ts` + `trackAreaKind.ts`); points snap onto
+  other areas' points and outline nodes; hold Alt = onto the track edge.
+- **Into the outline**: "Add to outline" (`vector/outlineMerge.ts`) joins
+  the outline and the area (Clipper union) and refits ONLY the changed
+  stretch — every outline side still on the new edge is kept exactly (hand
+  edits stay; Torslanda test: 236 of 239 nodes kept). A side of the area
+  whose two points sit on the edge follows that edge, so an area drawn
+  onto the edge joins without a sliver. Generate (Outline tab) includes
+  areas too (after the roads).
+- **Must connect** (Robin): an area that would be a separate piece of
+  surface is refused ("Add to outline") / left out (Generate). NB Generate
+  works from the PATHS' edge, not the hand-tuned outline: an area joined
+  only by points snapped onto a hand-moved outline node may not touch the
+  generated edge.
+- **Runtime**: none — the game reads the outline.
 
 ### Start grid
 
@@ -361,8 +452,9 @@ or by appending to named layer containers). The canvas layer sits at
 
 Load a reference image (satellite shot, hand-drawn track map, photo of a
 real track) into the editor as a background layer. Trace anchors on top of
-it. Shell-level feature — persists across tab switches so Layout tab
-sees the same reference as Track tab.
+it. Shell-level feature — persists across tab switches. Drawn on the
+Track tab and the Outline tab (placing kerbs on the real ones); its
+controls and dragging stay on the Track tab.
 
 ### Image storage
 

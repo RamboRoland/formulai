@@ -1,0 +1,73 @@
+import type { OutlineNode } from '~/tracks/types';
+import { ringToCubics } from './outlineShape';
+
+// A closed area that is CONNECTED to the track edge follows it (kerbs,
+// extra asphalt areas; .claude/tasks/kerbs.md): a side whose two points
+// both lie on the same edge ring (snapped onto it) runs along that edge —
+// the shorter way — instead of its own curve, so the area meets the
+// asphalt exactly, no gap or sliver. Every other side is the area's own
+// curve, sampled ~2 px. Returns the area's closed polygon (world px).
+// `edges` = the outline flattened (flattenOutline). Same file on the server.
+
+type Xy = { x: number; y: number };
+
+const ON_EDGE_PX = 0.5;    // a point this close to an edge ring lies on it
+
+export function followEdge(area: OutlineNode[], edges: Xy[][]): Xy[] {
+    const ringOf = (p: Xy) => edges.findIndex(ring => distToRing(p, ring) <= ON_EDGE_PX);
+    const on = area.map(n => ringOf(n.pos));
+    const out: Xy[] = [];
+    ringToCubics(area).forEach((c, i) => {
+        const j = (i + 1) % area.length, r = on[i];
+        out.push(c[0]);
+        if (r >= 0 && r === on[j]) {
+            const ring = edges[r], ia = nearestIndex(ring, c[0]), ib = nearestIndex(ring, c[3]);
+            if (ia === ib) return;
+            const forward: Xy[] = [], backward: Xy[] = [];
+            for (let k = (ia + 1) % ring.length; k !== ib; k = (k + 1) % ring.length) forward.push(ring[k]);
+            for (let k = (ia - 1 + ring.length) % ring.length; k !== ib; k = (k - 1 + ring.length) % ring.length) backward.push(ring[k]);
+            out.push(...(pathLength(forward) <= pathLength(backward) ? forward : backward));
+            return;
+        }
+        const steps = Math.max(2, Math.ceil(Math.hypot(c[3].x - c[0].x, c[3].y - c[0].y) / 2));
+        for (let k = 1; k < steps; k++) out.push(cubicAt(c, k / steps));
+    });
+    return out;
+}
+
+function cubicAt(c: [Xy, Xy, Xy, Xy], t: number): Xy {
+    const u = 1 - t, a = u * u * u, b = 3 * u * u * t, d = 3 * u * t * t, e = t * t * t;
+    return { x: a * c[0].x + b * c[1].x + d * c[2].x + e * c[3].x, y: a * c[0].y + b * c[1].y + d * c[2].y + e * c[3].y };
+}
+
+const pathLength = (pts: Xy[]) => pts.reduce((sum, p, i) => i === 0 ? 0 : sum + Math.hypot(p.x - pts[i - 1].x, p.y - pts[i - 1].y), 0);
+
+function nearestIndex(ring: Xy[], p: Xy): number {
+    let best = 0, bestD = Infinity;
+    ring.forEach((q, i) => { const d = Math.hypot(q.x - p.x, q.y - p.y); if (d < bestD) { bestD = d; best = i; } });
+    return best;
+}
+
+function distToRing(p: Xy, ring: Xy[]): number {
+    let best = Infinity;
+    for (let i = 0; i < ring.length; i++) {
+        const a = ring[i], b = ring[(i + 1) % ring.length];
+        const ex = b.x - a.x, ey = b.y - a.y, l2 = ex * ex + ey * ey;
+        const t = l2 < 1e-12 ? 0 : Math.max(0, Math.min(1, ((p.x - a.x) * ex + (p.y - a.y) * ey) / l2));
+        best = Math.min(best, Math.hypot(p.x - (a.x + ex * t), p.y - (a.y + ey * t)));
+    }
+    return best;
+}
+
+// The edge between a and b (both on the same ring of `edges`), the shorter
+// way, a and b included; null if they aren't on one ring.
+export function edgeBetween(edges: Xy[][], a: Xy, b: Xy): Xy[] | null {
+    const r = edges.findIndex(ring => distToRing(a, ring) <= ON_EDGE_PX && distToRing(b, ring) <= ON_EDGE_PX);
+    if (r < 0) return null;
+    const ring = edges[r], ia = nearestIndex(ring, a), ib = nearestIndex(ring, b);
+    if (ia === ib) return null;
+    const forward: Xy[] = [], backward: Xy[] = [];
+    for (let k = (ia + 1) % ring.length; k !== ib; k = (k + 1) % ring.length) forward.push(ring[k]);
+    for (let k = (ia - 1 + ring.length) % ring.length; k !== ib; k = (k - 1 + ring.length) % ring.length) backward.push(ring[k]);
+    return [a, ...(pathLength(forward) <= pathLength(backward) ? forward : backward), b];
+}

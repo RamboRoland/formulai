@@ -1,6 +1,7 @@
 import * as ClipperLib from 'clipper-lib';
 import { Vector } from '~/components/Vector';
-import type { Anchor, OutlineNode, OutlineRing, TrackPath } from '~/tracks/types';
+import type { Anchor, OutlineNode, OutlineRing, TrackArea, TrackPath } from '~/tracks/types';
+import { flattenOutline } from './outlineShape';
 import { fitClosedRing, type Cubic } from './fitCurves';
 
 // Editor-side generation of a track's outline (the Outline tab's
@@ -21,8 +22,8 @@ const SMOOTH_NODE_DEG = 2;
 // Ring shapes: see computeSmoothOutline. Each fitted curve's end is the
 // next curve's start, so curve k becomes node k with `out` = its first
 // control point and `in` = the previous curve's second control point.
-export function generateOutline(paths: TrackPath[]): OutlineRing[] {
-    return computeSmoothOutline(paths)
+export function generateOutline(paths: TrackPath[], areas: TrackArea[] = []): OutlineRing[] {
+    return computeSmoothOutline(paths, areas)
         .map(ring => cubicsToRing(fitClosedRing(ring, OUTLINE_FIT_TOLERANCE)))
         .filter(ring => ring.length >= 2);
 }
@@ -70,18 +71,22 @@ const MAX_SAMPLES_PER_SEGMENT = 600;
 // another road the two surfaces merge into a junction. Strips are cleaned
 // on their own first, so folds on tight inner corners are trimmed
 // correctly by the union.
-export function computeSmoothOutline(trackPaths: TrackPath[]): Vector[][] {
+//
+// Extra asphalt areas (TrackArea, Track tab) join the surface after the
+// roads, one by one; an area that would be a separate piece (not touching
+// the track) is left out — extra track must connect to the track.
+export function computeSmoothOutline(trackPaths: TrackPath[], areas: TrackArea[] = []): Vector[][] {
     const paths: ClipperLib.Paths = [];
     for (const p of trackPaths) addPathPieces(p.anchors, p.closed, paths);
     if (paths.length === 0) return [];
 
-    const clipper = new ClipperLib.Clipper();
-    clipper.AddPaths(paths, ClipperLib.PolyType.ptSubject, true);
-    const solution: ClipperLib.Paths = [];
-    clipper.Execute(
-        ClipperLib.ClipType.ctUnion, solution,
-        ClipperLib.PolyFillType.pftNonZero, ClipperLib.PolyFillType.pftNonZero,
-    );
+    let solution = union(paths);
+    for (const area of areas) {
+        if (area.nodes.length < 3) continue;
+        const ring = flattenOutline([area.nodes])[0];
+        const joined = union([...solution, oriented(ring.map(p => pt(p.x, p.y)))]);
+        if (pieces(joined) <= pieces(solution)) solution = joined;
+    }
     // Strips meet edge-to-edge; integer rounding can leave zero-area
     // pinholes along those seams. Drop anything under MIN_RING_AREA px².
     return solution
@@ -222,6 +227,21 @@ const dist = (a: Xy, b: Xy): number => Math.hypot(a.x - b.x, a.y - b.y);
 
 // Regular polygon inscribed in the disc, with enough vertices that the
 // gap to the true circle stays under ARC_TOLERANCE.
+// Non-zero union of closed paths (the surface's outer rings + holes).
+function union(paths: ClipperLib.Paths): ClipperLib.Paths {
+    const clipper = new ClipperLib.Clipper();
+    clipper.AddPaths(paths, ClipperLib.PolyType.ptSubject, true);
+    const solution: ClipperLib.Paths = [];
+    clipper.Execute(ClipperLib.ClipType.ctUnion, solution, ClipperLib.PolyFillType.pftNonZero, ClipperLib.PolyFillType.pftNonZero);
+    return solution;
+}
+
+// Separate pieces of surface = outer rings (Clipper orients holes the
+// other way).
+function pieces(paths: ClipperLib.Paths): number {
+    return paths.filter(p => p.length >= 3 && ClipperLib.Clipper.Orientation(p)).length;
+}
+
 function discPath(cx: number, cy: number, r: number): ClipperLib.Path {
     const steps = r <= ARC_TOLERANCE
         ? 8

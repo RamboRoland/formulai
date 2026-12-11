@@ -4,6 +4,8 @@ import { activePath, createPath, pathLabel, type EditorTab, type OverlaySlots, t
 import { flattenCenterline } from '~/tracks/vector/flatten';
 import { flattenPaths, projectOntoNearestPath } from '~/tracks/vector/paths';
 import { TrackBandRenderer } from './TrackBandRenderer';
+import { AreaEditor, type Button } from './AreaEditor';
+import { trackAreaKind } from './trackAreaKind';
 import { normalizeStartFinish } from '~/tracks/vector/layout';
 import { fromMetersToPixels, fromPixelsToMeters } from '~/helper';
 
@@ -53,6 +55,12 @@ type DragKind =
 //   centerline (taking its width there) when dropped or dragged onto it, so
 //   the roads join. A ring marks the snap; Shift skips it. Nothing links
 //   the road to the other path afterwards: move the loop → re-drag the end.
+//
+// Extra asphalt areas (AreaEditor + trackAreaKind; "Add area", the
+// "Areas" list, the area inspector's "Add to outline"): a shape beside the
+// main line the paths can't make. A click tries the area editor first
+// (drawing one, the selected area's points), then anchors, then the
+// areas' edges / insides, then the centerline / empty space.
 export class TrackTab implements EditorTab {
     private editorCtx: EditorContext | null = null;
     private canvas: HTMLCanvasElement | null = null;
@@ -70,6 +78,16 @@ export class TrackTab implements EditorTab {
 
     private inspectorEl: HTMLDivElement | null = null;
     private pathBarEl: HTMLDivElement | null = null;
+    private areaBtn: HTMLButtonElement | null = null;
+    private areaListEl: HTMLDivElement | null = null;
+    private areaInspectorEl: HTMLDivElement | null = null;
+
+    private areas = new AreaEditor({
+        ctx: () => this.editorCtx,
+        zoom: () => this.currentZoom(),
+        changed: () => this.renderAreaPanels(),
+        selectedArea: () => { this.selectedAnchor = null; this.renderInspector(); },
+    }, trackAreaKind);
     private band = new TrackBandRenderer();
     // Where the dragged/placed road end snapped onto another path (drawn as
     // a ring while the drag lasts). null = not snapped.
@@ -92,13 +110,59 @@ export class TrackTab implements EditorTab {
         });
         overlays.topStrip.appendChild(this.pathBarEl);
 
+        this.areaBtn = document.createElement('button');
+        Object.assign(this.areaBtn.style, {
+            padding: '8px 12px', backgroundColor: '#3a3a3a', color: '#fff', border: '1px solid #555', borderRadius: '4px',
+            cursor: 'pointer', fontSize: '12px', fontFamily: 'inherit', pointerEvents: 'auto',
+        });
+        this.areaBtn.addEventListener('click', () => this.areas.setPlacing(!this.areas.placing));
+        overlays.leftTools.appendChild(this.areaBtn);
+
+        this.areaListEl = document.createElement('div');
+        Object.assign(this.areaListEl.style, {
+            display: 'flex', flexDirection: 'column', minWidth: '200px',
+            backgroundColor: 'rgba(30, 30, 30, 0.92)', border: '1px solid #444', borderRadius: '6px',
+            color: '#fff', fontSize: '12px', pointerEvents: 'auto', overflow: 'hidden',
+        });
+        overlays.bottomLeft.appendChild(this.areaListEl);
+
+        this.areaInspectorEl = document.createElement('div');
+        Object.assign(this.areaInspectorEl.style, {
+            display: 'none', flexDirection: 'column', gap: '6px', padding: '12px', minWidth: '220px',
+            backgroundColor: 'rgba(30, 30, 30, 0.92)', border: '1px solid #444', borderRadius: '6px',
+            color: '#fff', fontSize: '12px', pointerEvents: 'auto',
+        });
+        overlays.rightInspector.appendChild(this.areaInspectorEl);
+
         this.renderPathBar();
         this.renderInspector();
+        this.renderAreaPanels();
+    }
+
+    // The area button, the "Areas" list and the selected area's inspector.
+    private renderAreaPanels(): void {
+        if (this.areaBtn) {
+            this.areaBtn.textContent = this.areas.placing ? 'Finish area' : 'Add area';
+            this.areaBtn.style.backgroundColor = this.areas.placing ? '#8a5a1f' : '#3a3a3a';
+        }
+        this.areaListEl?.replaceChildren(this.areas.listSection());
+        const el = this.areaInspectorEl;
+        if (!el) return;
+        el.replaceChildren();
+        el.style.display = this.areas.area ? 'flex' : 'none';
+        if (this.areas.area) this.areas.fillInspector(el, areaButton);
     }
 
     public unmount(): void {
         this.inspectorEl?.remove();
         this.inspectorEl = null;
+        this.areaBtn?.remove();
+        this.areaListEl?.remove();
+        this.areaInspectorEl?.remove();
+        this.areaBtn = null;
+        this.areaListEl = null;
+        this.areaInspectorEl = null;
+        this.areas.reset();
         this.pathBarEl?.remove();
         this.pathBarEl = null;
         this.junctionHint = null;
@@ -123,6 +187,8 @@ export class TrackTab implements EditorTab {
         }
 
         this.band.draw(ctx, flattenPaths(state.paths), zoom);
+        // Extra asphalt areas, under the anchors.
+        this.areas.render(ctx, zoom);
 
         // Other paths' anchors: small and faded (click one to edit that path).
         ctx.save();
@@ -225,6 +291,8 @@ export class TrackTab implements EditorTab {
 
     public onMouseDown(e: MouseEvent): boolean {
         if (e.button !== 0 || !this.editorCtx) return false;
+        // Areas: drawing one, or the selected area's points / handles.
+        if (this.areas.onMouseDown(e) || this.areas.placing) return true;
         this.mouseDownClient = { x: e.clientX, y: e.clientY };
         this.hasDragged = false;
         this.altDuringDrag = false;
@@ -263,6 +331,19 @@ export class TrackTab implements EditorTab {
             this.selectedAnchor = other.index;
             this.drag = { type: 'anchor', index: other.index };
             this.renderInspector();
+            return true;
+        }
+
+        // An area's edge or inside: select it (on the selected one's edge:
+        // insert a point). A click elsewhere with an area selected only
+        // deselects it (no anchor dropped by accident).
+        if (this.areas.onMouseDownCurve(e)) {
+            this.selectedAnchor = null;
+            this.renderInspector();
+            return true;
+        }
+        if (this.areas.area) {
+            this.areas.select(null);
             return true;
         }
 
@@ -310,6 +391,7 @@ export class TrackTab implements EditorTab {
     }
 
     public onMouseMove(e: MouseEvent): boolean {
+        if (this.areas.onMouseMove(e)) return true;
         if (this.drag.type === 'none' || !this.editorCtx) return false;
 
         if (!this.hasDragged) {
@@ -386,7 +468,8 @@ export class TrackTab implements EditorTab {
         return true;
     }
 
-    public onMouseUp(_e: MouseEvent): boolean {
+    public onMouseUp(e: MouseEvent): boolean {
+        if (this.areas.onMouseUp(e)) return true;
         if (this.drag.type === 'none') return false;
         if (!this.hasDragged && (this.drag.type === 'anchor' || this.drag.type === 'placingWithBezier')) {
             this.selectedAnchor = this.drag.index;
@@ -420,6 +503,7 @@ export class TrackTab implements EditorTab {
 
     public onKeyDown(e: KeyboardEvent): boolean {
         if (!this.editorCtx) return false;
+        if (this.areas.onKeyDown(e)) return true;
         if ((e.key === 'Delete' || e.key === 'Backspace') && this.selectedAnchor !== null) {
             const target = e.target as HTMLElement | null;
             if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')) {
@@ -873,3 +957,16 @@ function closestPointOnSegment(p: { x: number; y: number }, a: Vector, b: Vector
     const t = Math.max(0, Math.min(1, ((p.x - a.x) * abx + (p.y - a.y) * aby) / len2));
     return new Vector(a.x + t * abx, a.y + t * aby);
 }
+
+// The area inspector's buttons (same look as the Layout tab's).
+const areaButton: Button = (label, disabled, onClick) => {
+    const b = document.createElement('button');
+    b.textContent = label;
+    b.disabled = disabled;
+    Object.assign(b.style, {
+        padding: '6px 10px', backgroundColor: '#3a3a3a', color: '#fff', border: '1px solid #555', borderRadius: '4px',
+        cursor: disabled ? 'default' : 'pointer', opacity: disabled ? '0.45' : '1', fontSize: '12px', fontFamily: 'inherit',
+    });
+    b.addEventListener('click', onClick);
+    return b;
+};

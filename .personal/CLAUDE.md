@@ -30,7 +30,7 @@ package.json; run `npm run dev` inside it).
 | `/lobbies`, `/lobbies/:id` | Watch a lobby: follow a client (its front car, past crashed ones), a stage (its leader) or one car; lap records (WR + session best + live delta, click a row to follow that car); delete an empty lobby (list) |
 | `/lobby/create` | Create a lobby from a session (optionally fast training) |
 | `/session/editor` | Build / save / delete sessions; create a lobby with one |
-| `/track/editor` | Track editor; saves through the server (editor password) |
+| `/track/editor` | Track editor; saves through the server (editor password); kerbs on the Outline tab, extra asphalt areas on the Track tab |
 
 Roles on the server: **agent** (AI, one or more cars), **player** (the App's
 keyboard car), **viewer** (the App watching a lobby). Same GameState for
@@ -874,7 +874,9 @@ its own copy in `app/src/tracks/vector/grid.ts`):
   asphalt mesh (`engine/trackGround.ts`, outline rings triangulated,
   even-odd holes), paint mesh with vertex colours (`engine/paintStrips.ts`:
   edge + grid box strips, start / finish squares), tyre walls as instanced
-  3D tyres stacked 2 high. Sector lines aren't shown in 3D. The 3D edge
+  3D tyres stacked 2 high, kerbs as flat meshes textured with the 2D kerb
+  painting (`engine/kerbMeshes.ts`; 2D `DrawTrack` + `vector/kerbs.ts`;
+  drawn only — `.personal/vector-tracks.md` "Kerbs"). Sector lines aren't shown in 3D. The 3D edge
   strip also reaches 5 cm onto the grass.
 - Tyre marks + racing line (3D layer, every camera mode, App only, start
   clean per page view / track; plan `.claude/tasks/tyre-marks-rubber.md`).
