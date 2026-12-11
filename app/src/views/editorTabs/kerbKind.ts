@@ -3,6 +3,7 @@ import { KERB_DEFAULTS, type Kerb, type OutlineRing } from '~/tracks/types';
 import { flattenOutline } from '~/tracks/vector/outlineShape';
 import { kerbAlongEdge } from '~/tracks/vector/kerbBand';
 import { fromMetersToPixels } from '~/helper';
+import { EDGE_PAINT_M } from '~/tracks/vector/grid';
 import { checkbox, numberInput, select, shapePath, type AreaKind } from './AreaEditor';
 import type { VectorTrackState } from './EditorTab';
 
@@ -42,6 +43,16 @@ export function newBandKerb(start: Vector, end: Vector, state: VectorTrackState)
 const builtFor = new WeakMap<Kerb, string>();
 const outlineKey = (outline: OutlineRing[]) => outline.map(r => r.map(n => `${n.pos.x},${n.pos.y},${n.in?.x},${n.in?.y},${n.out?.x},${n.out?.y}`).join(';')).join('|');
 
+// Is p on the track edge (an outline node, or within 0.5 px of the edge)?
+function onEdge(rings: Xy[][], p: Xy): boolean {
+    for (const ring of rings) for (let i = 0; i < ring.length; i++) {
+        const a = ring[i], b = ring[(i + 1) % ring.length], ex = b.x - a.x, ey = b.y - a.y, l2 = ex * ex + ey * ey;
+        const t = l2 < 1e-12 ? 0 : Math.max(0, Math.min(1, ((p.x - a.x) * ex + (p.y - a.y) * ey) / l2));
+        if (Math.hypot(p.x - (a.x + ex * t), p.y - (a.y + ey * t)) <= 0.5) return true;
+    }
+    return false;
+}
+
 // Inside the track (even-odd over the edge rings).
 function onTrack(rings: Xy[][], p: Xy): boolean {
     let inside = false;
@@ -69,6 +80,16 @@ export const kerbKind: AreaKind<Kerb> = {
         if (kerb.flat) ctx.setLineDash([5 / zoom, 4 / zoom]);
         shapePath(ctx, kerb.nodes, state);   // a connected kerb runs along the edge
         ctx.stroke();
+        // Connected: how far the game draws it — in over the painted edge
+        // line (Track.kerbRings' inset), dashed yellow.
+        const rings = state.outline ? flattenOutline(state.outline) : [];
+        if (kerb.nodes.some(n => onEdge(rings, n.pos))) {
+            ctx.strokeStyle = 'rgba(255, 207, 51, 0.9)';
+            ctx.lineWidth = 1 / zoom;
+            ctx.setLineDash([3 / zoom, 3 / zoom]);
+            shapePath(ctx, kerb.nodes, state, fromMetersToPixels(EDGE_PAINT_M) + 0.5);
+            ctx.stroke();
+        }
         ctx.restore();
     },
     rowLabel: (kerb, m2) => `${kerb.band ? 'along edge · ' : ''}${kerb.flat ? 'flat' : 'raised'} · ${kerb.stripes === 'along' ? 'along' : 'across'} · ${m2.toFixed(1)} m²`,

@@ -628,8 +628,8 @@ function areaM2(k: Item): number {
 
 // The path of an area as it ends up: connected sides follow the track
 // edge (edgeFollow), the rest is its own curve. Caller strokes / fills.
-export function shapePath(ctx: CanvasRenderingContext2D, nodes: OutlineNode[], state: VectorTrackState): void {
-    const ring = followEdge(nodes, state.outline ? flattenOutline(state.outline) : []);
+export function shapePath(ctx: CanvasRenderingContext2D, nodes: OutlineNode[], state: VectorTrackState, insetPx = 0): void {
+    const ring = followEdge(nodes, state.outline ? flattenOutline(state.outline) : [], insetPx);
     ctx.beginPath();
     ring.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
     ctx.closePath();

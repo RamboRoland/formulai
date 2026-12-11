@@ -5,7 +5,7 @@ import { flattenPaths, projectOntoPath, type FlatPath } from './vector/paths';
 import { isLoopLayout } from './vector/layout';
 import { buildRoute, pathLength, pointAtArc, type Route } from './vector/route';
 import { carCorners } from '../engine/carBody';
-import { drawGridLines, gridLines, gridSlots, GRID_PAINT_M, type GridSlot } from './vector/grid';
+import { drawGridLines, gridLines, gridSlots, EDGE_PAINT_M, GRID_PAINT_M, type GridSlot } from './vector/grid';
 import { buildOutlineGeometry, flattenOutline, sectorLineEnds, outlinePath } from './vector/outlineShape';
 import { followEdge } from './vector/edgeFollow';
 import { checkeredCells, drawCheckeredLine } from './vector/checkered';
@@ -28,6 +28,7 @@ const DIRECTION_SPAN_PX = fromMetersToPixels(1);
 const ROAD_SEARCH_PX = fromMetersToPixels(50);
 // Painted line width (world px): track edge + grid boxes, both inside.
 const PAINT_PX = fromMetersToPixels(GRID_PAINT_M);
+const EDGE_PAINT_PX = fromMetersToPixels(EDGE_PAINT_M);
 // 3D edge line: how far it also reaches past the asphalt (5 cm).
 const EDGE_OVERLAP_PX = fromMetersToPixels(0.05);
 // Track look in the game.
@@ -368,7 +369,7 @@ export class Track {
             const left = this.geometry!.isOnTrack((p.x + q.x) / 2 + nx * 2, (p.y + q.y) / 2 + ny * 2);
             // The paint inside, plus EDGE_OVERLAP_PX onto the grass over the
             // texture's soft asphalt edge.
-            strips.push({ line: ring, closed: true, a: left ? -EDGE_OVERLAP_PX : -PAINT_PX, b: left ? PAINT_PX : EDGE_OVERLAP_PX });
+            strips.push({ line: ring, closed: true, a: left ? -EDGE_OVERLAP_PX : -EDGE_PAINT_PX, b: left ? EDGE_PAINT_PX : EDGE_OVERLAP_PX });
         }
         return strips;
     }
@@ -386,11 +387,12 @@ export class Track {
     // them), for the 3D tyres.
     // Each kerb's shape (closed polyline, world px) for the App's 2D / 3D
     // drawing: a connected kerb follows the track edge between its points on
-    // it, a free-standing one keeps its own curve (vector/edgeFollow).
+    // it — reaching in over the painted edge line, which it covers (Robin
+    // 2026-12-11) — a free-standing one keeps its own curve (vector/edgeFollow).
     public kerbRings(): { x: number; y: number }[][] {
         if (this.kerbs.length === 0) return [];
         const edges = this.outline ? flattenOutline(this.outline) : [];
-        return this.kerbs.map(k => followEdge(k.nodes, edges));
+        return this.kerbs.map(k => followEdge(k.nodes, edges, EDGE_PAINT_PX + 0.5));
     }
 
     public tyres(): { x: number; y: number }[] {
@@ -460,7 +462,7 @@ export class Track {
             // Twice as wide, clipped to the asphalt → only the inner half shows.
             ctx.clip(this.surfacePath, 'evenodd');
             ctx.strokeStyle = TRACK_EDGE;
-            ctx.lineWidth = PAINT_PX * 2;
+            ctx.lineWidth = EDGE_PAINT_PX * 2;
             ctx.stroke(this.surfacePath);
             ctx.restore();
         }

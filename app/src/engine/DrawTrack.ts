@@ -4,12 +4,13 @@ import type { PaintQuad, PaintStrip } from '~/tracks/Track';
 import { outlinePath } from '~/tracks/vector/outlineShape';
 import { drawTyreWalls } from '~/tracks/vector/tyreWalls';
 import { drawKerb, kerbShape, type KerbShape } from '~/tracks/vector/kerbs';
-import { drawGridLines, GRID_PAINT_M } from '~/tracks/vector/grid';
+import { drawGridLines, EDGE_PAINT_M, GRID_PAINT_M } from '~/tracks/vector/grid';
 import { drawCheckeredLine } from '~/tracks/vector/checkered';
 import { fromMetersToPixels } from '~/helper';
 
 // Painted line width (world px): track edge + grid boxes, both inside.
 const PAINT_PX = fromMetersToPixels(GRID_PAINT_M);
+const EDGE_PAINT_PX = fromMetersToPixels(EDGE_PAINT_M);
 // Track look in the game.
 export const TRACK_FILL = '#3c3c3c';
 const TRACK_EDGE = '#d8d8d8';
@@ -53,7 +54,7 @@ export class DrawTrack {
             // Twice as wide, clipped to the asphalt → only the inner half shows.
             ctx.clip(this.surfacePath, 'evenodd');
             ctx.strokeStyle = TRACK_EDGE;
-            ctx.lineWidth = PAINT_PX * 2;
+            ctx.lineWidth = EDGE_PAINT_PX * 2;
             ctx.stroke(this.surfacePath);
             ctx.restore();
         }
