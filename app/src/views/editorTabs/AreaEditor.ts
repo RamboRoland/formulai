@@ -55,6 +55,10 @@ export type AreaKind<T extends Item> = {
     // (dragged along the track edge) instead of free points; null = a free
     // area (its points are edited).
     handles?(item: T, state: VectorTrackState): { pos: Xy; move(p: Vector): void }[] | null;
+    // The edge Alt snaps to, as closed rings of points. Not set = the stored
+    // outline (kerbs). Set = only this edge: the stored outline and its
+    // nodes are left out (Track tab areas snap to the road edge shown there).
+    edge?(state: VectorTrackState): Xy[][];
 };
 
 export type Button = (label: string, disabled: boolean, onClick: () => void) => HTMLButtonElement;
@@ -359,13 +363,22 @@ export class AreaEditor<T extends Item> {
     // the nearest point of the edge within reach; null if neither.
     public snapOnEdge(world: Xy): Vector | null {
         const p = this.place(world, null, true);
-        const outline = this.host.ctx()?.trackState.outline;
-        return outline && nearestOnRings(flattenOutline(outline), p, 0.5) ? p : null;
+        const rings = this.edgeRings();
+        return rings && nearestOnRings(rings, p, 0.5) ? p : null;
+    }
+
+    // The kind's own edge, else the stored outline's (null = none).
+    private edgeRings(): Xy[][] | null {
+        const state = this.host.ctx()?.trackState;
+        if (!state) return null;
+        if (this.kind.edge) return this.kind.edge(state);
+        return state.outline ? flattenOutline(state.outline) : null;
     }
 
     private place(world: Xy, except: T | null, onEdge = false): Vector {
         const zoom = this.host.zoom();
-        const outline = this.host.ctx()?.trackState.outline;
+        // The stored outline's nodes only when the kind snaps to that outline.
+        const outline = this.kind.edge ? null : this.host.ctx()?.trackState.outline;
         // A nearby point first (another area's point, an outline node) —
         // with or without Alt — then, with Alt, the track edge itself.
         let best: Xy | null = null, bestD = JOIN_RADIUS_CSS / zoom;
@@ -378,8 +391,9 @@ export class AreaEditor<T extends Item> {
             if (d <= bestD) { bestD = d; best = n.pos; }
         }
         if (best) return new Vector(best.x, best.y);
-        if (onEdge && outline) {
-            const p = nearestOnRings(flattenOutline(outline), world, EDGE_SNAP_RADIUS_CSS / zoom);
+        const rings = onEdge ? this.edgeRings() : null;
+        if (rings) {
+            const p = nearestOnRings(rings, world, EDGE_SNAP_RADIUS_CSS / zoom);
             if (p) return new Vector(p.x, p.y);
         }
         const s = this.host.ctx()!.snapPoint(world.x, world.y);

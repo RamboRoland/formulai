@@ -1,6 +1,12 @@
 import type { TrackArea } from '~/tracks/types';
 import { mergeAreaIntoOutline } from '~/tracks/vector/outlineMerge';
+import { computeSmoothOutline } from '~/tracks/vector/outline';
 import { shapePath, type AreaKind } from './AreaEditor';
+import { pathsKey } from './EditorTab';
+
+// The road edge the Track tab shows (the roads' band, no areas): what Alt
+// snaps an area's points onto. Built again only when the roads change.
+let roadEdge: { key: string; rings: { x: number; y: number }[][] } | null = null;
 
 // Extra asphalt areas on the Track tab (.claude/tasks/kerbs.md "Track
 // areas"): a shape the paths can't make, beside the main line. Drawn as
@@ -24,6 +30,11 @@ export const trackAreaKind: AreaKind<TrackArea> = {
         ctx.restore();
     },
     rowLabel: (_area, m2) => `${m2.toFixed(1)} m²`,
+    edge(state) {
+        const key = pathsKey(state.paths);
+        if (roadEdge?.key !== key) roadEdge = { key, rings: computeSmoothOutline(state.paths) };
+        return roadEdge.rings;
+    },
     fillInspector(el, area, changed, button, state) {
         const add = button('Add to outline', !state.outline, () => {
             if (!state.outline) return;
