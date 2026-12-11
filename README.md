@@ -243,6 +243,11 @@ The tracks live in the game server's S3 bucket (`tracks/`; drafts in
 - **Publish** writes the published file and removes the draft — new
   lobbies race it at once; running lobbies keep the version they started
   with.
+- **Kerbs** (Outline tab, over the trace background): "Add kerb", click
+  the points around the kerb's area, Enter closes it. Per kerb: raised or
+  flat, stripes across or along the edge, and the raised profile. Drawn
+  in the game (2D and 3D); for now they don't change the driving — the
+  track edge is still where a kart crashes.
 - The password is asked once per browser tab; a wrong one asks again. It
   only keeps editing to one person (no accounts, no locks — the last save
   wins).

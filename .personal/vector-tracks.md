@@ -88,6 +88,19 @@ type SectorLine = {
 // shape as the outline). Per layout — see "Tyre walls".
 type TyreWall = { nodes: OutlineNode[] };   // ≥ 2 nodes
 
+// A kerb: a CLOSED area (outline node shape) over the track edge. Per
+// track — see "Kerbs". Profile omitted = KERB_DEFAULTS (5 cm, 8° over
+// 0.2 m, then 25°).
+type Kerb = {
+    nodes: OutlineNode[];      // ≥ 3, closed
+    flat?: boolean;            // true = painted at track level (no rise)
+    stripes?: 'along';         // bands parallel to the edge; omitted = blocks across it
+    heightM?: number;          // raised kerbs: top above the asphalt (m)
+    firstAngleDeg?: number;    // the shallow part where it meets the asphalt (°) ...
+    firstWidthM?: number;      // ... this wide (m)
+    secondAngleDeg?: number;   // then the steeper part, up to heightM (°)
+};
+
 // One sectorLine setup on a track. A track has one or more layouts.
 type Layout = {
     id: string;                      // stable key, e.g. "full", "short"
@@ -120,6 +133,9 @@ type VectorTrack = {
     // game draws, collides with and casts rays against. Missing = not
     // raceable (Publish requires it).
     outline?: OutlineRing[];
+    // Kerbs, shared by every layout. Drawn only (for now): the outline
+    // stays the crash edge. Omitted = none.
+    kerbs?: Kerb[];
     // Car spawn is derived per layout from its START sectorLine:
     //   startPosition = start sectorLine, projected onto its path
     //   startAngle    = that path's direction there × the sectorLine's `dir`
@@ -234,6 +250,36 @@ hand-tuned once).
   Delete = the selected point (walls keep ≥ 2) or the whole wall;
   inspector: tyres / length, Add/Remove curve handles, Delete point,
   Delete wall. Only the active layout's walls are drawn.
+
+### Kerbs
+
+Per-track kerb areas (2026-12-11, plan `.claude/tasks/kerbs.md`; Robin
+draws the real ones in the live editor first, the physics comes later).
+
+- **Shape**: a CLOSED bezier area (outline node shape) over the track
+  edge; Robin places every point — where it starts and ends, how far out
+  and in it reaches; pointy ends = a taper. Two kerbs that meet share
+  their edge points (a placed / dragged point near another kerb's point
+  lands exactly on it).
+- **Kind**: raised (default; the profile: `heightM`, `firstAngleDeg` over
+  `firstWidthM`, then `secondAngleDeg` — Robin: "a shallow one where it
+  touches the track, then a higher one") or `flat` (painted, no rise);
+  stripes across the edge (red 0.2 m / white 0.3 m blocks, apex kerbs) or `along` it
+  (0.5 m bands, wide run-off kerbs).
+- **Drawing** (`vector/kerbs.ts` kerbShape / drawKerb, shared by the
+  editor and the game view): red / white following the track edge that
+  passes through the kerb (so it bends round a hairpin); 3D = the same
+  painting as a texture on a flat mesh (`engine/kerbMeshes.ts`).
+- **Runtime**: `Track.kerbs` + `RenderTrack.kerbs`; NOT in `TrackGeometry`
+  → collision, rays, sector lines, bots and lap times ignore them (phase 1).
+- **Editor** (Outline tab, `editorTabs/KerbEditor.ts`, over the trace
+  background): "Add kerb" — click the area's points (grid snap, Shift =
+  free); Enter / double-click / Finish closes it (< 3 points = cancelled).
+  Click a kerb's edge or inside it (or its row in the "Kerbs" list) to
+  select; drag points / handles (mirrored, Alt = independent); click the
+  selected kerb's edge to insert a point; Delete = the point (≥ 3 kept)
+  or the kerb. Inspector: flat, stripes, the profile, curve handles,
+  delete.
 
 ### Start grid
 
@@ -361,8 +407,9 @@ or by appending to named layer containers). The canvas layer sits at
 
 Load a reference image (satellite shot, hand-drawn track map, photo of a
 real track) into the editor as a background layer. Trace anchors on top of
-it. Shell-level feature — persists across tab switches so Layout tab
-sees the same reference as Track tab.
+it. Shell-level feature — persists across tab switches. Drawn on the
+Track tab and the Outline tab (placing kerbs on the real ones); its
+controls and dragging stay on the Track tab.
 
 ### Image storage
 
