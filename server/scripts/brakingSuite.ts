@@ -82,10 +82,11 @@ const lockOf = (car: any): number => car.brakeLock();
 // rental 0.8 / 1.35 g (estimates; braking 0.8 = rear-only ~0.55–0.6 g + the
 // front tyres' cornering drag, up to ~0.2 g with the wheels turned — the
 // baseline reaches 0.75 g sustained braking while steering, GS-EDGE).
-// 270cc since gripG 1.45 (2026-12-09, Robin): cornering gripG + 0.2 = 1.65 g (as
-// 1.35 was for gripG 1.15), braking 0.9 g (rear-only ceiling ~0.63 g at 1.45 +
-// ~0.2 g front drag + margin).
-const GS_LIMITS: Record<KartName, [number, number]> = { HyrkartCentralen: [0.8, 1.35], Hyrkart270cc: [0.9, 1.65], Racingkart125cc: [1.1, 1.8], Hyrkart390cc: [0.9, 1.65] }; // 390cc: as the 270cc (same tyres, gripG)
+// 270cc / 390cc (rule: Robin 2026-12-09; values follow gripG, 1.55 since
+// 2026-12-11): cornering gripG + 0.2 = 1.75 g (as 1.35 was for gripG 1.15),
+// braking 0.93 g (rear-only ceiling μ·rearShare / (1 + μ·h/L) ≈ 0.66 g at
+// 1.55 + ~0.2 g front drag + margin 0.07; 1.45 gave 0.9 / 1.65).
+const GS_LIMITS: Record<KartName, [number, number]> = { HyrkartCentralen: [0.8, 1.35], Hyrkart270cc: [0.93, 1.75], Racingkart125cc: [1.1, 1.8], Hyrkart390cc: [0.93, 1.75] }; // 390cc: as the 270cc (same tyres, gripG)
 const GS_MIX_MARGIN = 0.1; // baseline KB-bend (full lock + brake, front ploughs): brk 0.78 + lat 0.59 g = ellipse 1.06, total 0.97 g < gripG 1.15
 const SUSTAIN = 12;
 let alarmCtx: { kart: KartName; id: string; side: 'old' | 'new' } | undefined;

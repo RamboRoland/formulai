@@ -3,11 +3,12 @@ import type { Track } from "../tracks/Track"
 import type { ControlsState } from "../types";
 import { fromMetersToPixels } from "../helper";
 import { G } from "./physics/constants";
+import { clutchStep, startEngine } from "./physics/clutch";
 import { axleDrive, drivePush, fullPull, governed, liftOffForce, type DriveValues } from "./physics/drivetrain";
 import { airDrag } from "./physics/resistance";
 import { brakeTorque, type BrakeValues } from "./physics/brakes";
 import { axleSlip, peakGrip, slipSpeed, tmeasy, wheelSlip } from "./physics/tyre";
-import { isLocked, outerBrakeMoment, rearAxleMoment, reverseBrake, slipRatio, spinStep, spoolForce } from "./physics/rearAxle";
+import { axleInertia, isLocked, outerBrakeMoment, rearAxleMoment, reverseBrake, slipRatio, spinStep, spoolForce } from "./physics/rearAxle";
 import { axleLoads, innerRearLift, jackingTransfer, lag, TRANSFER_SECONDS } from "./physics/loads";
 import { kartConstants } from "./physics/kartConstants";
 import { frontWheels, steeringWheel, wheelAngleFrom } from "./physics/steering";
@@ -161,6 +162,11 @@ export abstract class Car {
     // whether it is live (false → set to rolling when the slide starts).
     public wheelSpin = 0;
     private wheelSpinStarted = false;
+    // The engine's own spin (rad/s at the crankshaft) and whether the
+    // centrifugal clutch holds it to the axle (drive.clutch karts only;
+    // physics/clutch; set when the slide starts).
+    public engineSpin = 0;
+    public clutchLocked = true;
     // The rear axle's slip ratio κ, last substep (− = braking, −1 = locked;
     // slide, 0 with steer).
     public slipRatio = 0;
@@ -336,7 +342,10 @@ export abstract class Car {
         const frontWheelAngles = frontWheels(delta, L, slip.frontTrackMeters);
         const dt = deltaTimeSeconds / SLIP_SUBSTEPS;
         const body: Body = { vx: this.speed / 3.6, vy: this.lateralSpeed, r: this.yawRate, angle: this.angle * Math.PI / 180 };
-        if (!this.wheelSpinStarted) { this.wheelSpin = Math.max(0, body.vx) / wheelRadius; this.wheelSpinStarted = true; }
+        if (!this.wheelSpinStarted) {
+            this.wheelSpin = Math.max(0, body.vx) / wheelRadius; this.wheelSpinStarted = true;
+            if (drive.clutch) startEngine(this, drive, drive.clutch);
+        }
         for (let i = 0; i < SLIP_SUBSTEPS; i++) {
             const { front: loadFront, rear: loadRear } = axleLoads(staticFront, staticRear, m, this.longAccel, slip.cgHeightMeters, L);
             this.loadShareFront = loadFront / staticFront;
@@ -401,7 +410,11 @@ export abstract class Car {
             // now, as a force at the tyre.
             const discTorque = brakeTorque(brake, constants.brakeClampForce, this.brakes, this.wheelSpin);
             const brakingForce = discTorque / wheelRadius + liftOffForce(drive, wheelSpeed, gas, m);
-            this.wheelSpin = spinStep(this.wheelSpin, dt, driveForce, brakingForce, Fx, longitudinalStiffness, body.vx, (longitudinalAccel + body.vy * body.r) * dt, wheelRadius);
+            // A kart with a centrifugal clutch: its engine spins on its own
+            // (physics/clutch); without: the drive straight on the axle.
+            const dvx = (longitudinalAccel + body.vy * body.r) * dt;
+            if (drive.clutch) clutchStep(this, drive, drive.clutch, gas, wheelSpeed >= this.maxSpeed / 3.6, dt, brakingForce, Fx, longitudinalStiffness, body.vx, dvx, wheelRadius);
+            else this.wheelSpin = spinStep(this.wheelSpin, dt, driveForce, brakingForce, Fx, longitudinalStiffness, body.vx, dvx, wheelRadius, axleInertia(drive));
             this.slipRatio = kappa;
             this.rearLocked = isLocked(kappa, body.vx);
             const innerLoadMoved = 1 - this.rearLift;

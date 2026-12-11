@@ -19,7 +19,7 @@ export class Hyrkart390cc extends Car {
     public widthM = 1.35;
     public brakes: BrakeValues = { ...SODI_RENTAL_BRAKES }; // rear disc brake, the rental values (estimates: sodiRentalBrakes.ts)
     public maxSpeed = 90; // km/h, the venue's figure
-    public gripG = 1.45; // as Hyrkart270cc (Torslanda-verified); Genk runs "slicks provided by the organisation" — check against Genk's laps
+    public gripG = 1.55; // as Hyrkart270cc (one grip for both, 2026-12-11): Genk bot 69.97 s at pace 0.98 vs the fastest amateur laps 69.98–70.35 s (Genk runs "slicks provided by the organisation")
     public steeringLock = 90; // degrees per side (steering wheel)
     public override steeringRate = 360; // °/s on the wheel: 0 → full lock in 0.25 s
     public override antiGasBrake = true; // Sodi RT10: "Anti gas brake system" (sodikart.com)
@@ -38,7 +38,7 @@ export class Hyrkart390cc extends Car {
         rearTrackMeters: 1.175, // as Hyrkart270cc (not published)
         axleStiffness: 10,
         frontTrackMeters: 1.05, // as Hyrkart270cc (not published)
-        jacking: 0.5,          // as Hyrkart270cc
+        jacking: 0.25,         // as Hyrkart270cc: from the front end's geometry + frame twist (kart-parts.md, inner-rear part: 0.19–0.34 with caster 14°, a racing frame 120 N·m/°, Mikler / fastest-lap tyre stiffness); was 0.5, tuned against the braking-spin tests with the old engine + gripG 1.45 — at gripG 1.55 that lifted the inner rear too hard: clean turn-ins spun (2026-12-11)
         liftSeconds: 0.15,
         cgHeightMeters: 0.25,  // as Hyrkart270cc (estimate)
         loadSensitivity: -0.1,  // as Hyrkart270cc (estimate)
@@ -61,8 +61,10 @@ export class Hyrkart390cc extends Car {
         wheelRadiusMeters: WHEEL_RADIUS_METERS,
         dragArea: 0.55,          // as Hyrkart270cc (upright driver, bumpers)
         rollingResistance: 0.02, // as Hyrkart270cc
-        liftOffG: 0,             // centrifugal clutch: freewheels off the gas (estimate)
+        liftOffG: 0,             // no extra: the engine's own drag comes through the clutch (clutch.frictionNm) while it is locked
         liftOffFromKmh: 0,
+        clutch: { engageRpm: 1800, lockRpm: 2200, idleRpm: 1400, frictionNm: 3.5 }, // as Hyrkart270cc (estimate: Sodi says "dry centrifugal clutch", no rpm; Honda's 2:1 clutch numbers); friction ~1.2 bar × 389 cc / 4π. Top end: Honda's curve + 8.7 kW — Genk's GPS reads 84 km/h at the end of the straight (the 270cc-shaped fall-off capped it at 81.5)
+        engineInertia: 0.03,     // kg·m² at the crankshaft: estimate, the GX390's bigger flywheel (270cc 0.02)
     };
 
     constructor(track: Track) {
