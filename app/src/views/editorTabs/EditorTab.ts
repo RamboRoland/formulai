@@ -1,4 +1,4 @@
-import { createLayout, type GridSettings, type Kerb, type Layout, type OutlineRing, type TrackPath } from '~/tracks/types';
+import { createLayout, type GridSettings, type Kerb, type Layout, type TrackArea, type OutlineRing, type TrackPath } from '~/tracks/types';
 
 // Five absolutely-positioned overlay regions floating ON TOP of the editor
 // canvas. The shell owns the DOM nodes; each tab appends/removes its own
@@ -32,6 +32,8 @@ export type VectorTrackState = {
     grid: GridSettings;
     // Kerbs (Outline tab, KerbEditor): closed areas over the edge, per track.
     kerbs: Kerb[];
+    // Extra asphalt areas (Track tab, AreaEditor): shape the outline only.
+    areas: TrackArea[];
 };
 
 let pathSeq = 0;
@@ -48,7 +50,7 @@ export const createTrackState = (): VectorTrackState => {
     return {
         paths: [loop], activePathId: loop.id,
         layouts: [first], activeLayoutId: first.id,
-        outline: null, outlinePathsKey: null, grid: {}, kerbs: [],
+        outline: null, outlinePathsKey: null, grid: {}, kerbs: [], areas: [],
     };
 };
 

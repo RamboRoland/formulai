@@ -105,6 +105,16 @@ export type Kerb = {
     secondAngleDeg?: number;   // then the steeper part, up to heightM (°)
 };
 
+// An extra asphalt area (.claude/tasks/kerbs.md "Track areas"): a CLOSED
+// bezier area drawn on the Track tab beside the main line, for a shape the
+// paths can't make (a widening, a bulge, a run-off). It only shapes the
+// OUTLINE — merged into it ("Add to outline") and included by Generate —
+// and must touch the track (an area that would be a separate piece is
+// refused). The game reads the outline, never the areas.
+export type TrackArea = {
+    nodes: OutlineNode[];      // ≥ 3; closed
+};
+
 // A kerb's profile when not set (estimates: typical karting apex kerbs).
 export const KERB_DEFAULTS = { heightM: 0.05, firstAngleDeg: 8, firstWidthM: 0.2, secondAngleDeg: 25 } as const;
 
@@ -159,6 +169,9 @@ export type TrackJSON = {
         // Kerbs: closed areas over the track edge, shared by every layout
         // (see Kerb). Omitted = none.
         kerbs?: Kerb[];
+        // Extra asphalt areas (see TrackArea): shape the outline only.
+        // Omitted = none.
+        areas?: TrackArea[];
     };
     // ≥ 1. Each layout is one sector line setup (start/finish, lap times,
     // direction). Loop vs one-way is derived per layout, never stored.

@@ -54,6 +54,18 @@ export function fitClosedRing(ring: Pt[], tolerance: number): Cubic[] {
     return out;
 }
 
+// Fit cubic beziers to an OPEN polyline (first → last) within `tolerance`
+// px, leaving the start along tStart and arriving along tEnd (Schneider's
+// convention: tEnd points backward from the end). Used to refit one
+// changed stretch of an outline ring (outlineMerge).
+export function fitOpenRun(points: Pt[], tolerance: number, tStart: Pt, tEnd: Pt): Cubic[] {
+    const pts = dedupe(points);
+    if (pts.length < 2) return [];
+    const out: Cubic[] = [];
+    fitCubic(pts, 0, pts.length - 1, normalize(tStart), normalize(tEnd), tolerance, out);
+    return out;
+}
+
 // Best single cubic through `points` (first → last) whose handles leave
 // the ends along the given directions (tHat1 forward from the start, tHat2
 // backward from the end — Schneider's convention); only the handle lengths

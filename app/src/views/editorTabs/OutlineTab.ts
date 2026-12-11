@@ -7,7 +7,8 @@ import { ringToCubics } from '~/tracks/vector/outlineShape';
 import { Vector } from '~/components/Vector';
 import { fitCubicWithTangents } from '~/tracks/vector/fitCurves';
 import type { OutlineNode, OutlineRing } from '~/tracks/types';
-import { KerbEditor } from './KerbEditor';
+import { AreaEditor } from './AreaEditor';
+import { kerbKind } from './kerbKind';
 
 // Rendered marker radii in CSS pixels.
 const NODE_DOT_RADIUS_CSS = 4;
@@ -56,7 +57,7 @@ type DragKind =
 // opposite handle keeps its own length (generated nodes have unequal
 // handles; copying the length would bend the neighbouring curve).
 //
-// Kerbs are drawn here too (KerbEditor: "Add kerb", the "Kerbs" list, the
+// Kerbs are drawn here too (AreaEditor + kerbKind: "Add kerb", the "Kerbs" list, the
 // inspector), over the trace background; a click tries the selected kerb's
 // points first, then the outline's, then the kerbs' edges / areas, then the
 // outline curve.
@@ -77,12 +78,12 @@ export class OutlineTab implements EditorTab {
     private listEl: HTMLDivElement | null = null;
     private inspectorEl: HTMLDivElement | null = null;
 
-    private kerbs = new KerbEditor({
+    private kerbs = new AreaEditor({
         ctx: () => this.editorCtx,
         zoom: () => this.currentZoom(),
         changed: () => this.updateControls(),
-        selectedKerb: () => { this.selected = null; },
-    });
+        selectedArea: () => { this.selected = null; },
+    }, kerbKind);
 
     // Computed guide edge, cached per anchors snapshot (computing it takes
     // ~10–200 ms, far too slow to redo every frame).
@@ -311,7 +312,7 @@ export class OutlineTab implements EditorTab {
         }
         if (best.type !== 'none') {
             this.drag = best;
-            if (this.kerbs.kerb) this.kerbs.select(null);
+            if (this.kerbs.area) this.kerbs.select(null);
             return true;
         }
 
@@ -334,7 +335,7 @@ export class OutlineTab implements EditorTab {
 
         // Empty space: deselect.
         this.selected = null;
-        if (this.kerbs.kerb) this.kerbs.select(null);
+        if (this.kerbs.area) this.kerbs.select(null);
         return true;
     }
 
@@ -554,11 +555,11 @@ export class OutlineTab implements EditorTab {
     // (Re)compute the cached guide edge if the paths changed.
     private ensureGuide(): void {
         if (!this.editorCtx) return;
-        const paths = this.editorCtx.trackState.paths;
-        const key = pathsKey(paths);
+        const { paths, areas } = this.editorCtx.trackState;
+        const key = pathsKey(paths) + JSON.stringify(areas);
         if (key === this.guideKey) return;
         this.guideKey = key;
-        this.guideRings = computeSmoothOutline(paths);
+        this.guideRings = computeSmoothOutline(paths, areas);
     }
 
     private nodeAt(ref: NodeRef): OutlineNode | null {
@@ -604,8 +605,8 @@ export class OutlineTab implements EditorTab {
         const el = this.inspectorEl;
         if (!el) return;
         el.replaceChildren();
-        el.style.display = this.kerbs.kerb ? 'flex' : 'none';
-        if (this.kerbs.kerb) this.kerbs.fillInspector(el, panelButton);
+        el.style.display = this.kerbs.area ? 'flex' : 'none';
+        if (this.kerbs.area) this.kerbs.fillInspector(el, panelButton);
     }
 
     // --- Actions ---
@@ -616,7 +617,7 @@ export class OutlineTab implements EditorTab {
         if (!hasGeometry(state)) return;
         if (state.outline
             && !window.confirm('Replace the current outline? Any hand edits to it will be lost.')) return;
-        state.outline = generateOutline(state.paths);
+        state.outline = generateOutline(state.paths, state.areas);
         state.outlinePathsKey = pathsKey(state.paths);
         this.selected = null;
         this.updateControls();

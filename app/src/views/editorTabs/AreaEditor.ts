@@ -1,26 +1,23 @@
 import { Vector } from '~/components/Vector';
-import { KERB_DEFAULTS, type Kerb, type OutlineNode } from '~/tracks/types';
+import type { OutlineNode } from '~/tracks/types';
 import { flattenOutline, ringToCubics } from '~/tracks/vector/outlineShape';
-import { drawKerb, kerbShape } from '~/tracks/vector/kerbs';
 import { fromPixelsToMeters } from '~/helper';
-import type { EditorContext } from './EditorTab';
+import type { EditorContext, VectorTrackState } from './EditorTab';
 
 const NODE_DOT_RADIUS_CSS = 4;
 const HANDLE_DOT_RADIUS_CSS = 4;
 const NODE_HIT_RADIUS_CSS = 9;
 const HANDLE_HIT_RADIUS_CSS = 9;
 const CURVE_HIT_RADIUS_CSS = 7;
-// A placed / dragged point this close to another kerb's point lands exactly
-// on it (two kerbs that meet share their edge points).
+// A placed / dragged point this close to another area's point (or an
+// outline node) lands exactly on it (areas that meet share their points).
 const JOIN_RADIUS_CSS = 9;
 const DRAG_THRESHOLD_CSS = 4;
 // Two clicks this close (ms + CSS px) while drawing = double-click → finish.
 const DOUBLE_CLICK_MS = 350;
 const DOUBLE_CLICK_CSS = 6;
 const CURVE_SAMPLES = 24;
-const MIN_KERB_NODES = 3;
-// Kerbs drawn see-through in the editor, so the trace background shows.
-const EDITOR_KERB_ALPHA = 0.7;
+const MIN_NODES = 3;
 
 type Xy = { x: number; y: number };
 type Drag =
@@ -28,36 +25,51 @@ type Drag =
     | { type: 'in' | 'out'; index: number }
     | { type: 'none' };
 
-// What the editor needs from the Outline tab that hosts it.
-export type KerbHost = {
+type Item = { nodes: OutlineNode[] };
+
+// What the editor needs from the tab that hosts it.
+export type AreaHost = {
     ctx(): EditorContext | null;
     zoom(): number;
     // Something changed that the tab's list / inspector / hint shows.
     changed(): void;
-    // A kerb got selected → the host drops its outline node selection.
-    selectedKerb(): void;
+    // An area got selected → the host drops its own selection.
+    selectedArea(): void;
 };
 
-// The track's kerbs (per track, .claude/tasks/kerbs.md), edited on the
-// Outline tab over the trace background.
+// What kind of closed area this editor edits (kerbs on the Outline tab,
+// extra asphalt areas on the Track tab): where they live, how the
+// unselected ones look, the list row and the inspector's own controls.
+export type AreaKind<T extends Item> = {
+    noun: string;                                         // "Kerb", "Area"
+    items(state: VectorTrackState): T[];
+    create(): T;
+    draw(ctx: CanvasRenderingContext2D, item: T, zoom: number): void;
+    rowLabel(item: T, areaM2: number): string;
+    fillInspector(el: HTMLElement, item: T, changed: () => void, button: Button, state: VectorTrackState): void;
+};
+
+export type Button = (label: string, disabled: boolean, onClick: () => void) => HTMLButtonElement;
+
+// Closed bezier areas (kerbs, extra asphalt — .claude/tasks/kerbs.md),
+// drawn over the trace background.
 //
-// - "Add kerb": click the area's points around the kerb (grid snap like
-//   anchors, Shift = free; near another kerb's point = exactly on it, so two
-//   kerbs can meet). Enter, double-click or the button closes the area; Esc
-//   too (a kerb needs ≥ 3 points, fewer = cancelled).
-// - Select a kerb by clicking its edge or inside it (or its row in the
-//   list); its points and the selected point's handles appear. Drag points
+// - "Add …": click the area's points (grid snap like anchors, Shift = free;
+//   near another area's point or an outline node = exactly on it, so areas
+//   meet / sit on the edge). Enter, double-click or the button closes the
+//   area; Esc too (≥ 3 points, fewer = cancelled).
+// - Select one by clicking its edge or inside it (or its row in the list);
+//   its points and the selected point's handles appear. Drag points
 //   (handles follow) and handles (mirrored; Alt = independent, committed on
-//   release). Click the selected kerb's edge to insert a point. Delete
-//   removes the selected point (≥ 3 kept), or the whole kerb.
-// - Inspector: flat / raised, stripes across / along the edge, the raised
-//   profile (height, the two angles), curve handles, delete.
-export class KerbEditor {
+//   release). Click the selected area's edge to insert a point. Delete
+//   removes the selected point (≥ 3 kept), or the whole area.
+// - Inspector: the kind's own controls, curve handles, delete.
+export class AreaEditor<T extends Item> {
     public placing = false;
-    public kerb: Kerb | null = null;      // selected kerb
+    public area: T | null = null;         // the selected area
     public node: number | null = null;    // selected point on it
 
-    private drawing: Kerb | null = null;  // the kerb being drawn (in the list already)
+    private drawing: T | null = null;     // the area being drawn (in the list already)
     private hover: Xy | null = null;
     private lastClick = { time: 0, x: 0, y: 0 };
 
@@ -66,11 +78,11 @@ export class KerbEditor {
     private hasDragged = false;
     private altDuringDrag = false;
 
-    public constructor(private readonly host: KerbHost) {}
+    public constructor(private readonly host: AreaHost, private readonly kind: AreaKind<T>) {}
 
-    public kerbs(): Kerb[] {
+    public items(): T[] {
         const ctx = this.host.ctx();
-        return ctx ? ctx.trackState.kerbs : [];
+        return ctx ? this.kind.items(ctx.trackState) : [];
     }
 
     public setPlacing(on: boolean): void {
@@ -81,10 +93,10 @@ export class KerbEditor {
         this.host.changed();
     }
 
-    public select(kerb: Kerb | null, node: number | null = null): void {
-        this.kerb = kerb;
-        this.node = kerb ? node : null;
-        if (kerb) this.host.selectedKerb();
+    public select(item: T | null, node: number | null = null): void {
+        this.area = item;
+        this.node = item ? node : null;
+        if (item) this.host.selectedArea();
         this.host.changed();
     }
 
@@ -92,7 +104,7 @@ export class KerbEditor {
     public reset(): void {
         if (this.drawing) this.finishDrawing();
         this.placing = false;
-        this.kerb = null;
+        this.area = null;
         this.node = null;
         this.hover = null;
         this.drag = { type: 'none' };
@@ -101,23 +113,13 @@ export class KerbEditor {
     // --- Render ---
 
     public render(ctx: CanvasRenderingContext2D, zoom: number): void {
-        const editor = this.host.ctx();
-        if (!editor) return;
-        const edgeRings = editor.trackState.outline ? flattenOutline(editor.trackState.outline) : [];
-        for (const kerb of this.kerbs()) {
-            if (kerb === this.drawing || kerb.nodes.length < MIN_KERB_NODES) continue;
-            const ring = flattenOutline([kerb.nodes])[0];
-            drawKerb(ctx, kerbShape(kerb.nodes, ring, edgeRings, kerb.stripes ?? 'across'), EDITOR_KERB_ALPHA);
-            // Its edge, thin: raised = solid, flat = dashed.
-            ctx.save();
-            ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
-            ctx.lineWidth = 1 / zoom;
-            if (kerb.flat) ctx.setLineDash([4 / zoom, 3 / zoom]);
-            strokeRing(ctx, kerb.nodes, true);
-            ctx.restore();
+        if (!this.host.ctx()) return;
+        for (const item of this.items()) {
+            if (item === this.drawing || item.nodes.length < MIN_NODES) continue;
+            this.kind.draw(ctx, item, zoom);
         }
 
-        // The kerb being drawn: its points so far, on to the cursor.
+        // The item being drawn: its points so far, on to the cursor.
         if (this.placing) {
             const pts: Xy[] = [...(this.drawing?.nodes.map(n => n.pos) ?? []), ...(this.hover ? [this.hover] : [])];
             ctx.save();
@@ -134,7 +136,7 @@ export class KerbEditor {
             ctx.restore();
         }
 
-        const sel = this.kerb;
+        const sel = this.area;
         if (!sel) return;
         ctx.save();
         ctx.strokeStyle = '#ff8a1f';
@@ -180,7 +182,7 @@ export class KerbEditor {
     // --- Mouse / keys ---
 
     // While drawing: every click adds a point. Otherwise only the SELECTED
-    // kerb's handles and points are grabbed here (the host tries the outline
+    // item's handles and points are grabbed here (the host tries the outline
     // next, then `onMouseDownCurve`).
     public onMouseDown(e: MouseEvent): boolean {
         const ctx = this.host.ctx();
@@ -192,7 +194,7 @@ export class KerbEditor {
         this.mouseDownClient = { x: e.clientX, y: e.clientY };
         this.hasDragged = false;
         this.altDuringDrag = false;
-        const sel = this.kerb;
+        const sel = this.area;
         if (!sel) return false;
         const world = ctx.worldFromClient(e.clientX, e.clientY);
         const zoom = this.host.zoom();
@@ -215,21 +217,21 @@ export class KerbEditor {
         return true;
     }
 
-    // After the outline missed: a click on a kerb's edge or inside it
-    // selects it; on the selected kerb's edge it inserts a point there.
+    // After the outline missed: a click on a item's edge or inside it
+    // selects it; on the selected item's edge it inserts a point there.
     public onMouseDownCurve(e: MouseEvent): boolean {
         const ctx = this.host.ctx();
         if (e.button !== 0 || !ctx || this.placing) return false;
         const world = ctx.worldFromClient(e.clientX, e.clientY);
         const hit = this.hitTestCurve(world, this.host.zoom());
         if (hit) {
-            if (hit.kerb !== this.kerb) { this.select(hit.kerb); return true; }
-            const index = this.insertNode(hit.kerb, hit.side, hit.t);
-            this.select(hit.kerb, index);
+            if (hit.item !== this.area) { this.select(hit.item); return true; }
+            const index = this.insertNode(hit.item, hit.side, hit.t);
+            this.select(hit.item, index);
             this.drag = { type: 'node', index };
             return true;
         }
-        const inside = [...this.kerbs()].reverse().find(k => k.nodes.length >= MIN_KERB_NODES && insideRing(flattenOutline([k.nodes])[0], world));
+        const inside = [...this.items()].reverse().find(k => k.nodes.length >= MIN_NODES && insideRing(flattenOutline([k.nodes])[0], world));
         if (!inside) return false;
         this.select(inside);
         return true;
@@ -242,7 +244,7 @@ export class KerbEditor {
             this.hover = this.place(ctx.worldFromClient(e.clientX, e.clientY), null);
             return false;
         }
-        const sel = this.kerb;
+        const sel = this.area;
         if (this.drag.type === 'none' || !sel) return false;
         if (!this.hasDragged) {
             if (Math.hypot(e.clientX - this.mouseDownClient.x, e.clientY - this.mouseDownClient.y) < DRAG_THRESHOLD_CSS) return true;
@@ -281,9 +283,9 @@ export class KerbEditor {
     public onMouseUp(_e: MouseEvent): boolean {
         if (this.placing) return true;
         if (this.drag.type === 'none') return false;
-        if (!this.hasDragged && this.drag.type === 'node' && this.kerb) this.select(this.kerb, this.drag.index);
-        if (this.hasDragged && this.altDuringDrag && this.drag.type !== 'node' && this.kerb) {
-            const node = this.kerb.nodes[this.drag.index];
+        if (!this.hasDragged && this.drag.type === 'node' && this.area) this.select(this.area, this.drag.index);
+        if (this.hasDragged && this.altDuringDrag && this.drag.type !== 'node' && this.area) {
+            const node = this.area.nodes[this.drag.index];
             if (node) node.asymmetric = !node.asymmetric;
         }
         this.drag = { type: 'none' };
@@ -300,16 +302,16 @@ export class KerbEditor {
             this.setPlacing(false);
             return true;
         }
-        if (!this.kerb) return false;
+        if (!this.area) return false;
         if (e.key === 'Escape') {
-            if (this.node !== null) this.select(this.kerb);
+            if (this.node !== null) this.select(this.area);
             else this.select(null);
             return true;
         }
         if (e.key === 'Delete' || e.key === 'Backspace') {
             e.preventDefault();
-            if (this.node !== null && this.kerb.nodes.length > MIN_KERB_NODES) this.deleteNode();
-            else if (this.node === null) this.deleteKerb();
+            if (this.node !== null && this.area.nodes.length > MIN_NODES) this.deleteNode();
+            else if (this.node === null) this.deleteArea();
             return true;
         }
         return false;
@@ -317,17 +319,19 @@ export class KerbEditor {
 
     // --- Edits ---
 
-    // Where a placed / dragged point lands: on another kerb's point if one is
-    // within JOIN_RADIUS (kerbs that meet), else the grid snap.
-    private place(world: Xy, except: Kerb | null): Vector {
+    // Where a placed / dragged point lands: on another area's point or an
+    // outline node if one is within JOIN_RADIUS (areas that meet, an area on
+    // the edge), else the grid snap.
+    private place(world: Xy, except: T | null): Vector {
         const zoom = this.host.zoom();
         let best: Xy | null = null, bestD = JOIN_RADIUS_CSS / zoom;
-        for (const k of this.kerbs()) {
-            if (k === except || k === this.drawing) continue;
-            for (const n of k.nodes) {
-                const d = dist(n.pos, world);
-                if (d <= bestD) { bestD = d; best = n.pos; }
-            }
+        const targets = [
+            ...this.items().filter(k => k !== except && k !== this.drawing).flatMap(k => k.nodes),
+            ...(this.host.ctx()?.trackState.outline ?? []).flat(),
+        ];
+        for (const n of targets) {
+            const d = dist(n.pos, world);
+            if (d <= bestD) { bestD = d; best = n.pos; }
         }
         if (best) return new Vector(best.x, best.y);
         const s = this.host.ctx()!.snapPoint(world.x, world.y);
@@ -346,48 +350,48 @@ export class KerbEditor {
         }
         const p = this.place(ctx.worldFromClient(e.clientX, e.clientY), null);
         if (!this.drawing) {
-            this.drawing = { nodes: [] };
-            this.kerbs().push(this.drawing);
+            this.drawing = this.kind.create();
+            this.items().push(this.drawing);
         }
         this.drawing.nodes.push({ pos: p });
         this.host.changed();
     }
 
-    // Keep the kerb being drawn if it has ≥ 3 points, else drop it.
+    // Keep the item being drawn if it has ≥ 3 points, else drop it.
     private finishDrawing(): void {
         const k = this.drawing;
         this.drawing = null;
         if (!k) return;
-        if (k.nodes.length < MIN_KERB_NODES) {
-            const kerbs = this.kerbs();
-            const i = kerbs.indexOf(k);
-            if (i >= 0) kerbs.splice(i, 1);
+        if (k.nodes.length < MIN_NODES) {
+            const list = this.items();
+            const i = list.indexOf(k);
+            if (i >= 0) list.splice(i, 1);
             return;
         }
-        this.kerb = k;
+        this.area = k;
         this.node = null;
-        this.host.selectedKerb();
+        this.host.selectedArea();
     }
 
-    public deleteKerb(kerb: Kerb | null = this.kerb): void {
-        if (!kerb) return;
-        const kerbs = this.kerbs();
-        const i = kerbs.indexOf(kerb);
-        if (i >= 0) kerbs.splice(i, 1);
-        if (kerb === this.kerb) this.select(null);
+    public deleteArea(item: T | null = this.area): void {
+        if (!item) return;
+        const list = this.items();
+        const i = list.indexOf(item);
+        if (i >= 0) list.splice(i, 1);
+        if (item === this.area) this.select(null);
         else this.host.changed();
     }
 
     private deleteNode(): void {
-        if (!this.kerb || this.node === null || this.kerb.nodes.length <= MIN_KERB_NODES) return;
-        this.kerb.nodes.splice(this.node, 1);
-        this.select(this.kerb);
+        if (!this.area || this.node === null || this.area.nodes.length <= MIN_NODES) return;
+        this.area.nodes.splice(this.node, 1);
+        this.select(this.area);
     }
 
     // Curve handles on the selected point: along the line from its previous
     // to its next point (closed: they wrap), a third of the way to each.
     private addHandles(): void {
-        const k = this.kerb;
+        const k = this.area;
         if (!k || this.node === null) return;
         const len = k.nodes.length, i = this.node, n = k.nodes[i];
         const prev = k.nodes[(i - 1 + len) % len], next = k.nodes[(i + 1) % len];
@@ -402,7 +406,7 @@ export class KerbEditor {
     }
 
     private removeHandles(): void {
-        const n = this.kerb && this.node !== null ? this.kerb.nodes[this.node] : null;
+        const n = this.area && this.node !== null ? this.area.nodes[this.node] : null;
         if (!n) return;
         n.in = undefined;
         n.out = undefined;
@@ -412,8 +416,8 @@ export class KerbEditor {
 
     // Split side `side` (point side → side+1, wrapping) at t (de Casteljau),
     // shape unchanged. Returns the new point's index.
-    private insertNode(kerb: Kerb, side: number, t: number): number {
-        const a = kerb.nodes[side], b = kerb.nodes[(side + 1) % kerb.nodes.length];
+    private insertNode(item: T, side: number, t: number): number {
+        const a = item.nodes[side], b = item.nodes[(side + 1) % item.nodes.length];
         const lerp = (p: Xy, q: Xy, u: number) => new Vector(p.x + (q.x - p.x) * u, p.y + (q.y - p.y) * u);
         let node: OutlineNode;
         if (!a.out && !b.in) {
@@ -426,19 +430,19 @@ export class KerbEditor {
             b.in = q2;
             node = { pos: lerp(r0, r1, t), in: r0, out: r1 };
         }
-        kerb.nodes.splice(side + 1, 0, node);
+        item.nodes.splice(side + 1, 0, node);
         return side + 1;
     }
 
-    // Closest point on any kerb's edge (closed) within the hit radius; the
-    // selected kerb first, so its edge wins where kerbs meet.
-    private hitTestCurve(world: Xy, zoom: number): { kerb: Kerb; side: number; t: number } | null {
-        let best: { kerb: Kerb; side: number; t: number } | null = null;
+    // Closest point on any item's edge (closed) within the hit radius; the
+    // selected item first, so its edge wins where areas meet.
+    private hitTestCurve(world: Xy, zoom: number): { item: T; side: number; t: number } | null {
+        let best: { item: T; side: number; t: number } | null = null;
         let bestD = CURVE_HIT_RADIUS_CSS / zoom;
-        const order = this.kerb ? [this.kerb, ...this.kerbs().filter(k => k !== this.kerb)] : this.kerbs();
-        for (const kerb of order) {
-            if (kerb.nodes.length < MIN_KERB_NODES) continue;
-            ringToCubics(kerb.nodes).forEach((c, s) => {
+        const order = this.area ? [this.area, ...this.items().filter(k => k !== this.area)] : this.items();
+        for (const item of order) {
+            if (item.nodes.length < MIN_NODES) continue;
+            ringToCubics(item.nodes).forEach((c, s) => {
                 let bt = 0, bd = Infinity;
                 for (let k = 0; k <= CURVE_SAMPLES; k++) {
                     const d = dist(bezierAt(c, k / CURVE_SAMPLES), world);
@@ -451,8 +455,8 @@ export class KerbEditor {
                 }
                 const t = (lo + hi) / 2;
                 const d = dist(bezierAt(c, t), world);
-                // Strictly closer: the selected kerb (first) keeps ties.
-                if (d < bestD && t > 1e-3 && t < 1 - 1e-3) { bestD = d; best = { kerb, side: s, t }; }
+                // Strictly closer: the selected item (first) keeps ties.
+                if (d < bestD && t > 1e-3 && t < 1 - 1e-3) { bestD = d; best = { item, side: s, t }; }
             });
         }
         return best;
@@ -460,21 +464,21 @@ export class KerbEditor {
 
     // --- Panels ---
 
-    // "Kerbs (n)" for the host's bottom-left list.
+    // "<Noun>s (n)" for the host's bottom-left list.
     public listSection(): HTMLElement {
-        const kerbs = this.kerbs().filter(k => k !== this.drawing);
+        const items = this.items().filter(k => k !== this.drawing);
         const section = document.createElement('div');
         const header = document.createElement('div');
-        header.textContent = `Kerbs (${kerbs.length})`;
+        header.textContent = `${this.kind.noun}s (${items.length})`;
         Object.assign(header.style, { padding: '8px 10px', fontWeight: 'bold' });
         section.appendChild(header);
-        kerbs.forEach((k, i) => {
+        items.forEach((k, i) => {
             const row = document.createElement('div');
-            row.textContent = `Kerb ${i + 1} · ${k.flat ? 'flat' : 'raised'} · ${k.stripes === 'along' ? 'along' : 'across'} · ${areaM2(k).toFixed(1)} m²`;
+            row.textContent = `${this.kind.noun} ${i + 1} · ${this.kind.rowLabel(k, areaM2(k))}`;
             Object.assign(row.style, {
                 padding: '6px 10px',
                 cursor: 'pointer',
-                backgroundColor: k === this.kerb ? 'rgba(255, 207, 51, 0.25)' : 'transparent',
+                backgroundColor: k === this.area ? 'rgba(255, 207, 51, 0.25)' : 'transparent',
             });
             row.addEventListener('click', () => this.select(k));
             section.appendChild(row);
@@ -482,55 +486,40 @@ export class KerbEditor {
         return section;
     }
 
-    // Inspector content for the selected kerb.
-    public fillInspector(el: HTMLElement, button: (label: string, disabled: boolean, onClick: () => void) => HTMLButtonElement): void {
-        const k = this.kerb;
-        if (!k) return;
+    // Inspector content for the selected area.
+    public fillInspector(el: HTMLElement, button: Button): void {
+        const k = this.area, ctx = this.host.ctx();
+        if (!k || !ctx) return;
         const title = document.createElement('div');
-        title.textContent = `Kerb ${this.kerbs().indexOf(k) + 1}`;
+        title.textContent = `${this.kind.noun} ${this.items().indexOf(k) + 1}`;
         Object.assign(title.style, { fontWeight: 'bold', fontSize: '13px', marginBottom: '2px' });
         el.appendChild(title);
         const info = document.createElement('div');
         info.textContent = `${areaM2(k).toFixed(1)} m² · ${k.nodes.length} points`;
         info.style.opacity = '0.7';
         el.appendChild(info);
-
-        // Flat (painted at track level) or raised (the profile below).
-        el.appendChild(checkbox('Flat (no rise)', !!k.flat, on => { if (on) k.flat = true; else delete k.flat; this.host.changed(); }));
-        // Stripes across the edge (apex kerbs) or along it (wide run-off kerbs).
-        el.appendChild(select('Stripes', [['across', 'Across the edge'], ['along', 'Along the edge']], k.stripes ?? 'across',
-            v => { if (v === 'along') k.stripes = 'along'; else delete k.stripes; this.host.changed(); }));
-        if (!k.flat) {
-            const sub = document.createElement('div');
-            sub.textContent = 'Profile (from where it leaves the asphalt):';
-            Object.assign(sub.style, { opacity: '0.7', marginTop: '4px' });
-            el.appendChild(sub);
-            el.appendChild(numberInput('Height (cm)', (k.heightM ?? KERB_DEFAULTS.heightM) * 100, 0.5, v => { k.heightM = v / 100; this.host.changed(); }));
-            el.appendChild(numberInput('First angle (°)', k.firstAngleDeg ?? KERB_DEFAULTS.firstAngleDeg, 1, v => { k.firstAngleDeg = Math.min(89, v); this.host.changed(); }));
-            el.appendChild(numberInput('… over (cm)', (k.firstWidthM ?? KERB_DEFAULTS.firstWidthM) * 100, 1, v => { k.firstWidthM = v / 100; this.host.changed(); }));
-            el.appendChild(numberInput('Then (°)', k.secondAngleDeg ?? KERB_DEFAULTS.secondAngleDeg, 1, v => { k.secondAngleDeg = Math.min(89, v); this.host.changed(); }));
-        }
+        this.kind.fillInspector(el, k, () => this.host.changed(), button, ctx.trackState);
 
         const n = this.node !== null ? k.nodes[this.node] : null;
         if (n) {
             const curved = !!(n.in || n.out);
             el.appendChild(button(curved ? 'Remove curve handles' : 'Add curve handles', false,
                 () => (curved ? this.removeHandles() : this.addHandles())));
-            el.appendChild(button('Delete point', k.nodes.length <= MIN_KERB_NODES, () => this.deleteNode()));
+            el.appendChild(button('Delete point', k.nodes.length <= MIN_NODES, () => this.deleteNode()));
         } else {
             const hint = document.createElement('div');
             hint.textContent = 'Click a point to edit it; click the edge to add one.';
             hint.style.opacity = '0.7';
             el.appendChild(hint);
         }
-        const del = button('Delete kerb', false, () => this.deleteKerb());
+        const del = button(`Delete ${this.kind.noun.toLowerCase()}`, false, () => this.deleteArea());
         del.style.backgroundColor = '#8a2a2a';
         el.appendChild(del);
     }
 }
 
 // A labelled control row for the inspector.
-function row(label: string, control: HTMLElement): HTMLElement {
+export function row(label: string, control: HTMLElement): HTMLElement {
     const r = document.createElement('label');
     Object.assign(r.style, { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px' });
     const span = document.createElement('span');
@@ -539,7 +528,7 @@ function row(label: string, control: HTMLElement): HTMLElement {
     return r;
 }
 
-function checkbox(label: string, checked: boolean, onChange: (on: boolean) => void): HTMLElement {
+export function checkbox(label: string, checked: boolean, onChange: (on: boolean) => void): HTMLElement {
     const input = document.createElement('input');
     input.type = 'checkbox';
     input.checked = checked;
@@ -547,7 +536,7 @@ function checkbox(label: string, checked: boolean, onChange: (on: boolean) => vo
     return row(label, input);
 }
 
-function select(label: string, options: [string, string][], value: string, onChange: (v: string) => void): HTMLElement {
+export function select(label: string, options: [string, string][], value: string, onChange: (v: string) => void): HTMLElement {
     const sel = document.createElement('select');
     for (const [v, text] of options) {
         const o = document.createElement('option');
@@ -561,7 +550,7 @@ function select(label: string, options: [string, string][], value: string, onCha
 }
 
 // A number > 0 (anything else is ignored), applied on change.
-function numberInput(label: string, value: number, step: number, onChange: (v: number) => void): HTMLElement {
+export function numberInput(label: string, value: number, step: number, onChange: (v: number) => void): HTMLElement {
     const input = document.createElement('input');
     input.type = 'number';
     input.step = String(step);
@@ -575,9 +564,9 @@ function numberInput(label: string, value: number, step: number, onChange: (v: n
     return row(label, input);
 }
 
-// The kerb's area (m², shoelace over its flattened edge).
-function areaM2(k: Kerb): number {
-    if (k.nodes.length < MIN_KERB_NODES) return 0;
+// The item's area (m², shoelace over its flattened edge).
+function areaM2(k: Item): number {
+    if (k.nodes.length < MIN_NODES) return 0;
     const ring = flattenOutline([k.nodes])[0];
     let a = 0;
     for (let i = 0; i < ring.length; i++) {
@@ -587,7 +576,7 @@ function areaM2(k: Kerb): number {
     return fromPixelsToMeters(fromPixelsToMeters(Math.abs(a) / 2));
 }
 
-function strokeRing(ctx: CanvasRenderingContext2D, nodes: OutlineNode[], closed: boolean): void {
+export function strokeRing(ctx: CanvasRenderingContext2D, nodes: OutlineNode[], closed: boolean): void {
     const cubics = ringToCubics(nodes);
     if (cubics.length === 0) return;
     ctx.beginPath();

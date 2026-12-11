@@ -104,6 +104,7 @@ export class TrackEditorView implements View {
             layouts: this.trackState.layouts,
             outline: this.trackState.outline ?? undefined,
             kerbs: this.trackState.kerbs,
+            areas: this.trackState.areas,
             grid: this.trackState.grid,
             editorBackground: this.background ?? undefined,
         }),
@@ -588,6 +589,7 @@ export class TrackEditorView implements View {
                 outlinePathsKey: data.outline ? pathsKey(data.paths) : null,
                 grid: { ...data.grid },
                 kerbs: data.kerbs ?? [],
+                areas: data.areas ?? [],
             }
             : createTrackState();
 

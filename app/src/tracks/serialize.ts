@@ -1,5 +1,5 @@
 import { Vector } from '~/components/Vector';
-import { mainPath, type Anchor, type SectorLine, type GridSettings, type Kerb, type Layout, type MainSectorLine, type OutlineNode, type OutlineRing, type TrackJSON, type TrackPath, type TyreWall } from './types';
+import { mainPath, type Anchor, type SectorLine, type GridSettings, type Kerb, type TrackArea, type Layout, type MainSectorLine, type OutlineNode, type OutlineRing, type TrackJSON, type TrackPath, type TyreWall } from './types';
 import { normalizeLapOrder, normalizeStartFinish } from './vector/layout';
 import { GRID_MIN_SLOTS } from './vector/grid';
 
@@ -15,6 +15,7 @@ export type TrackData = {
     layouts: Layout[];
     outline?: OutlineRing[];
     kerbs?: Kerb[];
+    areas?: TrackArea[];
     grid?: GridSettings;
     editorBackground?: EditorBackground;
 };
@@ -81,6 +82,9 @@ export function serializeTrack(data: TrackData): TrackJSON {
     // A kerb still being drawn (< 3 points) isn't an area yet.
     const kerbs = (data.kerbs ?? []).filter(k => k.nodes.length >= 3);
     if (kerbs.length > 0) json.vector.kerbs = kerbs.map(writeKerb);
+    // An area still being drawn (< 3 points) isn't an area yet.
+    const areas = (data.areas ?? []).filter(a => a.nodes.length >= 3);
+    if (areas.length > 0) json.vector.areas = areas.map(a => ({ nodes: a.nodes.map(writeNode) }));
     if (data.grid && Object.keys(data.grid).length > 0) json.grid = { ...data.grid };
     if (data.editorBackground) json.editorBackground = { ...data.editorBackground };
     return json;
@@ -201,6 +205,15 @@ export function deserializeTrack(raw: unknown): TrackData {
         kerbs = j.vector.kerbs.map((k: Partial<Kerb> | null, i) => readKerb(k, `Kerb ${i + 1}`));
     }
 
+    let areas: TrackArea[] | undefined;
+    if (j.vector.areas !== undefined) {
+        if (!Array.isArray(j.vector.areas)) throw new Error('"vector.areas" must be a list.');
+        areas = j.vector.areas.map((a: Partial<TrackArea> | null, i) => {
+            if (!a || !Array.isArray(a.nodes) || a.nodes.length < 3) throw new Error(`Area ${i + 1} needs at least 3 nodes.`);
+            return { nodes: a.nodes.map((n, m) => readNode(n, `Area ${i + 1}, node ${m + 1}`)) };
+        });
+    }
+
     let grid: GridSettings | undefined;
     if (j.grid !== undefined) {
         if (!j.grid || typeof j.grid !== 'object') throw new Error('"grid" must be an object.');
@@ -224,6 +237,7 @@ export function deserializeTrack(raw: unknown): TrackData {
         layouts,
         outline,
         kerbs,
+        areas,
         grid,
         editorBackground: j.editorBackground ? { ...j.editorBackground } : undefined,
     };
