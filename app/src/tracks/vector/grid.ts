@@ -18,6 +18,12 @@ import { pathLength, pointAt } from './route';
 export const GRID_MIN_SLOTS = 2;
 // Painted line width (m). Lines sit INSIDE the box: its size is the outside.
 export const GRID_PAINT_M = 0.1;
+// The white track edge line's width (m), inside the asphalt: the CIK-FIA
+// karting maximum (Circuit Regulations 2025 Part I, 7.2: edges "delimited
+// by the required white or yellow lines, in compliance with the road
+// standards valid in the country of the circuit but with a maximum width of
+// 120 mm"; Robin 2026-12-11 "the standard FIA has, for go-karts").
+export const EDGE_PAINT_M = 0.12;
 // Go-kart track defaults, metres.
 export const GRID_DEFAULTS: Required<GridSettings> = {
     gapM: 1,

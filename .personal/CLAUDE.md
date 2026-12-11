@@ -848,7 +848,7 @@ its own copy in `app/src/tracks/vector/grid.ts`):
   per progress): players shuffled, `car.gridSlot = i % boxes` (more cars →
   round again from pole). A mid-race join → the lowest free box on its
   stage. Restart keeps the box.
-- Paint: 10 cm (`GRID_PAINT_M`) INSIDE the box and inside the track edge.
+- Paint: 10 cm (`GRID_PAINT_M`) INSIDE the box; the track edge line 12 cm (`EDGE_PAINT_M`, the CIK-FIA karting maximum, Circuit Regulations Part I 7.2; 2026-12-11) inside the asphalt (connected kerbs cover it).
 
 ## Rendering (App)
 
