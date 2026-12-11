@@ -311,7 +311,10 @@ can't make — easier to add an extra curve beside it").
 - **Shape**: a CLOSED bezier area on the Track tab ("Add area", the
   "Areas" list, its inspector) — the same editor as kerbs
   (`editorTabs/AreaEditor.ts` + `trackAreaKind.ts`); points snap onto
-  other areas' points and outline nodes; hold Alt = onto the track edge.
+  other areas' points; hold Alt = onto the ROAD edge the Track tab shows
+  (`computeSmoothOutline` of the roads, `AreaKind.edge`; 2026-12-11) —
+  not the stored outline, which may be stale or missing (kerbs keep
+  snapping to the stored outline: their edge is the game's).
 - **Into the outline**: "Add to outline" (`vector/outlineMerge.ts`) joins
   the outline and the area (Clipper union) and refits ONLY the changed
   stretch — every outline side still on the new edge is kept exactly (hand
