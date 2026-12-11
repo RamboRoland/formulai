@@ -1,6 +1,7 @@
 import { Vector } from '~/components/Vector';
 import type { OutlineNode } from '~/tracks/types';
 import { flattenOutline, ringToCubics } from '~/tracks/vector/outlineShape';
+import { followEdge } from '~/tracks/vector/edgeFollow';
 import { fromPixelsToMeters } from '~/helper';
 import type { EditorContext, VectorTrackState } from './EditorTab';
 
@@ -12,6 +13,8 @@ const CURVE_HIT_RADIUS_CSS = 7;
 // A placed / dragged point this close to another area's point (or an
 // outline node) lands exactly on it (areas that meet share their points).
 const JOIN_RADIUS_CSS = 9;
+// Alt held: a point lands on the track edge (the outline curve) within this reach.
+const EDGE_SNAP_RADIUS_CSS = 40;
 const DRAG_THRESHOLD_CSS = 4;
 // Two clicks this close (ms + CSS px) while drawing = double-click → finish.
 const DOUBLE_CLICK_MS = 350;
@@ -22,6 +25,7 @@ const MIN_NODES = 3;
 type Xy = { x: number; y: number };
 type Drag =
     | { type: 'node'; index: number }
+    | { type: 'handle'; index: number }
     | { type: 'in' | 'out'; index: number }
     | { type: 'none' };
 
@@ -44,9 +48,13 @@ export type AreaKind<T extends Item> = {
     noun: string;                                         // "Kerb", "Area"
     items(state: VectorTrackState): T[];
     create(): T;
-    draw(ctx: CanvasRenderingContext2D, item: T, zoom: number): void;
+    draw(ctx: CanvasRenderingContext2D, item: T, zoom: number, state: VectorTrackState): void;
     rowLabel(item: T, areaM2: number): string;
     fillInspector(el: HTMLElement, item: T, changed: () => void, button: Button, state: VectorTrackState): void;
+    // A shape built from settings (a kerb along the edge): its own handles
+    // (dragged along the track edge) instead of free points; null = a free
+    // area (its points are edited).
+    handles?(item: T, state: VectorTrackState): { pos: Xy; move(p: Vector): void }[] | null;
 };
 
 export type Button = (label: string, disabled: boolean, onClick: () => void) => HTMLButtonElement;
@@ -56,8 +64,10 @@ export type Button = (label: string, disabled: boolean, onClick: () => void) => 
 //
 // - "Add …": click the area's points (grid snap like anchors, Shift = free;
 //   near another area's point or an outline node = exactly on it, so areas
-//   meet / sit on the edge). Enter, double-click or the button closes the
-//   area; Esc too (≥ 3 points, fewer = cancelled).
+//   meet / sit on the edge; Alt held = onto the nearest point of the track
+//   edge itself, unless such a point is that close — Robin 2026-12-11).
+//   Enter, double-click or the button closes the area; Esc too (≥ 3
+//   points, fewer = cancelled).
 // - Select one by clicking its edge or inside it (or its row in the list);
 //   its points and the selected point's handles appear. Drag points
 //   (handles follow) and handles (mirrored; Alt = independent, committed on
@@ -116,7 +126,7 @@ export class AreaEditor<T extends Item> {
         if (!this.host.ctx()) return;
         for (const item of this.items()) {
             if (item === this.drawing || item.nodes.length < MIN_NODES) continue;
-            this.kind.draw(ctx, item, zoom);
+            this.kind.draw(ctx, item, zoom, this.host.ctx()!.trackState);
         }
 
         // The item being drawn: its points so far, on to the cursor.
@@ -141,7 +151,14 @@ export class AreaEditor<T extends Item> {
         ctx.save();
         ctx.strokeStyle = '#ff8a1f';
         ctx.lineWidth = 2 / zoom;
-        strokeRing(ctx, sel.nodes, true);
+        shapePath(ctx, sel.nodes, this.host.ctx()!.trackState);   // the shape it gets (connected sides follow the edge)
+        ctx.stroke();
+        const fixed = this.kind.handles?.(sel, this.host.ctx()!.trackState);
+        if (fixed) {
+            for (const h of fixed) this.dot(ctx, h.pos, zoom, '#ffcf33', true, true);
+            ctx.restore();
+            return;
+        }
         const selNode = this.node !== null ? sel.nodes[this.node] : null;
         if (selNode) this.drawHandles(ctx, selNode, zoom);
         for (const n of sel.nodes) this.dot(ctx, n.pos, zoom, n === selNode ? '#ffcf33' : '#ff8a1f', n === selNode, !!n.asymmetric);
@@ -198,6 +215,13 @@ export class AreaEditor<T extends Item> {
         if (!sel) return false;
         const world = ctx.worldFromClient(e.clientX, e.clientY);
         const zoom = this.host.zoom();
+        const fixed = this.kind.handles?.(sel, ctx.trackState);
+        if (fixed) {
+            const i = fixed.findIndex(h => dist(h.pos, world) <= NODE_HIT_RADIUS_CSS / zoom);
+            if (i < 0) return false;
+            this.drag = { type: 'handle', index: i };
+            return true;
+        }
         let best: Drag = { type: 'none' };
         let bestD = Infinity;
         const selNode = this.node !== null ? sel.nodes[this.node] : null;
@@ -226,6 +250,7 @@ export class AreaEditor<T extends Item> {
         const hit = this.hitTestCurve(world, this.host.zoom());
         if (hit) {
             if (hit.item !== this.area) { this.select(hit.item); return true; }
+            if (this.kind.handles?.(hit.item, ctx.trackState)) return true;   // a fixed shape: no points to insert
             const index = this.insertNode(hit.item, hit.side, hit.t);
             this.select(hit.item, index);
             this.drag = { type: 'node', index };
@@ -241,7 +266,7 @@ export class AreaEditor<T extends Item> {
         const ctx = this.host.ctx();
         if (!ctx) return false;
         if (this.placing) {
-            this.hover = this.place(ctx.worldFromClient(e.clientX, e.clientY), null);
+            this.hover = this.place(ctx.worldFromClient(e.clientX, e.clientY), null, e.altKey);
             return false;
         }
         const sel = this.area;
@@ -252,11 +277,17 @@ export class AreaEditor<T extends Item> {
             if (this.drag.type === 'node') this.select(sel, this.drag.index);
         }
         if (e.altKey) this.altDuringDrag = true;
+        if (this.drag.type === 'handle') {
+            // along the track edge (a node there first)
+            const p = this.snapOnEdge(ctx.worldFromClient(e.clientX, e.clientY));
+            if (p) this.kind.handles?.(sel, ctx.trackState)?.[this.drag.index]?.move(p);
+            return true;
+        }
         const node = sel.nodes[this.drag.index];
         if (!node) return true;
         const world = ctx.worldFromClient(e.clientX, e.clientY);
         if (this.drag.type === 'node') {
-            const s = this.place(world, sel);
+            const s = this.place(world, sel, e.altKey);
             const dx = s.x - node.pos.x, dy = s.y - node.pos.y;
             node.pos = new Vector(s.x, s.y);
             if (node.in) node.in = new Vector(node.in.x + dx, node.in.y + dy);
@@ -310,7 +341,9 @@ export class AreaEditor<T extends Item> {
         }
         if (e.key === 'Delete' || e.key === 'Backspace') {
             e.preventDefault();
-            if (this.node !== null && this.area.nodes.length > MIN_NODES) this.deleteNode();
+            const ctx = this.host.ctx();
+            if (ctx && this.kind.handles?.(this.area, ctx.trackState)) this.deleteArea();
+            else if (this.node !== null && this.area.nodes.length > MIN_NODES) this.deleteNode();
             else if (this.node === null) this.deleteArea();
             return true;
         }
@@ -322,18 +355,33 @@ export class AreaEditor<T extends Item> {
     // Where a placed / dragged point lands: on another area's point or an
     // outline node if one is within JOIN_RADIUS (areas that meet, an area on
     // the edge), else the grid snap.
-    private place(world: Xy, except: T | null): Vector {
+    // A point ON the track: an outline node / area point that close, else
+    // the nearest point of the edge within reach; null if neither.
+    public snapOnEdge(world: Xy): Vector | null {
+        const p = this.place(world, null, true);
+        const outline = this.host.ctx()?.trackState.outline;
+        return outline && nearestOnRings(flattenOutline(outline), p, 0.5) ? p : null;
+    }
+
+    private place(world: Xy, except: T | null, onEdge = false): Vector {
         const zoom = this.host.zoom();
+        const outline = this.host.ctx()?.trackState.outline;
+        // A nearby point first (another area's point, an outline node) —
+        // with or without Alt — then, with Alt, the track edge itself.
         let best: Xy | null = null, bestD = JOIN_RADIUS_CSS / zoom;
         const targets = [
             ...this.items().filter(k => k !== except && k !== this.drawing).flatMap(k => k.nodes),
-            ...(this.host.ctx()?.trackState.outline ?? []).flat(),
+            ...(outline ?? []).flat(),
         ];
         for (const n of targets) {
             const d = dist(n.pos, world);
             if (d <= bestD) { bestD = d; best = n.pos; }
         }
         if (best) return new Vector(best.x, best.y);
+        if (onEdge && outline) {
+            const p = nearestOnRings(flattenOutline(outline), world, EDGE_SNAP_RADIUS_CSS / zoom);
+            if (p) return new Vector(p.x, p.y);
+        }
         const s = this.host.ctx()!.snapPoint(world.x, world.y);
         return new Vector(s.x, s.y);
     }
@@ -348,7 +396,7 @@ export class AreaEditor<T extends Item> {
             this.setPlacing(false);   // the first click already added the point
             return;
         }
-        const p = this.place(ctx.worldFromClient(e.clientX, e.clientY), null);
+        const p = this.place(ctx.worldFromClient(e.clientX, e.clientY), null, e.altKey);
         if (!this.drawing) {
             this.drawing = this.kind.create();
             this.items().push(this.drawing);
@@ -500,8 +548,10 @@ export class AreaEditor<T extends Item> {
         el.appendChild(info);
         this.kind.fillInspector(el, k, () => this.host.changed(), button, ctx.trackState);
 
-        const n = this.node !== null ? k.nodes[this.node] : null;
-        if (n) {
+        const n = this.node !== null && !this.kind.handles?.(k, ctx.trackState) ? k.nodes[this.node] : null;
+        if (this.kind.handles?.(k, ctx.trackState)) {
+            // a fixed shape: its own controls above, no point editing
+        } else if (n) {
             const curved = !!(n.in || n.out);
             el.appendChild(button(curved ? 'Remove curve handles' : 'Add curve handles', false,
                 () => (curved ? this.removeHandles() : this.addHandles())));
@@ -576,6 +626,15 @@ function areaM2(k: Item): number {
     return fromPixelsToMeters(fromPixelsToMeters(Math.abs(a) / 2));
 }
 
+// The path of an area as it ends up: connected sides follow the track
+// edge (edgeFollow), the rest is its own curve. Caller strokes / fills.
+export function shapePath(ctx: CanvasRenderingContext2D, nodes: OutlineNode[], state: VectorTrackState): void {
+    const ring = followEdge(nodes, state.outline ? flattenOutline(state.outline) : []);
+    ctx.beginPath();
+    ring.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+    ctx.closePath();
+}
+
 export function strokeRing(ctx: CanvasRenderingContext2D, nodes: OutlineNode[], closed: boolean): void {
     const cubics = ringToCubics(nodes);
     if (cubics.length === 0) return;
@@ -584,6 +643,22 @@ export function strokeRing(ctx: CanvasRenderingContext2D, nodes: OutlineNode[], 
     for (const c of closed ? cubics : cubics.slice(0, -1)) ctx.bezierCurveTo(c[1].x, c[1].y, c[2].x, c[2].y, c[3].x, c[3].y);
     if (closed) ctx.closePath();
     ctx.stroke();
+}
+
+// The nearest point on any of the closed polylines within `reach`, or null.
+function nearestOnRings(rings: Xy[][], p: Xy, reach: number): Xy | null {
+    let best: Xy | null = null, bestD = reach;
+    for (const ring of rings) {
+        for (let i = 0; i < ring.length; i++) {
+            const a = ring[i], b = ring[(i + 1) % ring.length];
+            const ex = b.x - a.x, ey = b.y - a.y, l2 = ex * ex + ey * ey;
+            const t = l2 < 1e-12 ? 0 : Math.max(0, Math.min(1, ((p.x - a.x) * ex + (p.y - a.y) * ey) / l2));
+            const q = { x: a.x + ex * t, y: a.y + ey * t };
+            const d = Math.hypot(p.x - q.x, p.y - q.y);
+            if (d < bestD) { bestD = d; best = q; }
+        }
+    }
+    return best;
 }
 
 // Point in polygon (even-odd).

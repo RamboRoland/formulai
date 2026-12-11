@@ -8,7 +8,8 @@ import { Vector } from '~/components/Vector';
 import { fitCubicWithTangents } from '~/tracks/vector/fitCurves';
 import type { OutlineNode, OutlineRing } from '~/tracks/types';
 import { AreaEditor } from './AreaEditor';
-import { kerbKind } from './kerbKind';
+import { kerbKind, newBandKerb } from './kerbKind';
+import type { Vector as Vec } from '~/components/Vector';
 
 // Rendered marker radii in CSS pixels.
 const NODE_DOT_RADIUS_CSS = 4;
@@ -75,6 +76,11 @@ export class OutlineTab implements EditorTab {
     private generateBtn: HTMLButtonElement | null = null;
     private hintEl: HTMLDivElement | null = null;
     private kerbBtn: HTMLButtonElement | null = null;
+    private bandBtn: HTMLButtonElement | null = null;
+    // "Kerb along edge": on = waiting for its start / end clicks on the edge.
+    private bandMode = false;
+    private bandStart: Vec | null = null;
+    private bandNote: string | null = null;
     private listEl: HTMLDivElement | null = null;
     private inspectorEl: HTMLDivElement | null = null;
 
@@ -123,8 +129,13 @@ export class OutlineTab implements EditorTab {
 
         this.kerbBtn = document.createElement('button');
         this.kerbBtn.style.cssText = this.generateBtn.style.cssText;  // same look
-        this.kerbBtn.addEventListener('click', () => this.kerbs.setPlacing(!this.kerbs.placing));
+        this.kerbBtn.addEventListener('click', () => { this.setBandMode(false); this.kerbs.setPlacing(!this.kerbs.placing); });
         overlays.leftTools.appendChild(this.kerbBtn);
+
+        this.bandBtn = document.createElement('button');
+        this.bandBtn.style.cssText = this.generateBtn.style.cssText;
+        this.bandBtn.addEventListener('click', () => { this.kerbs.setPlacing(false); this.setBandMode(!this.bandMode); });
+        overlays.leftTools.appendChild(this.bandBtn);
 
         this.inspectorEl = document.createElement('div');
         Object.assign(this.inspectorEl.style, {
@@ -149,6 +160,10 @@ export class OutlineTab implements EditorTab {
         this.generateBtn?.remove();
         this.hintEl?.remove();
         this.kerbBtn?.remove();
+        this.bandBtn?.remove();
+        this.bandBtn = null;
+        this.bandMode = false;
+        this.bandStart = null;
         this.listEl?.remove();
         this.inspectorEl?.remove();
         this.generateBtn = null;
@@ -197,6 +212,16 @@ export class OutlineTab implements EditorTab {
         this.drawGuide(ctx, zoom);
         if (outline) this.drawOutline(ctx, outline, zoom);
         this.kerbs.render(ctx, zoom);
+        if (this.bandStart) {
+            ctx.save();
+            ctx.fillStyle = '#ffcf33';
+            ctx.strokeStyle = '#000';
+            ctx.lineWidth = 1 / zoom;
+            const r = 6 / zoom;
+            ctx.fillRect(this.bandStart.x - r, this.bandStart.y - r, r * 2, r * 2);
+            ctx.strokeRect(this.bandStart.x - r, this.bandStart.y - r, r * 2, r * 2);
+            ctx.restore();
+        }
     }
 
     private drawGuide(ctx: CanvasRenderingContext2D, zoom: number): void {
@@ -277,6 +302,18 @@ export class OutlineTab implements EditorTab {
 
     public onMouseDown(e: MouseEvent): boolean {
         if (e.button !== 0 || !this.editorCtx) return false;
+        // Kerb along edge: its start, then its end, on the track edge.
+        if (this.bandMode) {
+            const p = this.kerbs.snapOnEdge(this.editorCtx.worldFromClient(e.clientX, e.clientY));
+            if (!p) { this.bandNote = 'Click ON the track edge (closer to it).'; this.updateControls(); return true; }
+            if (!this.bandStart) { this.bandStart = p; this.bandNote = null; this.updateControls(); return true; }
+            const kerb = newBandKerb(this.bandStart, p, this.editorCtx.trackState);
+            if (!kerb) { this.bandNote = 'Start and end must be on the same track edge, a bit apart.'; this.bandStart = null; this.updateControls(); return true; }
+            this.editorCtx.trackState.kerbs.push(kerb);
+            this.setBandMode(false);
+            this.kerbs.select(kerb);
+            return true;
+        }
         // Kerbs: drawing one, or the selected kerb's points / handles.
         if (this.kerbs.onMouseDown(e) || this.kerbs.placing) return true;
         if (!this.editorCtx.trackState.outline) {
@@ -503,6 +540,7 @@ export class OutlineTab implements EditorTab {
     }
 
     public onKeyDown(e: KeyboardEvent): boolean {
+        if (this.bandMode && e.key === 'Escape') { this.setBandMode(false); return true; }
         if (this.kerbs.onKeyDown(e)) return true;
         if (e.key === 'Escape' && this.selected) {
             this.selected = null;
@@ -593,8 +631,20 @@ export class OutlineTab implements EditorTab {
         return Math.abs(d) < 1e-9 ? 1 : 100 / d;
     }
 
+    private setBandMode(on: boolean): void {
+        this.bandMode = on;
+        this.bandStart = null;
+        this.bandNote = null;
+        if (on) this.kerbs.select(null);
+        this.updateControls();
+    }
+
     // The kerb button, the "Kerbs" list and the selected kerb's inspector.
     private renderKerbPanels(): void {
+        if (this.bandBtn) {
+            this.bandBtn.textContent = this.bandMode ? 'Cancel kerb along edge' : 'Kerb along edge';
+            this.bandBtn.style.backgroundColor = this.bandMode ? '#8a5a1f' : '#3a3a3a';
+        }
         if (this.kerbBtn) {
             this.kerbBtn.textContent = this.kerbs.placing ? 'Finish kerb' : 'Add kerb';
             this.kerbBtn.style.backgroundColor = this.kerbs.placing ? '#8a5a1f' : '#3a3a3a';
@@ -636,8 +686,12 @@ export class OutlineTab implements EditorTab {
         this.generateBtn.style.opacity = canGenerate ? '1' : '0.5';
         this.generateBtn.style.cursor = canGenerate ? 'pointer' : 'default';
 
-        if (this.kerbs.placing) {
-            this.hintEl.textContent = 'Kerb: click its points around the area (near another kerb\'s point = joined to it). Enter / double-click closes it, Esc cancels under 3 points.';
+        if (this.bandMode) {
+            this.hintEl.textContent = this.bandNote ?? (this.bandStart
+                ? 'Kerb along edge: now click where it ENDS on the edge (Esc cancels).'
+                : 'Kerb along edge: click where it STARTS on the track edge. Its outer side runs parallel to the edge (width, taper, side in the inspector).');
+        } else if (this.kerbs.placing) {
+            this.hintEl.textContent = 'Kerb: click its points around the area (near another kerb\'s point or an outline node = joined to it; hold Alt = onto the track edge). Enter / double-click closes it, Esc cancels under 3 points.';
         } else if (!canGenerate) {
             this.hintEl.textContent = 'Draw the track on the Track tab first.';
         } else if (!outline) {

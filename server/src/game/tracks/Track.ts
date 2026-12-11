@@ -7,6 +7,7 @@ import { buildRoute, pathLength, pointAtArc, type Route } from './vector/route';
 import { carCorners } from '../engine/carBody';
 import { drawGridLines, gridLines, gridSlots, GRID_PAINT_M, type GridSlot } from './vector/grid';
 import { buildOutlineGeometry, flattenOutline, sectorLineEnds, outlinePath } from './vector/outlineShape';
+import { followEdge } from './vector/edgeFollow';
 import { checkeredCells, drawCheckeredLine } from './vector/checkered';
 import { drawTyreWalls, tyreCenters } from './vector/tyreWalls';
 import type { Bounds, TrackGeometry } from './vector/geometry';
@@ -383,10 +384,13 @@ export class Track {
 
     // Centre of every tyre in this layout's tyre walls (as draw() places
     // them), for the 3D tyres.
-    // Each kerb flattened like the outline (closed polyline, world px), for
-    // the App's 2D / 3D drawing.
+    // Each kerb's shape (closed polyline, world px) for the App's 2D / 3D
+    // drawing: a connected kerb follows the track edge between its points on
+    // it, a free-standing one keeps its own curve (vector/edgeFollow).
     public kerbRings(): { x: number; y: number }[][] {
-        return this.kerbs.length > 0 ? flattenOutline(this.kerbs.map(k => k.nodes)) : [];
+        if (this.kerbs.length === 0) return [];
+        const edges = this.outline ? flattenOutline(this.outline) : [];
+        return this.kerbs.map(k => followEdge(k.nodes, edges));
     }
 
     public tyres(): { x: number; y: number }[] {

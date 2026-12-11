@@ -1,5 +1,5 @@
 import { Vector } from '../components/Vector';
-import { mainPath, type Anchor, type SectorLine, type GridSettings, type Kerb, type TrackArea, type Layout, type MainSectorLine, type OutlineNode, type OutlineRing, type TrackJSON, type TrackPath, type TyreWall } from './types';
+import { mainPath, type Anchor, type SectorLine, type GridSettings, type Kerb, type KerbBand, type TrackArea, type Layout, type MainSectorLine, type OutlineNode, type OutlineRing, type TrackJSON, type TrackPath, type TyreWall } from './types';
 import { normalizeLapOrder, normalizeStartFinish } from './vector/layout';
 import { GRID_MIN_SLOTS } from './vector/grid';
 
@@ -278,6 +278,7 @@ const KERB_NUMBERS = ['heightM', 'firstAngleDeg', 'firstWidthM', 'secondAngleDeg
 function writeKerb(k: Kerb): Kerb {
     const out: Kerb = { nodes: k.nodes.map(writeNode) };
     if (k.flat) out.flat = true;
+    if (k.band) out.band = { start: vec(k.band.start), end: vec(k.band.end), widthM: Math.round(k.band.widthM * 1000) / 1000, taperM: Math.round(k.band.taperM * 1000) / 1000, side: k.band.side };
     if (k.stripes === 'along') out.stripes = 'along';
     for (const key of KERB_NUMBERS) if (k[key] !== undefined) out[key] = Math.round(k[key]! * 1000) / 1000;
     return out;
@@ -290,6 +291,12 @@ function readKerb(k: Partial<Kerb> | null, label: string): Kerb {
     if (k.flat !== undefined) {
         if (typeof k.flat !== 'boolean') throw new Error(`${label}: "flat" must be true or false.`);
         if (k.flat) kerb.flat = true;
+    }
+    if (k.band !== undefined) {
+        const b = k.band as Partial<KerbBand> | null;
+        if (!b || !isPoint(b.start) || !isPoint(b.end) || typeof b.widthM !== 'number' || !(b.widthM > 0)
+            || typeof b.taperM !== 'number' || !(b.taperM >= 0) || (b.side !== 1 && b.side !== -1)) throw new Error(`${label}: "band" is malformed.`);
+        kerb.band = { start: toVector(b.start), end: toVector(b.end), widthM: b.widthM, taperM: b.taperM, side: b.side };
     }
     if (k.stripes !== undefined) {
         if (k.stripes !== 'along') throw new Error(`${label}: "stripes" must be "along" (or left out).`);

@@ -100,6 +100,7 @@ type Kerb = {
     nodes: OutlineNode[];      // ≥ 3, closed
     flat?: boolean;            // true = painted at track level (no rise)
     stripes?: 'along';         // bands parallel to the edge; omitted = blocks across it
+    band?: { start: Vector; end: Vector; widthM: number; taperM: number; side: 1 | -1 }; // a kerb ALONG the edge (nodes rebuilt from it)
     heightM?: number;          // raised kerbs: top above the asphalt (m)
     firstAngleDeg?: number;    // the shallow part where it meets the asphalt (°) ...
     firstWidthM?: number;      // ... this wide (m)
@@ -265,7 +266,19 @@ draws the real ones in the live editor first, the physics comes later).
 
 - **Shape**: a CLOSED bezier area (outline node shape) over the track
   edge; Robin places every point — where it starts and ends, how far out
-  and in it reaches; pointy ends = a taper. Two kerbs that meet share
+  and in it reaches; pointy ends = a taper. CONNECTED vs free-standing
+  (Robin): a side whose two points sit on the track edge (snapped onto it)
+  follows the edge (`vector/edgeFollow.ts`, both copies: the server sends
+  that shape as `RenderTrack.kerbs[].ring`), so a connected kerb reaches
+  the asphalt exactly; every other side keeps its drawn curve.
+- **Kerb along edge** (Robin: "the outer side isn't parallel"; settings
+  per kerb): two clicks ON the edge (start, end); the track side follows
+  the edge, the outer side runs parallel at `widthM` (default 1 m) on
+  `side`, tapering over `taperM` (1 m) into the ends (`vector/kerbBand.ts`).
+  Stored as `band`; the editor rebuilds its nodes from it — when the
+  settings change, its two end handles are dragged (they glide along the
+  edge) or the outline is edited; the game reads the nodes. Inspector:
+  Width, Taper, Other side, Convert to free kerb. Two kerbs that meet share
   their edge points (a placed / dragged point near another kerb's point
   lands exactly on it).
 - **Kind**: raised (default; the profile: `heightM`, `firstAngleDeg` over
@@ -281,7 +294,9 @@ draws the real ones in the live editor first, the physics comes later).
   → collision, rays, sector lines, bots and lap times ignore them (phase 1).
 - **Editor** (Outline tab, `editorTabs/KerbEditor.ts`, over the trace
   background): "Add kerb" — click the area's points (grid snap, Shift =
-  free); Enter / double-click / Finish closes it (< 3 points = cancelled).
+  free; near another kerb's point or an outline node = exactly on it; hold
+  Alt = onto the nearest point of the track edge, unless a point is that
+  close); Enter / double-click / Finish closes it (< 3 points = cancelled).
   Click a kerb's edge or inside it (or its row in the "Kerbs" list) to
   select; drag points / handles (mirrored, Alt = independent); click the
   selected kerb's edge to insert a point; Delete = the point (≥ 3 kept)
@@ -296,7 +311,7 @@ can't make — easier to add an extra curve beside it").
 - **Shape**: a CLOSED bezier area on the Track tab ("Add area", the
   "Areas" list, its inspector) — the same editor as kerbs
   (`editorTabs/AreaEditor.ts` + `trackAreaKind.ts`); points snap onto
-  other areas' points and outline nodes.
+  other areas' points and outline nodes; hold Alt = onto the track edge.
 - **Into the outline**: "Add to outline" (`vector/outlineMerge.ts`) joins
   the outline and the area (Clipper union) and refits ONLY the changed
   stretch — every outline side still on the new edge is kept exactly (hand

@@ -98,6 +98,7 @@ export type TyreWall = {
 export type Kerb = {
     nodes: OutlineNode[];      // ≥ 3; closed (the last connects back to the first)
     flat?: boolean;            // true = no rise (painted at track level); omitted = raised
+    band?: KerbBand;           // a kerb ALONG the edge (its points are rebuilt from this + the edge); omitted = free (hand-placed points)
     stripes?: 'along';         // the paint: 'along' = red / white bands parallel to the edge (wide run-off kerbs); omitted = blocks across the edge (apex kerbs)
     heightM?: number;          // its top above the asphalt (m)
     firstAngleDeg?: number;    // the shallow part where it meets the asphalt (°)
@@ -113,6 +114,20 @@ export type Kerb = {
 // refused). The game reads the outline, never the areas.
 export type TrackArea = {
     nodes: OutlineNode[];      // ≥ 3; closed
+};
+
+// A kerb along the edge (Robin: "the outer side isn't parallel"; settings
+// per kerb): from `start` to `end` (both ON the track edge) its track side
+// follows the edge and its outer side runs parallel to it, `widthM` out on
+// `side` (+1 / −1 = the edge's normal), tapering over `taperM` to the two
+// points. The editor rebuilds the kerb's nodes from this (and from the
+// edge when the outline changes); the game reads the nodes.
+export type KerbBand = {
+    start: Vector;
+    end: Vector;
+    widthM: number;
+    taperM: number;
+    side: 1 | -1;
 };
 
 // A kerb's profile when not set (estimates: typical karting apex kerbs).

@@ -39,7 +39,7 @@ export class DrawTrack {
     public tyres(): Point[] { return this.data.tyres; }
     // The kerbs ready to paint (2D and the 3D view's textures), built once.
     public kerbs(): { shape: KerbShape; ring: Point[] }[] {
-        this.kerbShapes ??= (this.data.kerbs ?? []).map(k => kerbShape(k.nodes as OutlineRing, k.ring, this.data.rings, k.stripes));
+        this.kerbShapes ??= (this.data.kerbs ?? []).map(k => kerbShape(k.ring, this.data.rings, k.stripes));
         return this.kerbShapes.map((shape, i) => ({ shape, ring: this.data.kerbs[i].ring }));
     }
 

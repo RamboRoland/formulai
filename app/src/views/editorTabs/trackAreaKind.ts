@@ -1,6 +1,6 @@
 import type { TrackArea } from '~/tracks/types';
 import { mergeAreaIntoOutline } from '~/tracks/vector/outlineMerge';
-import { strokeRing, type AreaKind } from './AreaEditor';
+import { shapePath, type AreaKind } from './AreaEditor';
 
 // Extra asphalt areas on the Track tab (.claude/tasks/kerbs.md "Track
 // areas"): a shape the paths can't make, beside the main line. Drawn as
@@ -13,12 +13,13 @@ export const trackAreaKind: AreaKind<TrackArea> = {
     noun: 'Area',
     items: state => state.areas,
     create: () => ({ nodes: [] }),
-    draw(ctx, area, zoom) {
+    draw(ctx, area, zoom, state) {
         ctx.save();
         ctx.fillStyle = 'rgba(160, 160, 160, 0.35)';
         ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
         ctx.lineWidth = 1.5 / zoom;
-        strokeRing(ctx, area.nodes, true);
+        shapePath(ctx, area.nodes, state);   // connected sides follow the edge, as when merged
+        ctx.stroke();
         ctx.fill();
         ctx.restore();
     },

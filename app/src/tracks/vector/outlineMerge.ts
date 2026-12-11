@@ -3,6 +3,7 @@ import { Vector } from '~/components/Vector';
 import type { OutlineNode, OutlineRing } from '~/tracks/types';
 import { flattenOutline, ringToCubics } from './outlineShape';
 import { bezier, fitClosedRing, fitOpenRun, type Cubic, type Pt } from './fitCurves';
+import { followEdge } from './edgeFollow';
 
 // Merging an extra asphalt AREA into a hand-tuned outline (Track tab, "Add
 // to outline"; .claude/tasks/kerbs.md "Track areas"). The outline and the
@@ -24,7 +25,7 @@ export type MergeResult = { outline: OutlineRing[] } | { error: string };
 export function mergeAreaIntoOutline(outline: OutlineRing[], area: OutlineNode[]): MergeResult {
     if (area.length < 3) return { error: 'The area needs at least 3 points.' };
     const before = flattenOutline(outline);
-    const union = unionWith(before, alongEdge(area, before));
+    const union = unionWith(before, followEdge(area, before));
     if (union.length > before.length) return { error: 'The area must touch the track — it would be a separate piece.' };
     if (sameSurface(before, union)) return { error: 'The area is already inside the track — nothing to add.' };
 
@@ -41,36 +42,6 @@ export function mergeAreaIntoOutline(outline: OutlineRing[], area: OutlineNode[]
     }
     return { outline: result };
 }
-
-// An area drawn ON the edge (points snapped onto it) is connected there:
-// a side of the area whose two points both lie on the same edge ring
-// follows that edge (the shorter way) instead of its own curve — so area
-// and track share that stretch of edge and join without a sliver. Every
-// other side is the area's own curve, sampled. Returns the area's polygon.
-export function alongEdge(area: OutlineNode[], edges: Pt[][]): Pt[] {
-    const ringOf = (p: Pt) => edges.findIndex(ring => distToRing(p, ring) <= ON_EDGE_PX);
-    const on = area.map(n => ringOf(n.pos));
-    const out: Pt[] = [];
-    ringToCubics(area).forEach((c, i) => {
-        const j = (i + 1) % area.length, r = on[i];
-        out.push(c[0]);
-        if (r >= 0 && r === on[j]) {
-            const ring = edges[r], ia = nearestIndex(ring, c[0]), ib = nearestIndex(ring, c[3]);
-            if (ia === ib) return;
-            const forward: Pt[] = [], backward: Pt[] = [];
-            for (let k = (ia + 1) % ring.length; k !== ib; k = (k + 1) % ring.length) forward.push(ring[k]);
-            for (let k = (ia - 1 + ring.length) % ring.length; k !== ib; k = (k - 1 + ring.length) % ring.length) backward.push(ring[k]);
-            out.push(...(pathLength(forward) <= pathLength(backward) ? forward : backward));
-            return;
-        }
-        // the side's own curve: ~2 px steps
-        const steps = Math.max(2, Math.ceil(Math.hypot(c[3].x - c[0].x, c[3].y - c[0].y) / 2));
-        for (let k = 1; k < steps; k++) out.push(bezier(c, k / steps));
-    });
-    return out;
-}
-
-const pathLength = (pts: Pt[]) => pts.reduce((sum, p, i) => i === 0 ? 0 : sum + Math.hypot(p.x - pts[i - 1].x, p.y - pts[i - 1].y), 0);
 
 // Union of the outline (even-odd rings: outer + infield) with one area, as
 // closed polylines (px).

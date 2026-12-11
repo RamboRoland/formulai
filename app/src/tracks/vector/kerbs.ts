@@ -1,5 +1,3 @@
-import type { OutlineNode } from '../types';
-import { outlinePath } from './outlineShape';
 import { fromMetersToPixels } from '~/helper';
 
 // Drawing kerbs (.claude/tasks/kerbs.md), shared by the game view
@@ -22,10 +20,14 @@ const KERB_WHITE = '#f2f2f2';
 // One kerb ready to draw: its area and its red stripes (world px).
 export type KerbShape = { area: Path2D; stripes: Path2D | null };
 
-// The kerb's area (bezier) + its red stripes from the track edge (the
-// outline flattened: `edgeRings`, world px). `ring` = the kerb flattened.
-export function kerbShape(nodes: OutlineNode[], ring: Xy[], edgeRings: Xy[][], style: 'across' | 'along' = 'across'): KerbShape {
-    const area = outlinePath([nodes]);
+// The kerb's area + its red stripes from the track edge (the outline
+// flattened: `edgeRings`, world px). `ring` = the kerb's shape (server:
+// Track.kerbRings — following the edge where it is connected).
+export function kerbShape(ring: Xy[], edgeRings: Xy[][], style: 'across' | 'along' = 'across'): KerbShape {
+    // The area = its shape: a connected kerb follows the edge (edgeFollow).
+    const area = new Path2D();
+    ring.forEach((p, i) => (i === 0 ? area.moveTo(p.x, p.y) : area.lineTo(p.x, p.y)));
+    area.closePath();
     if (ring.length < 3) return { area, stripes: null };
     // How far the stripes reach from the edge: past the kerb's farthest point.
     let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;

@@ -34,7 +34,7 @@ export function renderTrack(track: Track): RenderTrack {
         paintStrips: track.paintStrips(),
         paintQuads: track.paintQuads(),
         tyres: track.tyres(),
-        kerbs: track.kerbs.map((k, i) => ({ nodes: k.nodes, ring: track.kerbRings()[i], flat: !!k.flat, stripes: k.stripes ?? 'across' })),
+        kerbs: track.kerbRings().map((ring, i) => ({ nodes: track.kerbs[i].nodes, ring, flat: !!track.kerbs[i].flat, stripes: track.kerbs[i].stripes ?? 'across' })),
         props: placeTrackProps(track),
     });
     cache.set(track, result);

@@ -21,7 +21,7 @@ export type RenderTrack = {
     paintStrips: { line: Point[]; closed: boolean; a: number; b: number }[]; // 3D paint
     paintQuads: { corners: Point[]; color: string }[];                       // 3D start / finish squares
     tyres: Point[];                  // every tyre centre (3D)
-    kerbs: { nodes: OutlineNode[]; ring: Point[]; flat: boolean; stripes: 'across' | 'along' }[]; // kerb areas: bezier (2D) + flattened (3D); flat = painted, no rise; stripes across / along the edge
+    kerbs: { nodes: OutlineNode[]; ring: Point[]; flat: boolean; stripes: 'across' | 'along' }[]; // kerb areas: as drawn (nodes) + their shape (ring: follows the track edge where connected; 2D + 3D draw it); flat = painted, no rise; stripes across / along the edge
     props: { model: string; x: number; y: number; rotationY: number; diameterPx: number }[];
 };
 
