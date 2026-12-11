@@ -243,6 +243,10 @@ The tracks live in the game server's S3 bucket (`tracks/`; drafts in
 - **Publish** writes the published file and removes the draft — new
   lobbies race it at once; running lobbies keep the version they started
   with.
+- **Extra areas** (Track tab): "Add area" draws a closed shape beside the
+  main line for a part of the track the paths can't make; "Add to
+  outline" joins it into the track edge (only the edge near it changes;
+  it must touch the track).
 - **Kerbs** (Outline tab, over the trace background): "Add kerb", click
   the points around the kerb's area, Enter closes it. Per kerb: raised or
   flat, stripes across or along the edge, and the raised profile. Drawn

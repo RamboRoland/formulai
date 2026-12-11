@@ -88,6 +88,11 @@ type SectorLine = {
 // shape as the outline). Per layout — see "Tyre walls".
 type TyreWall = { nodes: OutlineNode[] };   // ≥ 2 nodes
 
+// An extra asphalt area: a CLOSED area (outline node shape) beside the
+// main line, for shapes the paths can't make. Per track — see "Extra
+// areas". Only shapes the outline (merged into it / used by Generate).
+type TrackArea = { nodes: OutlineNode[] };  // ≥ 3, closed
+
 // A kerb: a CLOSED area (outline node shape) over the track edge. Per
 // track — see "Kerbs". Profile omitted = KERB_DEFAULTS (5 cm, 8° over
 // 0.2 m, then 25°).
@@ -136,6 +141,8 @@ type VectorTrack = {
     // Kerbs, shared by every layout. Drawn only (for now): the outline
     // stays the crash edge. Omitted = none.
     kerbs?: Kerb[];
+    // Extra asphalt areas (Track tab): shape the outline only. Omitted = none.
+    areas?: TrackArea[];
     // Car spawn is derived per layout from its START sectorLine:
     //   startPosition = start sectorLine, projected onto its path
     //   startAngle    = that path's direction there × the sectorLine's `dir`
@@ -280,6 +287,29 @@ draws the real ones in the live editor first, the physics comes later).
   selected kerb's edge to insert a point; Delete = the point (≥ 3 kept)
   or the kerb. Inspector: flat, stripes, the profile, curve handles,
   delete.
+
+### Extra areas
+
+Per-track extra asphalt (2026-12-11, Robin: "a weird shape the main line
+can't make — easier to add an extra curve beside it").
+
+- **Shape**: a CLOSED bezier area on the Track tab ("Add area", the
+  "Areas" list, its inspector) — the same editor as kerbs
+  (`editorTabs/AreaEditor.ts` + `trackAreaKind.ts`); points snap onto
+  other areas' points and outline nodes.
+- **Into the outline**: "Add to outline" (`vector/outlineMerge.ts`) joins
+  the outline and the area (Clipper union) and refits ONLY the changed
+  stretch — every outline side still on the new edge is kept exactly (hand
+  edits stay; Torslanda test: 236 of 239 nodes kept). A side of the area
+  whose two points sit on the edge follows that edge, so an area drawn
+  onto the edge joins without a sliver. Generate (Outline tab) includes
+  areas too (after the roads).
+- **Must connect** (Robin): an area that would be a separate piece of
+  surface is refused ("Add to outline") / left out (Generate). NB Generate
+  works from the PATHS' edge, not the hand-tuned outline: an area joined
+  only by points snapped onto a hand-moved outline node may not touch the
+  generated edge.
+- **Runtime**: none — the game reads the outline.
 
 ### Start grid
 

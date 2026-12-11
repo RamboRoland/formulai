@@ -30,7 +30,7 @@ package.json; run `npm run dev` inside it).
 | `/lobbies`, `/lobbies/:id` | Watch a lobby: follow a client (its front car, past crashed ones), a stage (its leader) or one car; lap records (WR + session best + live delta, click a row to follow that car); delete an empty lobby (list) |
 | `/lobby/create` | Create a lobby from a session (optionally fast training) |
 | `/session/editor` | Build / save / delete sessions; create a lobby with one |
-| `/track/editor` | Track editor; saves through the server (editor password); kerbs on the Outline tab |
+| `/track/editor` | Track editor; saves through the server (editor password); kerbs on the Outline tab, extra asphalt areas on the Track tab |
 
 Roles on the server: **agent** (AI, one or more cars), **player** (the App's
 keyboard car), **viewer** (the App watching a lobby). Same GameState for
