@@ -369,10 +369,11 @@ the last one out pauses it.
   1 = down, 0 = lifted, over `liftSeconds`) = roll (|lateralG| × m·g ×
   cgHeight / mean track, rear static share) + caster jacking
   (`loads.jackingTransfer`: `SlipValues.jacking` × inner static load ×
-  sin|δ| / sin wheelLock; 0.5 rental karts, 0 Racingkart — calibrated,
-  plan `.claude/tasks/braking-spin.md` 2026-11-11; from caster geometry
-  ~0.2–0.3 with a measured frame, ~0.47 in fastest-lap's model,
-  `.claude/tasks/kart-parts-frontend-research.md`; a Racingkart > 0 makes
+  sin|δ| / sin wheelLock; 270cc / 390cc 0.25 since 2026-12-11 (from the
+  caster geometry + a measured racing frame: 0.19–0.34,
+  `.claude/tasks/kart-parts-frontend-research.md`; the old calibrated 0.5
+  spun clean turn-ins at gripG 1.55), Centralen 0.5 (calibrated, plan
+  `.claude/tasks/braking-spin.md` 2026-11-11), 0 Racingkart; a Racingkart > 0 makes
   it spin, step-out.md 6h). Caster jacking is DIAGONAL (2026-12-10,
   step-out.md: four-corner statics on a stiff frame): the inner front
   gains, the outer front loses rear × rearTrack / frontTrack (capped at
@@ -412,9 +413,10 @@ the last one out pauses it.
   transfer its own braking makes, + slowing the axle with the kart (I·a /
   r), − lift-off, ÷ the full pedal's torque at that speed (brakes); the
   LOWEST over 5 km/h → top (kartConstants: drag moves load forward at the
-  top, the pads bite more as the disc slows) → Centralen 0.338, 270cc
-  0.433, 390cc 0.469, Racingkart 0.234 (2026-12-10). The lock pedal falls
-  as the kart slows (270cc 0.52 at 80 km/h → 0.45 at 20, short stops):
+  top, the pads bite more as the disc slows; the engine's inertia
+  through the gearing, `rearAxle.axleInertia`) → Centralen 0.338, 270cc
+  0.481, 390cc 0.519, Racingkart 0.234 (2026-12-11). The lock pedal
+  falls a little as the kart slows (270cc 0.50 at 80 km/h → 0.49 at 20):
   brake hard at speed, ease off as it slows. Spool moment
   (`spoolForce`): both wheels at one speed, the ground under them differs
   by r × track → a moment against the turn ∝ 1 − u² (u = share of the
@@ -484,7 +486,22 @@ the last one out pauses it.
   backwards, gas wins over reverse, capped at −maxSpeed / 2, `governed`).
   Lift-off braking (`liftOffForce`, `liftOffG`, full with the gas up, gone
   at 10 % gas, `LIFT_OFF_FADE`; Rotax only above 35.6 km/h) brakes through
-  the rear axle. Derived values are computed in the kart files from their
+  the rear axle. Engine + centrifugal clutch (`physics/clutch.ts`,
+  2026-12-11, plan `.claude/tasks/kart-parts.md` "Next part: the
+  engine"; 270cc + 390cc, `drive.clutch` + `drive.engineInertia`): the
+  engine spins on its own (`Car.engineSpin`, rad/s at the crank;
+  `clutchLocked`); the shoes grip ∝ ω² − ω_engage² from `engageRpm` to the
+  engine's full torque at `lockRpm` (Honda's 2:1 reduction: 1800 / 2200
+  rpm ≈ 26 / 32 km/h on the 270cc; idle 1400). Locked (`clutchStep`) =
+  one inertia, the axle + engine × gearRatio² (`rearAxle.axleInertia`;
+  0.02 / 0.03 kg·m² at the crank, estimates) while the clutch can pass
+  what that takes; else slipping, each side on its own; the throttle
+  closed (gas up, or any brake on the anti gas/brake) → the engine's
+  friction (`frictionNm` 2.5 / 3.5, estimates) brakes it, through the
+  clutch while locked; below ~26 km/h the clutch lets go and the engine
+  idles → back on the gas it has to rev up and the clutch grab first (the
+  bog Robin describes when braking too much). Without `clutch` (Centralen,
+  Racingkart) the drive goes straight on the axle as before. Derived values are computed in the kart files from their
   inputs (plan `.claude/tasks/kart-values.md`): mass = `weight` +
   `driverKg`, `gearRatioAt(rpm, km/h, r)` (rental karts: 4000 rpm at 60,
   4500 rpm at 80), `speedAtRpm` (Rotax clutch 4000 rpm → 35.6 km/h); a
@@ -492,7 +509,10 @@ the last one out pauses it.
   power / ratio / CdA / Crr / lift-off):
   HyrkartCentralen 42 Nm / 10 kW / 3.657 / 0.55 / 0.02 / regen 0.1 g;
   Hyrkart270cc (GX270, Honda's curve 18.6 / 19.1 / 18.5 / 17.2 / 16.8 Nm
-  at 2000 / 2500 / 3000 / 3500 / 3600 rpm) curve / 6.3 kW / 3.778 (Sodi
+  at 2000 / 2500 / 3000 / 3500 / 3600 rpm, then 15 / 9 / 9.5 Nm at 4200 /
+  4800 / 5510 rpm fitted to the engine sound of Robin's Torslanda video —
+  ~4850 rpm flat at the end of the start straight, 2026-12-11; no dyno
+  source) curve / 6.3 kW / 3.778 (Sodi
   SR5: Honda 2:1 reduction + 27/51 belt → 80 km/h ≈ 5500 rpm, de-governed;
   was 3.085 = 4500 rpm until 2026-12-09) / 0.55 / 0.02 / 0, efficiency
   0.92, 153 kg (Sodi SR5) + 4.5 kg fuel + driver 75 kg (232.5 kg);
@@ -501,11 +521,15 @@ the last one out pauses it.
   curve / 8.7 kW / 44/14 (chain from the crankshaft, Sodi RT8 / RT10
   listings → 90 km/h ≈ 5160 rpm, de-governed) / 0.55 / 0.02 / 0,
   efficiency 0.92, 177.6 kg full tank (Karting Genk's rules) + 75 kg
-  (252.6 kg); 0–60 10.5 s, top 89.5 km/h;
+  (252.6 kg); 0–60 10.5 s, top 89.5 km/h (Genk's GPS: 84 km/h at the end
+  of the straight; the 270cc-shaped fall-off capped it at 81.5, so the
+  390cc keeps Honda's curve + 8.7 kW);
   Racingkart125cc (Rotax, centrifugal clutch ~4000 rpm + chain) 21 Nm /
   22 kW / 77/13 / 0.45 / 0.018 / 0.05 g. Full gas 0–58 km/h: 5.8 /
-  13.9 / 3.5 s, top 59.9 / 79.5 / 114.2 km/h (270cc since 2026-12-09:
-  10.7 s, 79.6 km/h; full tank 0–60 11.7 s) (measured 2026-11-13 / -14;
+  13.9 / 3.5 s, top 59.9 / 79.5 / 114.2 km/h (270cc since 2026-12-11,
+  engine part: 0–58 11.4 s, 0–70 19.0 s / 238 m, 79.6 km/h after a long
+  straight — 71–72 km/h at the end of Torslanda's; 390cc 0–60 10.5 s,
+  0–80 17.5 s) (measured 2026-11-13 / -14;
   before the axle spin 5.5 / 13.3 / 3.3 s, 60.0 / 73.3 / 115.0 —
   the axle spins up, the governor reads wheel speed);
   part gas settles (no fixed acceleration)
@@ -527,10 +551,13 @@ the last one out pauses it.
   where the wheel IS) and wheelAngle in degrees. Per car (steeringLock /
   wheelLock / wheelbase / gripG): HyrkartCentralen 90/32/1.04/1.15 (Sodi
   RSX2 electric, Gokartcentralen Gothenburg), Hyrkart270cc
-  90/32/1.07/1.45 (Sodi SR5 GX270, Göteborgs Gokartcenter Torslanda;
-  gripG set from real lap times + video splits 2026-12-09, ≈ 1.36–1.40 g
-  steady), Hyrkart390cc 90/32/1.07/1.45 (Sodi RT10 / RT8 GX390, Karting
-  Genk; as the 270cc, checked against Genk), Racingkart125cc 60/35/1.04/1.6 (Rotax 125 Max Senior, D5
+  90/32/1.07/1.55 (Sodi SR5 GX270, Göteborgs Gokartcenter Torslanda;
+  gripG refitted 2026-12-11 with the engine part — one grip for both
+  rental petrol karts: Genk 390cc bot 69.97 s vs the fastest amateur laps
+  69.98–70.35; Torslanda 270cc bot 60.00 s vs the filmed ~59.5, kerbs not
+  in the track yet; was 1.45 from 2026-12-09, fitted with a too-strong
+  top end), Hyrkart390cc 90/32/1.07/1.55 (Sodi RT10 / RT8 GX390, Karting
+  Genk; as the 270cc), Racingkart125cc 60/35/1.04/1.6 (Rotax 125 Max Senior, D5
   slicks; rear brake only). Values from the real
   karts where published, the rest estimates (sources in the plan). Reset
   → 0; completed cars keep the values. Self-aligning steering (caster)

@@ -207,11 +207,14 @@ req:agent/controls  { tick, cars: [ { carId, forward, backward, steering, brake 
   in every kart, through each kart's own brake (pedal lever, hydraulics,
   pads) — so the pedal where the rear locks differs per kart. In a
   straight line the rear locks from `brake` ≈ 0.34 on HyrkartCentralen
-  (its regen uses rear grip too), 0.43 on Hyrkart270cc, 0.47 on
+  (its regen uses rear grip too), 0.48 on Hyrkart270cc, 0.52 on
   Hyrkart390cc, 0.23 on Racingkart125cc (the lowest over its speeds).
   The pads bite a little harder as the kart slows: brake hard at speed
-  and ease off as it slows down (270cc: ≈ 0.52 locks at 80 km/h, ≈ 0.45
-  at 20). Full brake (`1` / `true`) locks every kart. A locked kart
+  and ease off as it slows down (270cc: ≈ 0.50 locks at 80 km/h, ≈ 0.49
+  at 20). The petrol rental karts (Hyrkart270cc, Hyrkart390cc) have a
+  centrifugal clutch: brake below ~26 km/h (270cc) and the engine drops
+  to idle; back on the gas it bogs for a moment while it revs up and the
+  clutch grabs — keep the speed (and revs) up. Full brake (`1` / `true`) locks every kart. A locked kart
   stops worse and steers badly: below ~30 km/h a lock with a little
   steering stays roughly straight, from ~50 km/h almost any steering
   brings it round. Brake hard in a straight line and release the brake as

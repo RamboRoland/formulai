@@ -46,6 +46,9 @@ File keys: Car = `Car.ts`. The others are `physics/<name>.ts`.
 | `tanAlpha`, `sinAlpha` | tan α, sin α (the rear tyre models use these instead of α) | – | as α | tyre |
 | `kappa` (κ) | slip ratio = (ω·wheelRadius − vx) / \|vx\|: how much faster or slower the wheel turns than the ground passes under it | – | − = braking, −1 = locked (≤ −0.5 counts as locked), + = wheelspin | Car (field slipRatio), rearAxle, tyre |
 | `omega` (ω) | the rear axle's spin (both wheels turn together: a spool) | rad/s | ≥ 0 (forward only) | rearAxle, brakes; Car field wheelSpin |
+| `engineSpin` | the engine's own spin at the crankshaft (= ω × gearRatio while the clutch is locked) | rad/s | ≥ 0 | clutch; Car fields engineSpin, clutchLocked |
+| `capacity` | what the centrifugal clutch can pass: 0 below engageRpm, ∝ ω² − ω_engage², the engine's torque at lockRpm | N·m | ≥ 0 | clutch |
+| `axleInertia` | what the axle's spin turns: the axle (0.2) + engineInertia × gearRatio² while the clutch is locked | kg·m² | – | rearAxle, clutch |
 | `Fx` | tyre force along the nose (drive or brake) | N | + = pushes forward, − = braking | Car, rearAxle, tyre |
 | `Fy` | tyre force sideways | N | + = right | tyre (FyM / FyS); in Car: `frontSide` / `rearSide` |
 | `Fz` | vertical load on one wheel (the weight pressing it down) | N | – | tyre, rearAxle (lockingBrake) |
