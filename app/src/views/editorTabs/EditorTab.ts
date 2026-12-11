@@ -1,4 +1,4 @@
-import { createLayout, type GridSettings, type Layout, type OutlineRing, type TrackPath } from '~/tracks/types';
+import { createLayout, type GridSettings, type Kerb, type Layout, type OutlineRing, type TrackPath } from '~/tracks/types';
 
 // Five absolutely-positioned overlay regions floating ON TOP of the editor
 // canvas. The shell owns the DOM nodes; each tab appends/removes its own
@@ -30,6 +30,8 @@ export type VectorTrackState = {
     // Start grid spacing + box size for every layout (Layout tab). Empty =
     // the go-kart defaults.
     grid: GridSettings;
+    // Kerbs (Outline tab, KerbEditor): closed areas over the edge, per track.
+    kerbs: Kerb[];
 };
 
 let pathSeq = 0;
@@ -46,7 +48,7 @@ export const createTrackState = (): VectorTrackState => {
     return {
         paths: [loop], activePathId: loop.id,
         layouts: [first], activeLayoutId: first.id,
-        outline: null, outlinePathsKey: null, grid: {},
+        outline: null, outlinePathsKey: null, grid: {}, kerbs: [],
     };
 };
 

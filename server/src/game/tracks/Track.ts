@@ -1,12 +1,12 @@
 import { Vector } from '../components/Vector';
-import { type TrackJSON, type Anchor, type SectorLine, type Layout, type MainSectorLine, type OutlineRing } from './types';
+import { type TrackJSON, type Anchor, type SectorLine, type Layout, type MainSectorLine, type OutlineRing, type Kerb } from './types';
 import { deserializeTrack } from './serialize';
 import { flattenPaths, projectOntoPath, type FlatPath } from './vector/paths';
 import { isLoopLayout } from './vector/layout';
 import { buildRoute, pathLength, pointAtArc, type Route } from './vector/route';
 import { carCorners } from '../engine/carBody';
 import { drawGridLines, gridLines, gridSlots, GRID_PAINT_M, type GridSlot } from './vector/grid';
-import { buildOutlineGeometry, sectorLineEnds, outlinePath } from './vector/outlineShape';
+import { buildOutlineGeometry, flattenOutline, sectorLineEnds, outlinePath } from './vector/outlineShape';
 import { checkeredCells, drawCheckeredLine } from './vector/checkered';
 import { drawTyreWalls, tyreCenters } from './vector/tyreWalls';
 import type { Bounds, TrackGeometry } from './vector/geometry';
@@ -77,6 +77,10 @@ export class Track {
     // The track edge (bezier rings) — what the game draws, collides with
     // and casts rays against. null = the file has no outline (not raceable).
     public readonly outline: OutlineRing[] | null;
+    // Kerbs (closed areas over the edge; types.Kerb). Drawn only: they are
+    // NOT in `geometry`, so collision, rays and sector lines ignore them
+    // (.claude/tasks/kerbs.md phase 1).
+    public readonly kerbs: Kerb[];
     // Query geometry built from the outline at load (flattened to ≤ 0.1 px
     // lines + a spatial grid). null without an outline.
     public readonly geometry: TrackGeometry | null;
@@ -148,6 +152,7 @@ export class Track {
         this.centerlineSectorLines = layout.sectorLines;
 
         this.outline = data.outline && data.outline.length > 0 ? data.outline : null;
+        this.kerbs = data.kerbs ?? [];
         // This layout's tyre walls collide, block rays and cut sector lines.
         this.geometry = this.outline ? buildOutlineGeometry(this.outline, layout.walls ?? []) : null;
         if (!this.outline) {
@@ -378,6 +383,12 @@ export class Track {
 
     // Centre of every tyre in this layout's tyre walls (as draw() places
     // them), for the 3D tyres.
+    // Each kerb flattened like the outline (closed polyline, world px), for
+    // the App's 2D / 3D drawing.
+    public kerbRings(): { x: number; y: number }[][] {
+        return this.kerbs.length > 0 ? flattenOutline(this.kerbs.map(k => k.nodes)) : [];
+    }
+
     public tyres(): { x: number; y: number }[] {
         return (this.geometry?.walls.lines ?? []).flatMap(line => tyreCenters(line));
     }

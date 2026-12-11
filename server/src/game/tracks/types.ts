@@ -84,6 +84,30 @@ export type TyreWall = {
     nodes: OutlineNode[];   // ≥ 2; first → last, no closing segment
 };
 
+// A kerb (.claude/tasks/kerbs.md): a CLOSED area of bezier nodes — the
+// outline's node shape — drawn over the track edge, per track (every
+// layout drives over the same kerbs). Robin places every point: where it
+// starts and ends along the track, how far out and in it reaches; pointy
+// ends = a taper. For now it is only drawn: the outline stays the crash
+// edge. The profile is for the physics later: across the kerb, from where
+// it leaves the asphalt, it rises at `firstAngleDeg` for `firstWidthM`,
+// then at `secondAngleDeg`, up to `heightM` (Robin: "a shallow one where it
+// touches the track, then a higher one"). Omitted = KERB_DEFAULTS. A flat
+// kerb (Robin: "a toggle on flat or not") is painted at track level: no
+// rise, its profile ignored.
+export type Kerb = {
+    nodes: OutlineNode[];      // ≥ 3; closed (the last connects back to the first)
+    flat?: boolean;            // true = no rise (painted at track level); omitted = raised
+    stripes?: 'along';         // the paint: 'along' = red / white bands parallel to the edge (wide run-off kerbs); omitted = blocks across the edge (apex kerbs)
+    heightM?: number;          // its top above the asphalt (m)
+    firstAngleDeg?: number;    // the shallow part where it meets the asphalt (°)
+    firstWidthM?: number;      // ... this wide (m)
+    secondAngleDeg?: number;   // then the steeper part, up to heightM (°)
+};
+
+// A kerb's profile when not set (estimates: typical karting apex kerbs).
+export const KERB_DEFAULTS = { heightM: 0.05, firstAngleDeg: 8, firstWidthM: 0.2, secondAngleDeg: 25 } as const;
+
 // A closed ring of outline nodes (last connects back to first). A loop
 // track has an outer ring plus one inner (infield) ring; on-track = inside
 // an odd number of rings, so ring direction doesn't matter.
@@ -132,6 +156,9 @@ export type TrackJSON = {
         // the editor (Outline tab), then fine-tunable by hand. Shared by
         // every layout. Missing = not generated yet (not raceable).
         outline?: OutlineRing[];
+        // Kerbs: closed areas over the track edge, shared by every layout
+        // (see Kerb). Omitted = none.
+        kerbs?: Kerb[];
     };
     // ≥ 1. Each layout is one sector line setup (start/finish, lap times,
     // direction). Loop vs one-way is derived per layout, never stored.

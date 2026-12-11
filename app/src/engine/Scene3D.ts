@@ -12,6 +12,7 @@ import { TireMarks } from './tireMarks';
 import type { DrawTrack, Prop } from './DrawTrack';
 import { fromMetersToPixels } from '~/helper';
 import { paintGeometry } from './paintStrips';
+import { disposeKerbMesh, kerbMeshes } from './kerbMeshes';
 import { asphaltGeometry } from './trackGround';
 import { RubberLine } from './rubberLine';
 import { Crowd, STAND_MODELS } from './crowd';
@@ -185,6 +186,8 @@ export class Scene3D {
     private readonly trackSurface: THREE.Mesh<THREE.BufferGeometry, THREE.MeshToonMaterial>;
     private trackSurfaceFor: DrawTrack | null = null;
     private readonly trackPaint: THREE.Mesh<THREE.BufferGeometry, THREE.MeshToonMaterial>;
+    // The kerbs (kerbMeshes), rebuilt per track.
+    private kerbs: THREE.Mesh[] = [];
     private readonly tyreGeometry = new THREE.CylinderGeometry(TYRE_RADIUS_PX, TYRE_RADIUS_PX, TYRE_HEIGHT_PX, 20);
     private readonly tyreHoleGeometry = new THREE.CylinderGeometry(TYRE_RADIUS_PX * 0.45, TYRE_RADIUS_PX * 0.45, 0.5, 16);
     private tyres: THREE.InstancedMesh[] = [];
@@ -418,6 +421,7 @@ export class Scene3D {
         this.ground.visible = perspective;
         this.trackSurface.visible = perspective;
         this.trackPaint.visible = perspective;
+        for (const kerb of this.kerbs) kerb.visible = perspective;
         for (const mesh of this.tyres) mesh.visible = perspective;
         this.trackReflection.update(this.reflectionAmount, perspective, width, height);
         this.scene.background = perspective ? this.skyColor : null;
@@ -594,6 +598,9 @@ export class Scene3D {
         this.trackSurface.geometry = asphaltGeometry(rings, 0);
         this.trackPaint.geometry.dispose();
         this.trackPaint.geometry = paintGeometry(track.paintStrips(), track.paintQuads(), 0, PAINT_COLOR);
+        for (const kerb of this.kerbs) { this.scene.remove(kerb); disposeKerbMesh(kerb); }
+        this.kerbs = kerbMeshes(track, this.gradientMap);
+        for (const kerb of this.kerbs) { kerb.visible = this.trackPaint.visible; this.scene.add(kerb); }
 
         for (const mesh of this.tyres) {
             this.scene.remove(mesh);
