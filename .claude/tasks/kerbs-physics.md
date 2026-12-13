@@ -151,3 +151,33 @@ T7 35, H2 43, C9/C10 51/52, lap 58.59 official / ~59.5 filmed.
   49.7 (video 35 / 43 / 51). Both @0.97 crash.
 - Next: re-fit gripG (270cc to the video apexes with the kerb line +
   warp; 390cc to Genk); the Racingkart's looseness after (waits for Genk).
+
+## gripG re-fit (2026-12-13; Robin: keep 1.55)
+Grid (per-wheel rear + kerb warp; Torslanda with LINE_KERBS=1), best clean
+lap over pace 0.93–0.98:
+
+| gripG | Torslanda 270cc | Genk 390cc (amateur best 69.98–70.35, video PB 71.18) |
+|---|---|---|
+| 1.50 | 58.93 | 71.40 |
+| 1.55 | **58.42** (0.95) | 70.60 |
+| 1.60 | 57.90 (0.98) | 70.02 |
+| 1.65 | 57.62 | 69.53 |
+
+- Torslanda's apex times barely move with grip (±0.3 s 1.50 → 1.65); the
+  bot is ~0.5 s ahead of the video at H1, ~1.3 s from T7 on.
+- Why Torslanda got ~1.9 s faster than the 2026-12-11 fits: Robin
+  RE-TRACED the whole track on a new aerial photo
+  (backgrounds/Torslanda_utomhus.png): path-1 26 → 46 points, GP route
+  1035.3 → 993.6 m, ~2 km of edge moved > 0.3 m (up to 7 m). Same physics,
+  asphalt line: old track 60.67, new 58.75 (@0.95).
+- Decision (Robin): the new trace is the real track; gripG stays 1.55 —
+  Torslanda 58.42 vs the official 58.59 (target: a little quicker, toward
+  the venue best 58.0). Genk (70.60 @1.55) re-checked once its kerbs are
+  drawn (Torslanda's kerbs were worth 0.25–0.37 s).
+
+## Left (phase E)
+- Genk kerbs (Robin draws) → re-check Genk at 1.55.
+- Should laptimes (expectedLapTimes) use the kerb line (LINE_KERBS) by
+  default? Then `npm run laptimes -- --yes` with Robin; deploy (drivable
+  kerbs + kerb physics together).
+- Racingkart looser with per-wheel rear (COAST FAIL) — waits for its Genk data.
