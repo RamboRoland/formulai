@@ -214,3 +214,62 @@ lap over pace 0.93–0.98:
   being too short (−1.6 % / −3.4 %).
 - Left: Genk kerbs (Robin) → re-check; then laptimes (kerb line? margin
   0.6?) with Robin; deploy kerbs + physics together.
+
+## RESUME HERE (2026-12-13 end; Robin: "we hold until I'm done with Genk, note down everything")
+
+**Waiting for Robin:** he is REMAKING Genk with kerbs, keeping it 1 360 m.
+When he says done: ask published or local → `npm run fetch` (only once he
+has published) or read his local bucket → check GP = 1 360 m and that the
+kerbs connect to the edge → run the 390cc at gripG 1.60, asphalt line and
+kerb line (LINE_KERBS=1 LINE_MARGIN=0.6), apex times vs his Genk video
+(kart-390cc.md: 6.86 / 11.38 / 22.74 / 33.14 / 44.26 / 53.02 / 56.50 /
+63.86 / 71.18; fast amateurs 69.98–71.54).
+
+**Branches / worktrees (all commits as Robin, no co-author lines):**
+- main = origin/main (8854a8d, "Scale track" editor tool, DEPLOYED).
+- feat/kerbs-3d (~/Projects/formulai-kerbs-3d): 3D kerbs d01e866, ride
+  ae43741, drivable kerbs 8b53f04 + docs. NOT merged; merged INTO this
+  branch. Ship together with the physics (Robin's D2).
+- feat/diagonal-jacking (THIS worktree ~/Projects/formulai-step-out): merge
+  028e2d5, kerb heights 42723d7, frame twist 00958dd, LINE_KERBS option
+  91d5042, per-wheel rear 5b39350, crash by wheels ee6bee8, gripG 1.60
+  71ff86c, notes. NOT merged / pushed.
+- feat/editor-scale (~/Projects/formulai-editor-scale): merged + deployed.
+- Test servers 8081 / 5174 were left running from the editor-scale
+  worktree (EDITOR_PASSWORD kerbcheck) — Robin may be editing through them.
+
+**Tracks (live Space = local S3, fetched 2026-12-13):** Torslanda GP
+1 010.00 m (re-traced + scaled by Robin), Genk GP 1 360.00 m (scaled, no
+kerbs yet — being remade). Torslanda's WR (66.117, 2026-12-10, old track)
+is still in records/torslanda.json — Robin decides on a reset.
+
+**Numbers at real size, gripG 1.60 (this branch):** Torslanda 270cc kerb
+line (margin 0.6) 58.63 s vs official 58.59, apexes within ~0.6 s of the
+video; asphalt line ~59.3. Genk 390cc (no kerbs) 71.18 = the video lap.
+Braking suite 89 / 5 / 25, 0 alarms.
+
+**Measurement scripts** (untracked, the repo is public):
+`.claude/tasks/kart-parts-scratch/scripts/kerbs/` — run from
+`server/` with `node -r ts-node/register <script> <tracks.json>`
+(a JSON ARRAY of track files: dump them from S3 first):
+- apexRun.ts — lap + apexes + kerb contacts (env VARIANT, LINE_KERBS,
+  NO_WARP=1 = twist off, LINE_MARGIN) — Torslanda.
+- fit.ts — gripG grid (env GRIPG, WHICH=T|G, LINE_KERBS, LINE_MARGIN).
+- laps.ts — every loop layout's bot lap (env ONLY=<track>).
+- where.ts — where the bot crashes (hooks GameEngine.checkCarCollision).
+- tyres.ts — how far each tyre is past the edge at a pose.
+- lap.ts / lapT.ts / lapK.ts — older quick lap checks.
+Scripts' imports use absolute worktree paths in places: check the top.
+
+**Open decisions / next steps (in order):**
+1. Genk with kerbs (above).
+2. Rewrite the braking suite's HAIRPIN test ("rental ≤ 7°" → catchable,
+   Robin's 1A 2026-12-10); 390cc P5 ≈ → FAIL to look at.
+3. laptimes: use the kerb line by default? margin 0.6 (bot needs it for
+   Torslanda's H2 kerb)? → then `npm run laptimes -- --yes` WITH Robin.
+4. Deploy: merge feat/diagonal-jacking (incl. kerbs) → main, with Robin.
+   Agents' docs already describe drivable kerbs + crash by tyres.
+5. Later: kerb grip factor (research says 0.90, low confidence; now 1.0),
+   rubber + tyre marks on kerbs (kerbs-3d.md step 2b), Racingkart looser
+   with per-wheel rear (waits for its Genk data), Robin's earlier note of
+   the Player kart driving off by itself in my Chrome tests (unexplained).
