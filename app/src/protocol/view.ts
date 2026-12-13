@@ -6,6 +6,10 @@ export type OutlineNode = { pos: Point; in?: Point; out?: Point; asymmetric?: bo
 // Everything the App needs to draw one layout, ready-made by the server.
 // Sent only when the viewer's layout changes; `key` = track + layout +
 // content hash (the App keeps it in memory for one page load).
+// A raised kerb's cross-section (metres / degrees): from the asphalt it rises
+// at firstAngleDeg for firstWidthM, then at secondAngleDeg, up to heightM.
+export type KerbProfileView = { heightM: number; firstAngleDeg: number; firstWidthM: number; secondAngleDeg: number };
+
 export type RenderTrack = {
     key: string;
     name: string;    // track file name (props are seeded by it)
@@ -21,7 +25,7 @@ export type RenderTrack = {
     paintStrips: { line: Point[]; closed: boolean; a: number; b: number }[]; // 3D paint
     paintQuads: { corners: Point[]; color: string }[];                       // 3D start / finish squares
     tyres: Point[];                  // every tyre centre (3D)
-    kerbs: { nodes: OutlineNode[]; ring: Point[]; flat: boolean; stripes: 'across' | 'along' }[]; // kerb areas: as drawn (nodes) + their shape (ring: follows the track edge where connected; 2D + 3D draw it); flat = painted, no rise; stripes across / along the edge
+    kerbs: { nodes: OutlineNode[]; ring: Point[]; flat: boolean; stripes: 'across' | 'along'; profile: KerbProfileView | null }[]; // kerb areas: as drawn (nodes) + their shape (ring: follows the track edge where connected; 2D + 3D draw it); flat = painted, no rise; stripes across / along the edge; profile = its cross-section, defaults filled in (null = flat; the 3D mesh rises by it)
     props: { model: string; x: number; y: number; rotationY: number; diameterPx: number }[];
 };
 

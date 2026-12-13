@@ -3,6 +3,7 @@ import type { RenderTrack } from '../protocol';
 import type { Track } from '../game/tracks/Track';
 import { TRACK_REGISTRY, TRACK_SOURCE } from '../game/tracks/registry';
 import { placeTrackProps } from '../game/engine/trackProps';
+import { kerbProfile } from '../game/tracks/vector/kerbProfile';
 
 const cache = new WeakMap<Track, RenderTrack>();
 
@@ -34,7 +35,7 @@ export function renderTrack(track: Track): RenderTrack {
         paintStrips: track.paintStrips(),
         paintQuads: track.paintQuads(),
         tyres: track.tyres(),
-        kerbs: track.kerbRings().map((ring, i) => ({ nodes: track.kerbs[i].nodes, ring, flat: !!track.kerbs[i].flat, stripes: track.kerbs[i].stripes ?? 'across' })),
+        kerbs: track.kerbRings().map((ring, i) => ({ nodes: track.kerbs[i].nodes, ring, flat: !!track.kerbs[i].flat, stripes: track.kerbs[i].stripes ?? 'across', profile: kerbProfile(track.kerbs[i]) })),
         props: placeTrackProps(track),
     });
     cache.set(track, result);
