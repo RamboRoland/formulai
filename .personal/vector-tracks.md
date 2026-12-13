@@ -488,6 +488,21 @@ scale factor.
   default once calibrated).
 - "Remove background" button.
 
+**Scale track** (2026-12-13, plan `.claude/tasks/editor-scale.md`; Robin's
+re-traced Torslanda measured 993.6 m vs the venue's 1 010 m): Track tab,
+"Scale track" button next to "Background" (same right inspector, one at a
+time). Pick a layout (its lap length = the centreline route through its
+sector lines, as the Layout tab's "Length"), type the TARGET length → the
+factor (target ÷ now) is shown → Apply (confirm). Scales EVERYTHING drawn
+about the track's centre (`tracks/vector/scaleTrack.ts`): paths (anchors,
+bezier handles, half-widths), outline, kerbs (+ a band's start / end /
+width / taper), areas, every layout's sector lines, main sector lines and
+tyre walls — AND the background (offset like a point, scale × factor,
+rotation kept), so the drawing stays exactly on the photo; only the
+world's size changes. Not scaled: real-world metres (start-grid settings,
+kerb profiles). An in-date outline stays in date. Nothing saved until Save
+/ Publish; after publishing the track's WR + expected lap times are stale.
+
 **Z-order:** background renders BELOW the grid so grid lines stay visible
 as a scale reference while tracing. Anchors + sector lines render on top of
 both.

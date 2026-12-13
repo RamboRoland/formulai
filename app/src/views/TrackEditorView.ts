@@ -7,6 +7,7 @@ import { TrackFileMenu } from './TrackFileMenu';
 import type { TrackData } from '~/tracks/serialize';
 import { backgroundUrl, deleteBackground, listBackgrounds, uploadBackground } from '~/tracks/store';
 import { fromPixelsToMeters, fromPixelsToCm } from '~/helper';
+import { layoutRouteLength, scaleTrack, trackCentre } from '~/tracks/vector/scaleTrack';
 
 // Base zoom: viewport width should show this many world-pixels. At 24 px/m
 // that's 125 m across the viewport at default zoom (preserves roughly the
@@ -86,6 +87,12 @@ export class TrackEditorView implements View {
     private shellRightInspectorEl: HTMLDivElement | null = null;
     private shellBottomRightEl: HTMLDivElement | null = null;
     private backgroundInspectorVisible = false;
+    // "Scale track" panel (.claude/tasks/editor-scale.md): shares the right
+    // inspector with the background panel (one at a time).
+    private scaleInspectorVisible = false;
+    private scaleLayoutId: string | null = null;
+    private scaleTargetM: number | null = null;
+    private scaleStatus: string | null = null;
     // The server's backgrounds (null = not loaded yet) and the panel's last
     // message (upload / delete).
     private backgrounds: string[] | null = null;
@@ -657,10 +664,21 @@ export class TrackEditorView implements View {
                 'Background',
                 () => {
                     this.backgroundInspectorVisible = !this.backgroundInspectorVisible;
+                    this.scaleInspectorVisible = false;
                     this.renderBackgroundInspector();
                 },
             );
             this.shellTopStripEl.appendChild(bgBtn);
+            const scaleBtn = this.makeOverlayButton(
+                'Scale track',
+                () => {
+                    this.scaleInspectorVisible = !this.scaleInspectorVisible;
+                    this.backgroundInspectorVisible = false;
+                    this.scaleStatus = null;
+                    this.renderBackgroundInspector();
+                },
+            );
+            this.shellTopStripEl.appendChild(scaleBtn);
         }
         this.overlays.topStrip.appendChild(this.shellTopStripEl);
 
@@ -688,6 +706,7 @@ export class TrackEditorView implements View {
     private renderBackgroundInspector(): void {
         const el = this.shellRightInspectorEl;
         if (!el) return;
+        if (this.scaleInspectorVisible) { this.renderScaleInspector(el); return; }
 
         if (!this.backgroundInspectorVisible) {
             el.style.display = 'none';
@@ -818,6 +837,95 @@ export class TrackEditorView implements View {
         removeBtn.style.backgroundColor = '#8a2a2a';
         row.append(lockBtn, removeBtn);
         el.appendChild(row);
+    }
+
+    // "Scale track": scale EVERYTHING drawn (paths, outline, kerbs, areas,
+    // tyre walls, sector lines) and the background photo with it, to a
+    // target lap length of one layout (Robin 2026-12-13; scaleTrack.ts).
+    // Nothing is saved until Save / Publish.
+    private renderScaleInspector(el: HTMLDivElement): void {
+        el.style.display = 'flex';
+        el.replaceChildren();
+        const state = this.trackState;
+        const title = document.createElement('div');
+        title.textContent = 'Scale track';
+        Object.assign(title.style, { fontWeight: 'bold', fontSize: '13px' });
+        const note = document.createElement('div');
+        note.textContent = 'Scales everything drawn — paths, outline, kerbs, areas, tyre walls, sector lines — and the background photo with it, so it all stays in place on the photo. Start-grid sizes and kerb profiles (metres) stay. Save or publish afterwards.';
+        Object.assign(note.style, { opacity: '0.7', maxWidth: '240px', lineHeight: '1.35' });
+        el.append(title, note);
+
+        const lengths = state.layouts.map(l => ({ layout: l, px: layoutRouteLength(state.paths, l) }));
+        const usable = lengths.filter(x => x.px !== null);
+        if (usable.length === 0) {
+            const none = document.createElement('div');
+            none.textContent = 'No layout has a lap to measure (needs its sector lines).';
+            el.appendChild(none);
+            return;
+        }
+        if (!this.scaleLayoutId || !usable.some(x => x.layout.id === this.scaleLayoutId)) {
+            this.scaleLayoutId = (usable.find(x => x.layout.id === state.activeLayoutId) ?? usable[0]).layout.id;
+            this.scaleTargetM = null;
+        }
+        const chosen = usable.find(x => x.layout.id === this.scaleLayoutId)!;
+        const currentM = fromPixelsToMeters(chosen.px!);
+
+        el.appendChild(this.makeInspectorLabel('Layout'));
+        const picker = document.createElement('select');
+        Object.assign(picker.style, this.inputStyle());
+        for (const x of usable) {
+            const option = document.createElement('option');
+            option.value = x.layout.id;
+            option.textContent = `${x.layout.name} — ${fromPixelsToMeters(x.px!).toFixed(1)} m`;
+            option.selected = x.layout.id === this.scaleLayoutId;
+            picker.appendChild(option);
+        }
+        picker.addEventListener('change', () => { this.scaleLayoutId = picker.value; this.scaleTargetM = null; this.renderBackgroundInspector(); });
+        el.appendChild(picker);
+
+        el.appendChild(this.makeInspectorLabel(`Lap length now: ${currentM.toFixed(1)} m — target (m)`));
+        const target = document.createElement('input');
+        target.type = 'number';
+        target.step = '0.1';
+        target.min = '1';
+        target.value = (this.scaleTargetM ?? Math.round(currentM * 10) / 10).toFixed(1);
+        Object.assign(target.style, this.inputStyle());
+        el.appendChild(target);
+
+        const info = document.createElement('div');
+        Object.assign(info.style, { maxWidth: '240px' });
+        el.appendChild(info);
+        const apply = this.makeOverlayButton('Apply', () => {
+            const targetM = Number(target.value);
+            const factor = targetM / currentM;
+            if (!(factor > 0) || Math.abs(factor - 1) < 1e-6) return;
+            if (!window.confirm(`Scale the whole track and its background ×${factor.toFixed(5)}?\n${chosen.layout.name}: ${currentM.toFixed(1)} → ${targetM.toFixed(1)} m.\nNothing is saved until you Save / Publish. After publishing, this track's world record and expected lap times are out of date.`)) return;
+            // The outline stays in date if it was (it scales with the paths).
+            const outlineInDate = state.outlinePathsKey !== null && state.outlinePathsKey === pathsKey(state.paths);
+            const background = scaleTrack(state, this.background, factor, trackCentre(state.paths));
+            if (background && this.background) this.background = { ...this.background, ...background };
+            if (outlineInDate) state.outlinePathsKey = pathsKey(state.paths);
+            this.scaleTargetM = null;
+            this.scaleStatus = `Scaled ×${factor.toFixed(5)} — ${chosen.layout.name} is now ${fromPixelsToMeters(layoutRouteLength(state.paths, chosen.layout) ?? 0).toFixed(1)} m. Save or publish to keep it.`;
+            this.switchTab(this.activeTabId); // remount: tabs drop cached geometry
+        });
+        const update = () => {
+            const targetM = Number(target.value);
+            const factor = targetM / currentM;
+            const ok = factor > 0 && Number.isFinite(factor) && Math.abs(factor - 1) >= 1e-6;
+            info.textContent = ok ? `Factor ×${factor.toFixed(5)} (${((factor - 1) * 100).toFixed(2)} %)` : 'Type a different length to scale.';
+            apply.disabled = !ok;
+            this.scaleTargetM = Number.isFinite(targetM) ? targetM : null;
+        };
+        target.addEventListener('input', update);
+        update();
+        el.appendChild(apply);
+        if (this.scaleStatus) {
+            const status = document.createElement('div');
+            status.textContent = this.scaleStatus;
+            Object.assign(status.style, { color: '#8bc34a', maxWidth: '240px' });
+            el.appendChild(status);
+        }
     }
 
     private makeInspectorLabel(text: string): HTMLDivElement {
