@@ -402,7 +402,7 @@ gets `res:lobby/createError` — run fast training against a local server
         centerAngle: number; // nose vs the centre line's direction at the car's nearest point ÷ 180°
                              // (4 decimals): 0 = parallel, + = nose right of the track,
                              // ±1 = facing backwards (|centerAngle| < 0.5 ⇔ facing = true)
-        hasCollision: boolean; // true = crashed: the car stops and stays where it crashed until you restart it (§6) — it can't steer or reverse out
+        hasCollision: boolean; // true = crashed: the car stops and stays where it crashed until you restart it (§6) — it can't steer or reverse out. Crashed = a TYRE's outer edge off the track (asphalt + kerbs; the body may hang over the grass) or the body touching a tyre wall
         // Tyre slip, normalised (4 decimals): signed ones -1..1, + = right. All 0 while reversing.
         yawRate: number;      // turn rate ÷ the most the grip allows at this speed (gripG × 9.81 / speed):
                               // 1 = rotating as fast as the tyres can carry; less than the steering asks = understeer
@@ -441,7 +441,8 @@ gets `res:lobby/createError` — run fast training against a local server
                               // forces summed as vectors — close to, but lower than, the mean of the
                               // two front values in tight turns
         rays: number[];   // 12 distances from the car's body to the track edge or a tyre wall, px
-                          // (max 1000; 0 = the start point is off track). The track = asphalt AND
+                          // (max 1000; 0 = the start point is off track — a body point over the grass
+                          // reads 0 although the kart hasn't crashed: crashes are by the tyres). The track = asphalt AND
                           // kerbs: kerbs are drivable, a ray ends at a kerb's outer side (grass
                           // beyond = crash). Index = direction, degrees
                           // from the nose, + = right: 0 forward 0, 1 forward-right 45, 2 right 90,

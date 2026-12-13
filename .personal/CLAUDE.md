@@ -645,8 +645,13 @@ the last one out pauses it.
   `GameEngine.checkCarCollision` (one car against the track — despite the
   name). Cars don't collide with each other: they drive through one
   another
-- Colliding = a car corner off the track or inside a wall, or a car side
-  crossing the edge / touching a wall. "The track" = the DRIVABLE surface
+- Colliding (CRASH BY WHEELS since 2026-12-13, Robin; plan
+  `.claude/tasks/crash-by-wheels.md`): a TYRE's outer edge off the track —
+  the quad through the four tyres' outer sides (± half the wheelbase, ±
+  half the track + half the tyre width; its corners off or its sides
+  crossing the edge) — or the BODY touching a tyre wall. The body may hang
+  over the grass, as a real kart's sidepods do (Torslanda's H2 apex kerb).
+  Random spawns still check the whole body. "The track" = the DRIVABLE surface
   (2026-12-13, plan `.claude/tasks/kerbs-drivable.md`): the outline +
   every kerb's shape, raised and flat (`vector/drivable.ts`
   DrivableSurface: a second TrackGeometry of `Track.kerbRings()` sharing

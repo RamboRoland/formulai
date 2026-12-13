@@ -483,31 +483,42 @@ export class GameEngine extends BaseEngine<GameEngineEvents> {
     // Colliding = any corner of the car's rectangle is off the track, or any
     // of its sides crosses the track edge (catches a sharp inner corner of
     // the outline poking into the side of the car between two corners).
+    // Crashed (Robin 2026-12-13, .claude/tasks/crash-by-wheels.md): on the
+    // grass it is the TYRES that count — a kart's body (sidepods, bumpers)
+    // hangs over the grass freely, as on a real kerb. So: a crash when a
+    // tyre's OUTER edge leaves the drivable surface (asphalt + kerbs) — the
+    // quad through the four tyres' outer sides, its corners off or its sides
+    // crossing the edge (a sharp inner corner between the wheels) — or when
+    // the BODY touches a tyre wall (a bumper on a barrier). (x, y) = the
+    // car's box corner as Car.x / y (the position being tested).
     private checkCarCollision(car: Car, x: number, y: number): boolean {
-        const halfWidth = car.widthPx / 2;
-        const halfLength = car.lengthPx / 2;
         const rad = (car.angle * Math.PI) / 180;
-
-        const centerX = x + halfWidth;
-        const centerY = y + halfLength;
-
-        // In order around the rectangle, so consecutive corners form its sides.
-        const corners = [
-            { x: -halfLength, y: -halfWidth },
-            { x:  halfLength, y: -halfWidth },
-            { x:  halfLength, y:  halfWidth },
-            { x: -halfLength, y:  halfWidth },
-        ].map(corner => ({
-            x: centerX + corner.x * Math.cos(rad) - corner.y * Math.sin(rad),
-            y: centerY + corner.x * Math.sin(rad) + corner.y * Math.cos(rad),
-        }));
-
+        const cos = Math.cos(rad), sin = Math.sin(rad);
+        const centerX = x + car.widthPx / 2;
+        const centerY = y + car.lengthPx / 2;
+        // (along the nose, to the right) px → world, around the box's centre.
+        const at = (along: number, right: number) => ({ x: centerX + along * cos - right * sin, y: centerY + along * sin + right * cos });
+        const ring = (points: { x: number; y: number }[], crosses: (a: { x: number; y: number }, b: { x: number; y: number }) => boolean) =>
+            points.some((a, i) => crosses(a, points[(i + 1) % points.length]));
         const track = car.track;
-        if (corners.some(c => track.isPointColliding(c.x, c.y))) return true;
-        return corners.some((a, i) => {
-            const b = corners[(i + 1) % corners.length];
-            return track.segmentCrossesEdge(a.x, a.y, b.x, b.y);
-        });
+
+        // The tyres' outer sides: ± half the wheelbase along, ± half the track
+        // + half the tyre width across (front / rear their own).
+        const halfBase = fromMetersToPixels(car.wheelbaseMeters) / 2;
+        const frontTrack = car.slip?.frontTrackMeters ?? car.widthM * 0.8, rearTrack = car.slip?.rearTrackMeters ?? car.widthM * 0.8;
+        const [frontTyre, rearTyre] = car.tyreWidthMeters;
+        const frontOut = fromMetersToPixels(frontTrack + frontTyre) / 2, rearOut = fromMetersToPixels(rearTrack + rearTyre) / 2;
+        const wheels = [at(halfBase, -frontOut), at(halfBase, frontOut), at(-halfBase, rearOut), at(-halfBase, -rearOut)];
+        if (wheels.some(w => track.isPointColliding(w.x, w.y))) return true;
+        if (ring(wheels, (a, b) => track.segmentCrossesEdge(a.x, a.y, b.x, b.y))) return true;
+
+        // The body against the tyre walls.
+        const walls = track.geometry?.walls;
+        if (!walls) return false;
+        const halfLength = car.lengthPx / 2, halfWidth = car.widthPx / 2;
+        const body = [at(-halfLength, -halfWidth), at(halfLength, -halfWidth), at(halfLength, halfWidth), at(-halfLength, halfWidth)];
+        if (body.some(c => walls.contains(c.x, c.y))) return true;
+        return ring(body, (a, b) => walls.segmentHits(a.x, a.y, b.x, b.y));
     }
 
     private checkSectorLinePass(player: Player): void {
