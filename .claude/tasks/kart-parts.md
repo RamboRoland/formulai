@@ -314,3 +314,25 @@ Plan (each step on a copy, old vs new, Robin verifies before the next):
 - Proof: the clutch moved from Car.ts into clutch.ts = physics trace BYTE-IDENTICAL to the measured copy (eng1, then eng3 with GRIPG / GRIPG390 / ENG390 / JACK=0.25 before the Centralen revert); vs 9f38e83 only the 270cc + 390cc rows change (Centralen, Racingkart identical).
 - vs 9f38e83: braking suite 86/5/28 → 86/5/28 (same verdicts), 0 alarms. 270cc Torslanda lap 2 @0.95–0.98: 60.10 / 59.90 / 59.75 / crash → 60.48 / 60.27 / 60.12 / **60.00**. 390cc Genk: 71.68 / 71.37 / 71.10 / 70.93 → 70.82 / 70.47 / 70.20 / **69.97**. Lock pedal 270cc 0.433 → 0.481, 390cc 0.469 → 0.519. 270cc 0–60 11.7 → 12.1 s, 0–70 15.9 → 19.0 s; 390cc 0–80 17.1 → 17.5 s; tops unchanged (79.6 / 89.5).
 - Not done: `npm run laptimes` (expectedLapTimes) — only with Robin; kerbs (C) + per-wheel rear + kerb physics (copies eng4 / eng5).
+
+## RESUME HERE (2026-12-11, Robin: "note down everything you need to continue the car-part stuff later")
+
+**State**
+- `feat/diagonal-jacking` (worktree `~/Projects/formulai-step-out`), NOT merged / pushed. Top: ff117bb engine part (engine rpm + centrifugal clutch `physics/clutch.ts`, 270cc top end from the video sound, gripG 1.55 for 270cc + 390cc, jacking 0.25 for 270 / 390, Centralen 0.5) + 6cf433b docs. Branched from main 5112c61 — main has since got the kerbs (merge e4f79d3 deployed; 4d524d7 = edge line 12 cm + kerbs over the line, merged, NOT pushed — Robin deploys). Merge main into this branch before the kerb physics.
+- Measured (this branch vs 9f38e83): braking suite 86/5/28 unchanged, 0 alarms; Torslanda 270cc lap 2 60.00 @0.98 (filmed ~59.5, official 58.59); Genk 390cc 69.97 @0.98 (fastest amateurs 69.98–70.35).
+- expectedLapTimes NOT written (dry run 2026-12-11: 30 values change) — only after kerbs, with Robin (`npm run laptimes -- --yes`).
+- Scratch work saved in `kart-parts-scratch/` (README there): raised-kerb frame-warp model, per-wheel rear grip, bot scratch hooks, measuring scripts, the video rpm data.
+
+**Robin is now drawing the real kerbs** (Torslanda first) in the live editor. Then:
+1. `npm run fetch` with Robin (Space → local S3) to get the real kerbs.
+2. Merge main into this branch.
+3. Kerb physics (phase 2, `.claude/tasks/kerbs.md` in the kerbs worktree / main): kerb = road (TrackGeometry: outline ∪ kerb areas, use `followEdge` shapes); a wheel on a RAISED kerb stands higher by its profile (depth from the asphalt edge → first angle over firstWidthM, then second angle, up to heightM; flat kerbs: no rise) → frame warp → diagonal load (port `kart-parts-scratch/patches/physics-kerb.ts`); per-wheel rear grip (port the PERWHEEL block — without kerbs it made HAIRPIN rows 38° and the lap +0.25 s, with kerbs it gave a rotation pulse; re-measure with REAL kerbs); kerb grip (painted / wet?) is an open question.
+4. The bot uses the kerbs (line generator: kerb areas as road; Robin uses the H2, T4 and last-corner kerbs).
+5. Re-check gripG 1.55 at Torslanda (target the filmed 59.5 / official 58.59 with kerbs) and Genk; braking + step-out suites; then laptimes with Robin.
+
+**Open questions / leads (Robin's facts in memory: kart-driving-principles)**
+- Hairpin 2: the real kart is ~3–4 km/h faster (sound); in the sim the limit is the EXIT (front at its peak, the kart pushes wide). Kerbs + per-wheel rear are the candidates; the bot also wastes rotation (it steers it away).
+- Bog-down: modelled via the clutch (below ~26 km/h the engine idles; back on the gas it bogs ~0.2 s). Robin: "brake too much → under a certain rpm → it bogs"; rentals worse (anti gas/brake).
+- 390cc gearing: Genk sound hints 12/44 (66–73 rpm per km/h) vs our 14/44 (57) — unconfirmed.
+- Torslanda kerbs are green/yellow + white (Göteborg 2025 orthophoto) — kerb colour option? (Robin to decide.)
+- Open orthophoto source (CC0): Göteborgs Stad WMS `https://opengeodata.goteborg.se/services/ortofoto/wms/v1`, layer `orto_2025`, ~8 cm/px fetched at the track.
