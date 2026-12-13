@@ -235,8 +235,8 @@ kerb line (LINE_KERBS=1 LINE_MARGIN=0.6), apex times vs his Genk video
   91d5042, per-wheel rear 5b39350, crash by wheels ee6bee8, gripG 1.60
   71ff86c, notes. NOT merged / pushed.
 - feat/editor-scale (~/Projects/formulai-editor-scale): merged + deployed.
-- Test servers 8081 / 5174 were left running from the editor-scale
-  worktree (EDITOR_PASSWORD kerbcheck) — Robin may be editing through them.
+- Test servers 8081 / 5174: stopped (Robin, end of 2026-12-13). Start
+  them from the worktree under test when needed (never 5173 / 8080).
 
 **Tracks (live Space = local S3, fetched 2026-12-13):** Torslanda GP
 1 010.00 m (re-traced + scaled by Robin), Genk GP 1 360.00 m (scaled, no
