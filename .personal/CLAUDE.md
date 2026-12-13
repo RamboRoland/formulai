@@ -356,6 +356,13 @@ the last one out pauses it.
   (estimate: fully sliding at κ = −1 / tan α = 1; the data falls faster
   past the peak — that fit NOT taken, 2e / 2f). Slips use ≥ 1 m/s
   (`slipSpeed`). The front stays lateral-only (no front brakes)
+- kerb (`physics/kerb.ts`, 2026-12-13, plan `.claude/tasks/kerbs-physics.md`):
+  wheel heights on a raised kerb (`Track.kerbHeightAt`, `Car.kerbDiagonalAt`
+  each tick) → frame warp → diagonal load (onto the inner front: the front
+  wheels' jacking split; off the inner rear: `innerRearLift`'s
+  `extraRear`); `kerbInnerFront` / `kerbInnerRear` (N, output). Kerb grip =
+  asphalt (1.0, Robin) — the research and sources:
+  `.personal/vector-tracks.md` "Kerbs" → "Kerb grip vs asphalt"
 - loads (`physics/loads.ts`: the axle and wheel loads). Static by the
   CoG's place (`rearShare`). Weight transfer m·a·cgHeightMeters/L
   (Beckman, The Physics of Racing 1) from the ACTUAL acceleration along

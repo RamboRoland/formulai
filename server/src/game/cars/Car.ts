@@ -11,6 +11,8 @@ import { axleSlip, peakGrip, slipSpeed, tmeasy, wheelSlip } from "./physics/tyre
 import { axleInertia, isLocked, outerBrakeMoment, rearAxleMoment, reverseBrake, slipRatio, spinStep, spoolForce } from "./physics/rearAxle";
 import { axleLoads, innerRearLift, jackingTransfer, lag, TRANSFER_SECONDS } from "./physics/loads";
 import { kartConstants } from "./physics/kartConstants";
+import { kerbDiagonal, kerbWarpLoads } from "./physics/kerb";
+import { carPoint } from "../engine/carBody";
 import { frontWheels, steeringWheel, wheelAngleFrom } from "./physics/steering";
 import { alongNose, frontForces, integrate, kinematicBlend, SLIP_SUBSTEPS, steer, toDegrees, type Body } from "./physics/chassis";
 
@@ -146,6 +148,9 @@ export abstract class Car {
     public slipRear: number = 0;
     // Share of the inner rear wheel's load still on it (1 = down, 0 = lifted;
     // slide). Public for the incident logs.
+    // A raised kerb's frame twist this tick (N): onto the inner front / off the inner rear (physics/kerb.ts; 0 off the kerbs).
+    public kerbInnerFront = 0;
+    public kerbInnerRear = 0;
     public rearLift = 1;
     // Each axle's load ÷ its static load (weight transfer; 1 = standing,
     // < 1 = lighter; slide, last substep): scrub.
@@ -346,6 +351,11 @@ export abstract class Car {
             this.wheelSpin = Math.max(0, body.vx) / wheelRadius; this.wheelSpinStarted = true;
             if (drive.clutch) startEngine(this, drive, drive.clutch);
         }
+        // A raised kerb under the wheels twists the frame → a diagonal load
+        // change (physics/kerb.ts): N onto the inner front / off the inner rear.
+        const kerb = this.kerbDiagonalAt(delta);
+        this.kerbInnerFront = kerb.innerFront;
+        this.kerbInnerRear = kerb.innerRear;
         for (let i = 0; i < SLIP_SUBSTEPS; i++) {
             const { front: loadFront, rear: loadRear } = axleLoads(staticFront, staticRear, m, this.longAccel, slip.cgHeightMeters, L);
             this.loadShareFront = loadFront / staticFront;
@@ -354,7 +364,7 @@ export abstract class Car {
             // diagonal transfer (inner +, outer −; loads.jackingTransfer, capped at
             // half the axle) — and its own peak (load sensitivity, tyre.peakGrip).
             // [inner, outer] as frontWheels; one wheel (straight) = the axle.
-            const jackingFront = Math.min(loadFront / 2, jackingTransfer(slip, staticRear, delta, constants.sinWheelLock).front);
+            const jackingFront = Math.max(-loadFront / 2, Math.min(loadFront / 2, jackingTransfer(slip, staticRear, delta, constants.sinWheelLock).front + kerb.innerFront));
             const frontWheelLoads = frontWheelAngles.length > 1 ? [loadFront / 2 + jackingFront, loadFront / 2 - jackingFront] : [loadFront];
             const frontWheelPeaks = frontWheelLoads.map(load => peakGrip(this.gripG, load, staticFront / frontWheelLoads.length, loadSensitivity));
             const frontPeak = frontWheelPeaks.reduce((sum, peak) => sum + peak, 0);
@@ -362,7 +372,7 @@ export abstract class Car {
                 ? [frontWheelLoads[0] / (staticFront / 2), frontWheelLoads[1] / (staticFront / 2)]
                 : [this.loadShareFront, this.loadShareFront];
             const rearWheelLoad = loadRear / 2; // each rear wheel's load (the inner one lifts: rearLift)
-            this.rearLift = lag(this.rearLift, innerRearLift(slip, rearWheelLoad, this.lateralG, staticFront, staticRear, delta, constants.sinWheelLock, constants.meanTrackMeters), dt, slip.liftSeconds);
+            this.rearLift = lag(this.rearLift, innerRearLift(slip, rearWheelLoad, this.lateralG, staticFront, staticRear, delta, constants.sinWheelLock, constants.meanTrackMeters, kerb.innerRear), dt, slip.liftSeconds);
             // Front: each wheel's velocity in its own direction → slip angle
             // (Ackermann: each its own angle and its own grip).
             // vyFront: the front axle's sideways speed (m/s, + = right) — the
@@ -468,6 +478,21 @@ export abstract class Car {
     // of travel (Track.spawn), or at `spawn` (its CENTER + angle, e.g.
     // Track.randomSpawn). `x/y` is not the car's center (center = x +
     // widthPx/2, y + lengthPx/2), so convert.
+    // The ground height (m) under each wheel — a raised kerb (Track.kerbHeightAt;
+    // a track without that, e.g. a test stub: flat) — and the frame twist's
+    // diagonal load from it (physics/kerb.ts). Wheels at ± half the wheelbase
+    // and ± half their track from the box's centre (as Car.wheels()).
+    private kerbDiagonalAt(delta: number): { innerFront: number; innerRear: number } {
+        const slip = this.slip!;
+        if (typeof this.track?.kerbHeightAt !== 'function') return { innerFront: 0, innerRear: 0 };
+        const fx = this.wheelbaseMeters / this.lengthM;
+        const z = (along: number, across: number) => { const p = carPoint(this, along, across / this.widthM); return this.track.kerbHeightAt(p.x, p.y); };
+        const zFL = z(fx, -slip.frontTrackMeters), zFR = z(fx, slip.frontTrackMeters);
+        const zRL = z(-fx, -slip.rearTrackMeters), zRR = z(-fx, slip.rearTrackMeters);
+        if (zFL + zFR + zRL + zRR === 0) return { innerFront: 0, innerRear: 0 };
+        return kerbDiagonal(kerbWarpLoads(slip, zFL, zFR, zRL, zRR), delta);
+    }
+
     public reset(spawn: { x: number; y: number; angle: number } = this.track.spawn(this.lengthPx, this.gridSlot)): void {
         this.x = spawn.x - this.widthPx / 2;
         this.y = spawn.y - this.lengthPx / 2;

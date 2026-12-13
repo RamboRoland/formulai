@@ -301,8 +301,39 @@ draws the real ones in the live editor first, the physics comes later).
   since 2026-12-13 (`vector/drivable.ts`, plan
   `.claude/tasks/kerbs-drivable.md`): collision, the cars' rays and sector
   lines use outline ∪ kerbs; random spawns, bots and lap times keep the
-  outline (bots only with the kerb physics). No kerb physics yet: a kerb
-  drives like flat asphalt; the 3D kart only rides it visually.
+  outline (bots only with the kerb physics). The 3D kart rides them
+  (App, display only).
+- **Physics** (feat/diagonal-jacking, plan `.claude/tasks/kerbs-physics.md`):
+  `Track.kerbHeightAt` (server port of the App's kerbGround — equal to the
+  last bit) → each wheel's height → `physics/kerb.ts` frame warp: a kart
+  has no suspension, so wheels at different heights twist the frame;
+  through the tyres (150 / 200 kN/m, Mikler 2019) and the frame (120 N·m/°,
+  Horváth & Zelei 2024; no rental-frame data) in series → a DIAGONAL load
+  change (inside front wheel alone 7 cm up: ~390 N onto it, ~340 N off the
+  inside rear → that rear goes light). Both wheels of one side up ≈ no
+  twist (only a lean).
+- **Kerb grip vs asphalt** (Robin 2026-12-13: "should be well documented"):
+  NOW = the SAME grip as asphalt (factor 1.0) — Robin's choice, "effects
+  first": only the height / frame warp changes the handling; revisit after
+  the measurements. Research (2026-12-13, kart-driver agent; no measured
+  kart or racing-tyre data on kerbs exists that we found):
+
+  | Source | Dry kerb / paint vs asphalt | Kind |
+  |---|---|---|
+  | Nassiri et al., WSU / PacTrans "Wet pavement markings" (Fig. 4.1, read off the bars ±2), depts.washington.edu/trac/bulkdisk/pdf/Nassiri_Wet_Pavement_Markings.pdf | tire slider dry: concrete ~84, beaded paint ~100 (1.19 ×), thermoplastic ~62 (0.74 ×); pedestrian slider dry: paint 0.88 ×; WET: paint 0.72 ×, thermoplastic 0.56 × | measured (pendulum, low-speed slider = surface texture, a proxy only) |
+  | SWARCO field test (Croatia) | wet only: asphalt 42–64, beaded paint 40–45, thermoplastic 58–63 | measured by the marking maker (biased) |
+  | Assetto Corsa surfaces.ini example | KERB FRICTION 0.92 (road ~0.97–0.99, unconfirmed) | tuned game value |
+  | AC Nürburgring fix (search summary only) | kerb 0.85 vs asphalt 0.99 (0.86 ×) | tuned game value, unverified |
+  | rFactor 2 track technology | no kerb grip number (kerbs = bump settings) | — |
+  | Pirelli, Shanghai 2024 (coated track, not a kerb) | ~15 % less dry grip until rubbered in | engineer's estimate |
+  | Karting tips (kartclass, kartkings) | painted surfaces "extremely slippery in the rain"; dry: inside wheels over the kerb | driver advice |
+
+  Reading: dry, paint ≈ asphalt (0.88–1.19 ×); the real dry loss on a kerb
+  is probably its SHAPE (bumps, a wheel going light — modelled by the
+  height) and dirt / marbles, not the friction; wet is where kerbs lose
+  (~0.7 ×). Proposal if a factor is wanted: 0.90 × (range 0.80–1.00), LOW
+  confidence; a rental (harder) tyre might lose a little less than a slick
+  (0.92 vs 0.88 — a guess). Not in the code (no factor) until Robin decides.
 - **Editor** (Outline tab, `editorTabs/KerbEditor.ts`, over the trace
   background): "Add kerb" — click the area's points (grid snap, Shift =
   free; near another kerb's point or an outline node = exactly on it; hold

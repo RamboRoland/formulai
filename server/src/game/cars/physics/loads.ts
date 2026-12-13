@@ -37,11 +37,12 @@ export const axleLoads = (staticFront: number, staticRear: number, massKg: numbe
 // moved per g on the rental karts, braking-strength 2f): in a kart the steering does it, in slow
 // corners (Lot & Dal Bianco 2016; frame study,
 // real.mtak.hu/209612/1/article-p66.pdf). The chassis rolls onto it over
-// liftSeconds (lag).
+// liftSeconds (lag). `extraRear` (N) = more taken off the inner rear: a
+// raised kerb's frame twist (physics/kerb.ts; − = pressed on).
 export const innerRearLift = (slip: SlipValues, rearWheelLoad: number, lateralG: number, staticFront: number, staticRear: number,
-    delta: number, sinWheelLock: number, meanTrackMeters: number): number => {
+    delta: number, sinWheelLock: number, meanTrackMeters: number, extraRear = 0): number => {
     const rollLoadTransfer = Math.abs(lateralG) * slip.massKg * G * slip.cgHeightMeters / meanTrackMeters;
-    const jackingLoad = jackingTransfer(slip, staticRear, delta, sinWheelLock).rear;
+    const jackingLoad = jackingTransfer(slip, staticRear, delta, sinWheelLock).rear + extraRear;
     return rearWheelLoad > 0 ? Math.max(0, 1 - (rollLoadTransfer * staticRear / (staticFront + staticRear) + jackingLoad) / rearWheelLoad) : 0;
 };
 

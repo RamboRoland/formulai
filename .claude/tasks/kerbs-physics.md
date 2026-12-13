@@ -86,3 +86,20 @@ OK'd by Robin before the next (no commit before every agreed test passes).
   raised kerb); tsc; physics trace byte-identical (nothing reads it yet).
 - Robin Q1: kerb grip 1.0 (= asphalt) for now — effects first, revisit
   after driving phase C.
+
+## Phase C — built + proven (2026-12-13)
+- `physics/kerb.ts` (kerbWarpLoads, kerbDiagonal), `Car.kerbDiagonalAt`
+  (four wheel heights each tick; a track without kerbHeightAt → flat),
+  hooks: front jacking split + kerb.innerFront (now capped ±half the
+  axle), innerRearLift(…, extraRear = kerb.innerRear). Output fields
+  kerbInnerFront / kerbInnerRear.
+- Proof: physics trace — every value line byte-identical (only the
+  key-list headers gain the two field names); braking suite 86 / 5 / 28,
+  0 alarms; Genk 69.97; Torslanda @0.90–0.98 all identical to phase A —
+  the bot's wheels are NEVER on a raised kerb (0 kerb ticks): its line is
+  built from the asphalt edges only.
+- Robin drove it: "really hard to feel" → measure against the video's apex
+  times: line option "kerbs as road" (scripts) + variants A (asphalt line)
+  / B (kerb line, no warp) / C (kerb line + warp).
+- Kerb grip documented (Robin: "should be well documented"):
+  .personal/vector-tracks.md "Kerb grip vs asphalt"; code: 1.0.
