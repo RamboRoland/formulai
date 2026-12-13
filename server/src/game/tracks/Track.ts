@@ -12,6 +12,8 @@ import { checkeredCells, drawCheckeredLine } from './vector/checkered';
 import { drawTyreWalls, tyreCenters } from './vector/tyreWalls';
 import type { Bounds, TrackGeometry } from './vector/geometry';
 import { DrivableSurface } from './vector/drivable';
+import { KerbGround } from './vector/kerbGround';
+import { kerbProfile } from './vector/kerbProfile';
 import { fromMetersToPixels } from '../helper';
 
 // A painted line for the 3D view (Track.paintStrips).
@@ -92,6 +94,8 @@ export class Track {
     // Crashes, the cars' rays and the sector lines use it; castRay (spawns,
     // bot scripts) and drawing keep the outline.
     private readonly surface: TrackGeometry | DrivableSurface | null;
+    // The raised kerbs' surface (heights), built on first use.
+    private kerbGround: KerbGround | null = null;
 
     // --- Derived at construction ---
     // World-space box around the track surface (outline; without one, every
@@ -432,6 +436,15 @@ export class Track {
     // are no edges, so it returns `maxLength`.
     public castRay(x: number, y: number, angleDeg: number, maxLength: number): number {
         return this.geometry ? this.geometry.castRay(x, y, angleDeg, maxLength) : maxLength;
+    }
+
+    // Height (m) of the ground at (x, y) world px: a raised kerb's surface
+    // there (its profile, from its inner edge over the edge line), else 0 —
+    // the same surface the App draws and rides (engine/kerbGround.ts).
+    public kerbHeightAt(x: number, y: number): number {
+        if (this.kerbs.length === 0 || !this.geometry) return 0;
+        this.kerbGround ??= new KerbGround(this.geometry.rings, this.kerbRings().map((ring, i) => ({ ring, profile: kerbProfile(this.kerbs[i]) })));
+        return this.kerbGround.heightAt(x, y) / fromMetersToPixels(1);
     }
 
     // The same on the drivable surface (asphalt + kerbs): the cars' rays.
