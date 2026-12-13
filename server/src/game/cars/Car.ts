@@ -397,16 +397,32 @@ export abstract class Car {
             const rearAcross = body.vy - b * body.r;
             this.slipRear = axleSlip(rearAcross, body.vx);
             const kappa = slipRatio(this.wheelSpin, wheelRadius, body.vx);
-            const wheelPeak = peakGrip(this.gripG, rearWheelLoad, staticRear / 2, loadSensitivity);
-            const rearWheelForces = tmeasy(kappa, -rearAcross / slipSpeed(body.vx), rearWheelLoad, wheelPeak, slip.slideGrip);
-            const Fx = 2 * rearWheelForces[0], rearSide = 2 * rearWheelForces[1], rearPeak = 2 * wheelPeak;
+            // Each rear wheel its own load, peak and force (.claude/tasks/
+            // kerbs-physics.md phase D; kart-parts.md scratch PERWHEEL): the
+            // inner one carries `rearLift` of half the axle (roll + caster
+            // jacking + a raised kerb's frame twist, innerRearLift), the outer
+            // the rest — clamped so neither goes negative (a kerb can press the
+            // inner one down: rearLift > 1). Its own peak = load sensitivity
+            // (tyre.peakGrip); its own TMeasy force at the axle's slip. The
+            // spool and the outer push stay as they are (step-out.md: a
+            // per-wheel SPOOL was the harmful part).
+            const sideSlip = -rearAcross / slipSpeed(body.vx);
+            const innerShare = Math.max(0, Math.min(2, this.rearLift));
+            const innerLoad = rearWheelLoad * innerShare, outerLoad = rearWheelLoad * (2 - innerShare);
+            const innerPeak = peakGrip(this.gripG, innerLoad, staticRear / 2, loadSensitivity);
+            const outerPeak = peakGrip(this.gripG, outerLoad, staticRear / 2, loadSensitivity);
+            // tmeasy returns one reused tuple: read each wheel's numbers at once.
+            const [innerFx, innerFy] = tmeasy(kappa, sideSlip, innerLoad, innerPeak, slip.slideGrip);
+            const [outerFx, outerFy] = tmeasy(kappa, sideSlip, outerLoad, outerPeak, slip.slideGrip);
+            const Fx = innerFx + outerFx, rearSide = innerFy + outerFy, rearPeak = innerPeak + outerPeak;
             // The axle's spin is linearised with the tyres' LOCAL slope dFx/dκ
             // (the Jacobian a linearly implicit Euler step uses), at least 0:
             // past the peak the force falls and the wheel runs away — the
             // slope at κ = 0 there would act as extra axle inertia (2e / 2f).
             const kappaStep = 1e-3;
             const longitudinalStiffness = Math.max(0,
-                (2 * tmeasy(kappa + kappaStep, -rearAcross / slipSpeed(body.vx), rearWheelLoad, wheelPeak, slip.slideGrip)[0] - Fx) / kappaStep);
+                (tmeasy(kappa + kappaStep, sideSlip, innerLoad, innerPeak, slip.slideGrip)[0]
+                    + tmeasy(kappa + kappaStep, sideSlip, outerLoad, outerPeak, slip.slideGrip)[0] - Fx) / kappaStep);
             // Along the nose: rear tyres, front scrub, rolling + drag (only
             // while moving forward).
             const resistance = body.vx > 0 ? constants.rollingForce + airDrag(drive.dragArea, body.vx) : 0;

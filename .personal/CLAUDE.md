@@ -362,7 +362,11 @@ the last one out pauses it.
   wheels' jacking split; off the inner rear: `innerRearLift`'s
   `extraRear`); `kerbInnerFront` / `kerbInnerRear` (N, output). Kerb grip =
   asphalt (1.0, Robin) — the research and sources:
-  `.personal/vector-tracks.md` "Kerbs" → "Kerb grip vs asphalt"
+  `.personal/vector-tracks.md` "Kerbs" → "Kerb grip vs asphalt". Rear grip
+  PER WHEEL since 2026-12-13 (phase D): inner rear = half the axle ×
+  rearLift (0..2), outer = the rest, each its own peak + TMeasy force
+  (spool / outer push unchanged) — a light inner rear (roll, jacking, a
+  kerb) now loses rear grip
 - loads (`physics/loads.ts`: the axle and wheel loads). Static by the
   CoG's place (`rearShare`). Weight transfer m·a·cgHeightMeters/L
   (Beckman, The Physics of Racing 1) from the ACTUAL acceleration along

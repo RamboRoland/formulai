@@ -131,3 +131,23 @@ T7 35, H2 43, C9/C10 51/52, lap 58.59 official / ~59.5 filmed.
   edits since 2026-12-11) and gripG 1.55 was fitted on the old, narrower
   track without kerbs (to make up kerb time). Re-fit gripG in phase E,
   after the physics (D) is decided.
+
+## Phase D — per-wheel rear grip, built + measured (2026-12-13; Robin: keep, then re-fit gripG)
+- Car.slide: each rear wheel its own load (inner = half × rearLift
+  clamped 0..2, outer = the rest), own peak (load sensitivity), own
+  TMeasy force (tmeasy returns ONE reused tuple — read each wheel's
+  numbers at once; a first port read them late = bug, caught before any
+  run). Spool + outer push unchanged.
+- Off the kerbs (everything changes where the inner rear is light):
+  physics trace 40 025 value lines differ; braking suite 86/5/28 → 84/9/26,
+  0 alarms — 270cc + 390cc P5 (lift-off tap) FAIL → ≈, Centralen TB 1 s
+  ≈ → PASS; Racingkart looser (TB 0.5 / 1 s, S1 PASS → ≈, COAST ≈ → FAIL
+  worst 36°, P5 FAIL → PASS), 270cc BRK-SWEEP PASS → ≈ (8° / 12°).
+  Genk 390cc @0.98 69.97 → 70.60. Torslanda A @0.93 / 0.95 58.82 / 58.45 →
+  59.02 / 58.75, @0.97 now crashes.
+- Kerbs (LINE_KERBS=1): B_D (no warp) @0.93 / 0.95 58.73 / 58.33; C_D
+  (warp) 58.75 / 58.42 — the twist now ACTS: H1 apex 259 → 266 m, 14.0 →
+  14.6 s (video 15), T4 22.7 → 23.3 (video 24); T7 34.0, H2 41.7, last
+  49.7 (video 35 / 43 / 51). Both @0.97 crash.
+- Next: re-fit gripG (270cc to the video apexes with the kerb line +
+  warp; 390cc to Genk); the Racingkart's looseness after (waits for Genk).
