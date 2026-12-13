@@ -6,6 +6,7 @@ import { BAND_M, KERB_RED, KERB_WHITE, RED_M, WHITE_M } from '~/tracks/vector/ke
 import { kerbHeightAt } from '~/tracks/vector/kerbProfile';
 import { EDGE_PAINT_M } from '~/tracks/vector/grid';
 import { fromMetersToPixels } from '~/helper';
+import { bounds, edgeSegments, edgesNear, inside, nearestEdge, signedEdgeDistance, type EdgeSegment, type Xy } from './kerbGround';
 
 // The kerbs on the 3D ground (.claude/tasks/kerbs.md, kerbs-3d.md): each
 // kerb's area as a mesh whose red / white stripes are cut as GEOMETRY
@@ -19,7 +20,6 @@ import { fromMetersToPixels } from '~/helper';
 // ground; a raised one rises by its profile (kerbHeightAt) from that inner
 // edge, and a skirt closes its sides down to the ground.
 const CELL_PX = fromMetersToPixels(0.1);   // mesh cells 10 cm (the profile's chamfer is 10 cm wide)
-const REACH_PX = fromMetersToPixels(4);    // track edge looked for this far around a kerb (the 2D stripes reach ≤ 4 m)
 const EDGE_PAINT_PX = fromMetersToPixels(EDGE_PAINT_M);
 const RED_PX = fromMetersToPixels(RED_M), PERIOD_PX = fromMetersToPixels(RED_M + WHITE_M), BAND_PX = fromMetersToPixels(BAND_M);
 const MIN_SKIRT_PX = 0.01;                 // no skirt where the kerb is (nearly) at ground level
@@ -29,15 +29,6 @@ const MIN_SKIRT_PX = 0.01;                 // no skirt where the kerb is (nearly
 const RISE_SHADE = 0.55;
 const WALL_SHADE = 0.45;
 
-type Xy = { x: number; y: number };
-// A track edge segment near a kerb: `s` = the arc length along its ring at
-// `a` (the 2D stripes count from the ring's first point), unit tangent (tx,
-// ty) and left normal (nx, ny), `asphalt` = the sign of the left offset on
-// the asphalt side.
-type EdgeSegment = {
-    a: Xy; s: number; length: number; ringLength: number; tx: number; ty: number; nx: number; ny: number; asphalt: number;
-    na: Xy; nb: Xy;   // the left normals at a and b, averaged with the neighbouring segments' (smooth round a corner)
-};
 type Style = 'across' | 'along';
 
 export function kerbMeshes(track: DrawTrack, gradientMap: THREE.Texture): THREE.Mesh[] {
@@ -66,57 +57,11 @@ export function disposeKerbMesh(mesh: THREE.Mesh): void {
     (mesh.material as THREE.Material).dispose();
 }
 
-// Every track edge segment with its arc length, directions and asphalt side.
-function edgeSegments(rings: Xy[][]): EdgeSegment[] {
-    const out: EdgeSegment[] = [];
-    for (const r of rings) {
-        const side = asphaltSide(r, rings);
-        let ringLength = 0;
-        for (let i = 0; i < r.length; i++) ringLength += Math.hypot(r[(i + 1) % r.length].x - r[i].x, r[(i + 1) % r.length].y - r[i].y);
-        // Each segment's left normal, then the normal at each point (the mean of its two segments').
-        const n = r.map((a, i) => {
-            const b = r[(i + 1) % r.length];
-            const length = Math.hypot(b.x - a.x, b.y - a.y);
-            return length > 0 ? { x: -(b.y - a.y) / length, y: (b.x - a.x) / length } : null;
-        });
-        const prevNormal = (i: number) => { for (let k = 1; k <= r.length; k++) { const v = n[(i - k + r.length) % r.length]; if (v) return v; } return null; };
-        const pointNormal = (i: number): Xy => {
-            const own = n[i % r.length] ?? prevNormal(i % r.length) ?? { x: 0, y: 0 };
-            const before = prevNormal(i % r.length) ?? own;
-            const x = own.x + before.x, y = own.y + before.y, len = Math.hypot(x, y);
-            return len > 1e-9 ? { x: x / len, y: y / len } : own;
-        };
-        let s = 0;
-        for (let i = 0; i < r.length; i++) {
-            const a = r[i], b = r[(i + 1) % r.length];
-            const length = Math.hypot(b.x - a.x, b.y - a.y);
-            if (length > 0) {
-                const tx = (b.x - a.x) / length, ty = (b.y - a.y) / length;
-                out.push({ a, s, length, ringLength, tx, ty, nx: -ty, ny: tx, asphalt: side, na: pointNormal(i), nb: pointNormal(i + 1) });
-            }
-            s += length;
-        }
-    }
-    return out;
-}
-
 function kerbGeometry(ring: Xy[], style: Style, allEdges: EdgeSegment[], rings: Xy[][], profile: KerbProfileView | null,
     colors: { red: THREE.Color; white: THREE.Color; plain: THREE.Color }): THREE.BufferGeometry {
     const { minX, minY, maxX, maxY } = bounds(ring);
-    const near = allEdges.filter(e => {
-        const bx = e.a.x + e.tx * e.length, by = e.a.y + e.ty * e.length;
-        return !(Math.max(e.a.x, bx) < minX - REACH_PX || Math.min(e.a.x, bx) > maxX + REACH_PX
-            || Math.max(e.a.y, by) < minY - REACH_PX || Math.min(e.a.y, by) > maxY + REACH_PX);
-    });
-    const nearest = (p: Xy): EdgeSegment | null => {
-        let best: EdgeSegment | null = null, bestD = Infinity;
-        for (const e of near) {
-            const t = Math.max(0, Math.min(e.length, (p.x - e.a.x) * e.tx + (p.y - e.a.y) * e.ty));
-            const d = Math.hypot(p.x - (e.a.x + e.tx * t), p.y - (e.a.y + e.ty * t));
-            if (d < bestD) { bestD = d; best = e; }
-        }
-        return best;
-    };
+    const near = edgesNear(ring, allEdges);
+    const nearest = (p: Xy): EdgeSegment | null => nearestEdge(p, near);
     // Signed distance from the edge (px): + off the asphalt, − on it.
     const edgeDistances = new Map<string, number>();
     const edgeDistance = (p: Xy): number => {
@@ -125,14 +70,7 @@ function kerbGeometry(ring: Xy[], style: Style, allEdges: EdgeSegment[], rings: 
         if (v === undefined) { v = edgeDistanceAt(p); edgeDistances.set(key, v); }
         return v;
     };
-    const edgeDistanceAt = (p: Xy): number => {
-        const e = nearest(p);
-        if (!e) return onTrack(p, rings) ? -1e6 : 1e6;   // no edge near: far on / off the asphalt (finite: interpolated)
-        const t = Math.max(0, Math.min(e.length, (p.x - e.a.x) * e.tx + (p.y - e.a.y) * e.ty));
-        const d = Math.hypot(p.x - (e.a.x + e.tx * t), p.y - (e.a.y + e.ty * t));
-        const left = (p.x - e.a.x) * e.nx + (p.y - e.a.y) * e.ny;
-        return left * e.asphalt > 0 ? -d : d;
-    };
+    const edgeDistanceAt = (p: Xy): number => signedEdgeDistance(p, near, rings);
     // Where the profile's steep rise ends (edge distance, px; the rise starts
     // EDGE_PAINT_PX onto the asphalt): the crease between the rise and the top.
     const creasePx = profile ? fromMetersToPixels(profile.firstWidthM) - EDGE_PAINT_PX : 0;
@@ -338,37 +276,6 @@ function weld(positions: number[]): THREE.BufferGeometry {
     return g;
 }
 
-// Which side of ring r's segments (sign of the left offset) the asphalt is
-// on: tested once, just off its longest segment's middle.
-function asphaltSide(r: Xy[], rings: Xy[][]): number {
-    let k = 0, longest = -1;
-    for (let i = 0; i < r.length; i++) {
-        const a = r[i], b = r[(i + 1) % r.length];
-        const len = Math.hypot(b.x - a.x, b.y - a.y);
-        if (len > longest) { longest = len; k = i; }
-    }
-    if (!(longest > 0)) return 1;
-    const a = r[k], b = r[(k + 1) % r.length];
-    const probe = { x: (a.x + b.x) / 2 - (b.y - a.y) / longest, y: (a.y + b.y) / 2 + (b.x - a.x) / longest };
-    return onTrack(probe, rings) ? 1 : -1;
-}
-
-// Even-odd: inside the track's outline rings = on the asphalt.
-function onTrack(p: Xy, rings: Xy[][]): boolean {
-    let count = 0;
-    for (const r of rings) if (inside(p, r)) count++;
-    return count % 2 === 1;
-}
-
-function inside(p: Xy, ring: Xy[]): boolean {
-    let c = false;
-    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
-        const a = ring[i], b = ring[j];
-        if ((a.y > p.y) !== (b.y > p.y) && p.x < (b.x - a.x) * (p.y - a.y) / (b.y - a.y) + a.x) c = !c;
-    }
-    return c;
-}
-
 // The arc length along the edge at p, projected along normals blended from
 // segment end to segment end (na → nb): continuous round a corner, where a
 // plain nearest-point projection holds one value over a whole wedge (the
@@ -415,12 +322,6 @@ function centroid(poly: Xy[]): Xy {
     let x = 0, y = 0;
     for (const p of poly) { x += p.x; y += p.y; }
     return { x: x / poly.length, y: y / poly.length };
-}
-
-function bounds(ring: Xy[]): { minX: number; minY: number; maxX: number; maxY: number } {
-    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-    for (const p of ring) { minX = Math.min(minX, p.x); minY = Math.min(minY, p.y); maxX = Math.max(maxX, p.x); maxY = Math.max(maxY, p.y); }
-    return { minX, minY, maxX, maxY };
 }
 
 // Sutherland–Hodgman against one half-plane: the part where f(p) ≥ 0 (f linear).
