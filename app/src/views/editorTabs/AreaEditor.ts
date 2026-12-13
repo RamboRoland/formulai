@@ -21,6 +21,9 @@ const DOUBLE_CLICK_MS = 350;
 const DOUBLE_CLICK_CSS = 6;
 const CURVE_SAMPLES = 24;
 const MIN_NODES = 3;
+// The bottom-left list: rows shown before it scrolls, one row's height (12 px padding + line).
+const LIST_ROWS = 10;
+const LIST_ROW_PX = 27;
 
 type Xy = { x: number; y: number };
 type Drag =
@@ -90,6 +93,7 @@ export class AreaEditor<T extends Item> {
     private drag: Drag = { type: 'none' };
     private mouseDownClient = { x: 0, y: 0 };
     private hasDragged = false;
+    private listScrollTop = 0;            // the list's scroll, kept across rebuilds
     private altDuringDrag = false;
 
     public constructor(private readonly host: AreaHost, private readonly kind: AreaKind<T>) {}
@@ -526,7 +530,9 @@ export class AreaEditor<T extends Item> {
 
     // --- Panels ---
 
-    // "<Noun>s (n)" for the host's bottom-left list.
+    // "<Noun>s (n)" for the host's bottom-left list. The rows scroll, at most
+    // LIST_ROWS shown (a long list covered the tool buttons above it); the
+    // scroll position survives the rebuild on every change.
     public listSection(): HTMLElement {
         const items = this.items().filter(k => k !== this.drawing);
         const section = document.createElement('div');
@@ -534,17 +540,25 @@ export class AreaEditor<T extends Item> {
         header.textContent = `${this.kind.noun}s (${items.length})`;
         Object.assign(header.style, { padding: '8px 10px', fontWeight: 'bold' });
         section.appendChild(header);
+        const rows = document.createElement('div');
+        Object.assign(rows.style, { maxHeight: `${LIST_ROWS * LIST_ROW_PX}px`, overflowY: 'auto' });
         items.forEach((k, i) => {
             const row = document.createElement('div');
             row.textContent = `${this.kind.noun} ${i + 1} · ${this.kind.rowLabel(k, areaM2(k))}`;
             Object.assign(row.style, {
                 padding: '6px 10px',
+                lineHeight: `${LIST_ROW_PX - 12}px`,
+                whiteSpace: 'nowrap',
                 cursor: 'pointer',
                 backgroundColor: k === this.area ? 'rgba(255, 207, 51, 0.25)' : 'transparent',
             });
             row.addEventListener('click', () => this.select(k));
-            section.appendChild(row);
+            rows.appendChild(row);
         });
+        section.appendChild(rows);
+        rows.addEventListener('scroll', () => { this.listScrollTop = rows.scrollTop; });
+        // the host attaches the section right after this returns → restore then
+        queueMicrotask(() => { rows.scrollTop = this.listScrollTop; });
         return section;
     }
 
