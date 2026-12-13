@@ -279,12 +279,13 @@ export class GameEngine extends BaseEngine<GameEngineEvents> {
         }
 
         // Rays: distance from the car's body (a corner or an edge middle,
-        // RAY_ORIGINS) to the track edge (outline) or a tyre wall.
+        // RAY_ORIGINS) to the edge of the drivable surface (outline + kerbs,
+        // Robin 2026-12-13: kerbs drivable) or a tyre wall.
         const track = player.progress.stage().track;
         player.car.rays = RAY_ANGLE_OFFSETS.map((offset, i) => {
             const [fx, fy] = RAY_ORIGINS[i];
             const origin = carPoint(player.car, fx, fy);
-            const d = track.castRay(origin.x, origin.y, player.car.angle + offset, RAY_LENGTH);
+            const d = track.castDrivableRay(origin.x, origin.y, player.car.angle + offset, RAY_LENGTH);
             return Math.round(d * 100) / 100;
         });
 

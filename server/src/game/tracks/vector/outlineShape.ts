@@ -83,7 +83,7 @@ export function buildOutlineGeometry(outline: OutlineRing[], walls: TyreWall[] =
 // (perpendicular to the direction of travel) out to the outline on both
 // sides. Without an outline — or if a side finds no edge nearby — that side
 // falls back to the centerline half-width.
-export function sectorLineEnds(geometry: TrackGeometry | null, p: CenterlineProjection): { a: Xy; b: Xy } {
+export function sectorLineEnds(geometry: Pick<TrackGeometry, 'castRay'> | null, p: CenterlineProjection): { a: Xy; b: Xy } {
     const nx = -p.tangent.y;
     const ny = p.tangent.x;
     const reach = (sx: number, sy: number): number => {

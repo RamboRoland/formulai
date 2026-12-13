@@ -11,6 +11,7 @@ import { followEdge } from './vector/edgeFollow';
 import { checkeredCells, drawCheckeredLine } from './vector/checkered';
 import { drawTyreWalls, tyreCenters } from './vector/tyreWalls';
 import type { Bounds, TrackGeometry } from './vector/geometry';
+import { DrivableSurface } from './vector/drivable';
 import { fromMetersToPixels } from '../helper';
 
 // A painted line for the 3D view (Track.paintStrips).
@@ -86,6 +87,11 @@ export class Track {
     // Query geometry built from the outline at load (flattened to ≤ 0.1 px
     // lines + a spatial grid). null without an outline.
     public readonly geometry: TrackGeometry | null;
+    // What a kart may drive on (.claude/tasks/kerbs-drivable.md): the outline
+    // + the kerbs' shapes; without kerbs the outline geometry itself.
+    // Crashes, the cars' rays and the sector lines use it; castRay (spawns,
+    // bot scripts) and drawing keep the outline.
+    private readonly surface: TrackGeometry | DrivableSurface | null;
 
     // --- Derived at construction ---
     // World-space box around the track surface (outline; without one, every
@@ -157,6 +163,7 @@ export class Track {
         this.kerbs = data.kerbs ?? [];
         // This layout's tyre walls collide, block rays and cut sector lines.
         this.geometry = this.outline ? buildOutlineGeometry(this.outline, layout.walls ?? []) : null;
+        this.surface = this.geometry && this.kerbs.length > 0 ? DrivableSurface.build(this.geometry, this.kerbRings()) : this.geometry;
         if (!this.outline) {
             console.error(`Track "${data.name}" has no outline — generate it in the editor (Outline tab). It can't be raced.`);
         }
@@ -191,7 +198,7 @@ export class Track {
         const lines = layout.sectorLines.flatMap(cp => {
             const p = project(cp);
             if (!p) return [];
-            const { a, b } = sectorLineEnds(this.geometry, p);
+            const { a, b } = sectorLineEnds(this.surface, p);
             return [{ line: { start: new Vector(a.x, a.y), end: new Vector(b.x, b.y) }, cp }];
         });
         this.sectorLines = lines.map(l => l.line);
@@ -427,20 +434,27 @@ export class Track {
         return this.geometry ? this.geometry.castRay(x, y, angleDeg, maxLength) : maxLength;
     }
 
-    // True if the segment (x1, y1) → (x2, y2) crosses the track edge (e.g. a
-    // sharp inner corner poking into the side of a car). No outline → false.
+    // The same on the drivable surface (asphalt + kerbs): the cars' rays.
+    public castDrivableRay(x: number, y: number, angleDeg: number, maxLength: number): number {
+        return this.surface ? this.surface.castRay(x, y, angleDeg, maxLength) : maxLength;
+    }
+
+    // True if the segment (x1, y1) → (x2, y2) leaves the drivable surface
+    // (asphalt + kerbs) — e.g. a sharp inner corner poking into the side of a
+    // car. No outline → false.
     public segmentCrossesEdge(x1: number, y1: number, x2: number, y2: number): boolean {
-        return this.geometry ? this.geometry.segmentCrossesEdge(x1, y1, x2, y2) : false;
+        return this.surface ? this.surface.segmentCrossesEdge(x1, y1, x2, y2) : false;
     }
 
     public getExpectedLapTimeFor(carName: string): number {
         return this.expectedLapTimes[carName] ?? 0;
     }
 
-    // True if (x, y) is off the track surface (outside the outline). Without
-    // an outline nothing collides (the track isn't raceable anyway).
+    // True if (x, y) is off the drivable surface (outside the outline and
+    // every kerb). Without an outline nothing collides (the track isn't
+    // raceable anyway).
     public isPointColliding(x: number, y: number): boolean {
-        return this.geometry ? !this.geometry.isOnTrack(x, y) : false;
+        return this.surface ? !this.surface.isOnTrack(x, y) : false;
     }
 
     // Draw the track in the ctx's current WORLD transform. `zoom` = screen px

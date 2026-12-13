@@ -143,6 +143,29 @@ export class TrackGeometry {
         return false;
     }
 
+    // Where segment (x1, y1) → (x2, y2) crosses outline edges: the segment
+    // parameters t (0..1), unsorted. Walls not included (DrivableSurface).
+    public segmentCrossingTs(x1: number, y1: number, x2: number, y2: number): number[] {
+        const out: number[] = [];
+        if (this.ax.length === 0) return out;
+        const c0 = Math.max(0, Math.floor((Math.min(x1, x2) - this.originX) / CELL));
+        const c1 = Math.min(this.cols - 1, Math.floor((Math.max(x1, x2) - this.originX) / CELL));
+        const r0 = Math.max(0, Math.floor((Math.min(y1, y2) - this.originY) / CELL));
+        const r1 = Math.min(this.rows - 1, Math.floor((Math.max(y1, y2) - this.originY) / CELL));
+        const stamp = this.nextStamp();
+        for (let r = r0; r <= r1; r++) {
+            for (let c = c0; c <= c1; c++) {
+                for (const e of this.cells[r * this.cols + c]) {
+                    if (this.seen[e] === stamp) continue;
+                    this.seen[e] = stamp;
+                    const t = segmentCrossT(x1, y1, x2, y2, this.ax[e], this.ay[e], this.bx[e], this.by[e]);
+                    if (t >= 0) out.push(t);
+                }
+            }
+        }
+        return out;
+    }
+
     private buildGrid(): void {
         const b = this.bounds;
         this.originX = b.minX - CELL;
@@ -199,4 +222,17 @@ function segmentsCross(x1: number, y1: number, x2: number, y2: number,
     const t = (wx * d2y - wy * d2x) / denom;
     const u = (wx * d1y - wy * d1x) / denom;
     return t >= 0 && t <= 1 && u >= 0 && u <= 1;
+}
+
+// Where segment 1 crosses segment 2: the parameter t on segment 1, or -1.
+function segmentCrossT(x1: number, y1: number, x2: number, y2: number,
+                       x3: number, y3: number, x4: number, y4: number): number {
+    const d1x = x2 - x1, d1y = y2 - y1;
+    const d2x = x4 - x3, d2y = y4 - y3;
+    const denom = d1x * d2y - d1y * d2x;
+    if (Math.abs(denom) < 1e-12) return -1;
+    const wx = x3 - x1, wy = y3 - y1;
+    const t = (wx * d2y - wy * d2x) / denom;
+    const u = (wx * d1y - wy * d1x) / denom;
+    return t >= 0 && t <= 1 && u >= 0 && u <= 1 ? t : -1;
 }
