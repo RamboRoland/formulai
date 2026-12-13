@@ -199,3 +199,18 @@ lap over pace 0.93–0.98:
   too much steering on hairpin exits, catchable) — to rewrite; 390cc P5
   ≈ → FAIL (+0.8° vs the expected step-out); Racingkart looser (COAST FAIL,
   waits for its Genk data); 270cc BRK-SWEEP PASS → ≈.
+
+## Genk at its real size (2026-12-13; Robin scaled it LIVE with "Scale track")
+- Genk GP 1 315.31 → 1 360.00 m (+3.4 %), no kerbs yet. Torslanda live =
+  1 010.00 m (start line ~0.6 m back vs Robin's local copy). Local S3
+  re-fetched from the Space afterwards (both = live).
+- 390cc best clean lap (pace 0.93 / 0.95 / 0.97 / 0.98):
+  gripG 1.60 → 72.27 / 71.63 / 71.27 / **71.18**; 1.65 → … 70.70 / 70.73;
+  1.70 → … 70.10 / 70.15. Real (kart-390cc.md): fast amateurs 69.98–71.54,
+  Robin's video lap 71.18.
+- So gripG 1.60 fits BOTH at their real sizes: Torslanda 58.63 (kerbs) vs
+  58.59; Genk 71.18 (no kerbs) vs the video 71.18 / amateurs 69.98–71.54.
+  The old "Torslanda wants more grip than Genk" came from both traces
+  being too short (−1.6 % / −3.4 %).
+- Left: Genk kerbs (Robin) → re-check; then laptimes (kerb line? margin
+  0.6?) with Robin; deploy kerbs + physics together.
