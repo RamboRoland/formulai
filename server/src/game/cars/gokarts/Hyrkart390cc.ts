@@ -19,7 +19,7 @@ export class Hyrkart390cc extends Car {
     public widthM = 1.35;
     public brakes: BrakeValues = { ...SODI_RENTAL_BRAKES }; // rear disc brake, the rental values (estimates: sodiRentalBrakes.ts)
     public maxSpeed = 90; // km/h, the venue's figure
-    public gripG = 1.55; // as Hyrkart270cc (one grip for both, 2026-12-11): Genk bot 69.97 s at pace 0.98 vs the fastest amateur laps 69.98–70.35 s (Genk runs "slicks provided by the organisation")
+    public gripG = 1.60; // as Hyrkart270cc (one grip for both; 2026-12-13 refit on Torslanda at 1 010 m with kerbs). Genk not yet re-checked: its track has no kerbs and its trace / length are unchecked (Robin); at 1.60 the bot did 70.02 s @0.98 there vs the fastest amateur laps 69.98–70.35 s
     public steeringLock = 90; // degrees per side (steering wheel)
     public override steeringRate = 360; // °/s on the wheel: 0 → full lock in 0.25 s
     public override antiGasBrake = true; // Sodi RT10: "Anti gas brake system" (sodikart.com)

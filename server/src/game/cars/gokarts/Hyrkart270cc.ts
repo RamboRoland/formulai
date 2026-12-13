@@ -17,7 +17,7 @@ export class Hyrkart270cc extends Car {
     public widthM = 1.35;
     public brakes: BrakeValues = { ...SODI_RENTAL_BRAKES }; // rear disc brake, the rental values (estimates: sodiRentalBrakes.ts)
     public maxSpeed = 80; // km/h
-    public gripG = 1.55; // g sideways, rental tyres (2026-12-11, kart-parts.md "Grip refit"): refitted with the engine part (inertia, clutch, the top end from the video's sound) — one grip for the 270cc + 390cc: Genk's fastest amateur laps (69.98–70.35 s, 390cc bot 69.97); Torslanda (re-traced 2026-12-13, kerbs drivable + their frame twist, per-wheel rear grip): bot 58.42 s with the line on the kerbs vs the official 58.59 (kerbs-physics.md "gripG re-fit"; Robin: keep 1.55). Was 1.45 (2026-12-09), fitted with a too-strong top end. Published range for rental tyres 1.0–1.5; the data front tyre keeps it clean in the braking suite
+    public gripG = 1.60; // g sideways, rental tyres — refitted 2026-12-13 (Robin; kerbs-physics.md, crash-by-wheels.md) on Torslanda re-traced to the venue's 1 010 m, kerbs drivable + their frame twist, per-wheel rear grip, crash by the tyres: bot 58.63 s on the kerb line (margin 0.6, pace 0.97) vs the official 58.59, apexes within ~0.6 s of the video (1.55: 59.05, 1.65: 58.20). One grip for the 270cc + 390cc; Genk re-checked once Robin updates it (no kerbs yet). Was 1.55 (2026-12-11, old trace, no kerbs). Published range for rental tyres 1.0–1.5
     public steeringLock = 90; // degrees per side (steering wheel)
     public override steeringRate = 360; // °/s on the wheel: 0 → full lock in 0.25 s
     public override antiGasBrake = true; // Sodi SR5: "Anti gas brake system" (sodikart.com)

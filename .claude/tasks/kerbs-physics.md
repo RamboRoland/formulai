@@ -181,3 +181,21 @@ lap over pace 0.93–0.98:
   default? Then `npm run laptimes -- --yes` with Robin; deploy (drivable
   kerbs + kerb physics together).
 - Racingkart looser with per-wheel rear (COAST FAIL) — waits for its Genk data.
+
+## gripG 1.60 (2026-12-13, Robin) — Torslanda at 1 010 m
+- Re-traced Torslanda scaled by Robin (locally, editor "Scale track") to
+  the venue's 1 010 m. Crash by wheels (crash-by-wheels.md). Kerb line,
+  LINE_MARGIN 0.6 / 0.7: gripG 1.55 → 59.05 / 59.02; **1.60 → 58.63 /
+  58.65** (clean at 0.98 too); 1.65 → 58.20 / 58.38; official 58.59.
+  Apexes at 1.60 within ~0.6 s of the video (H1 14.6–14.8 / 15, T4 23.6 /
+  24, T7 33.9–34.6 / 35, H2 42.4 / 43, last 50.4–50.7 / 51).
+- 270cc + 390cc 1.60 (shared). Genk NOT re-checked (Robin hasn't updated
+  it: no kerbs, trace / length unchecked).
+- Braking suite 89 / 5 / 25, 0 alarms (this morning 86 / 5 / 28): lift-off
+  tap P5 / P6 / P7 270cc FAIL → PASS, P6 / P7 390cc FAIL → PASS (P7: slip
+  15°, caught 0.32 s) — the step-out goal; HAIRPIN 270cc / 390cc ≈ → FAIL
+  (worst 14.4° at 35 km/h, full 50° steering, no brake) — an old "rental ≤
+  7°" criterion Robin retired (1A, 2026-12-10: rentals MAY step out from
+  too much steering on hairpin exits, catchable) — to rewrite; 390cc P5
+  ≈ → FAIL (+0.8° vs the expected step-out); Racingkart looser (COAST FAIL,
+  waits for its Genk data); 270cc BRK-SWEEP PASS → ≈.
