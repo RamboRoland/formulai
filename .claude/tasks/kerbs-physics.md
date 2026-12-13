@@ -103,3 +103,31 @@ OK'd by Robin before the next (no commit before every agreed test passes).
   / B (kerb line, no warp) / C (kerb line + warp).
 - Kerb grip documented (Robin: "should be well documented"):
   .personal/vector-tracks.md "Kerb grip vs asphalt"; code: 1.0.
+
+## Measurement vs the video (2026-12-13; scripts/racingLine.ts LINE_KERBS=1 = the line may use the kerbs)
+Torslanda 270cc lap 2, apex times (s from the line) — video: H1 15, T4 24,
+T7 35, H2 43, C9/C10 51/52, lap 58.59 official / ~59.5 filmed.
+
+| Variant | pace | lap | H1 | T4 | T7 | H2 | last | kerb s/lap | max N (inner F + / inner R −) |
+|---|---|---|---|---|---|---|---|---|---|
+| A asphalt line | 0.93 | 58.82 | 14.2 | 23.0 | 33.8 | 42.2 | 50.7 | 0 | – |
+| A | 0.95 | 58.45 | 14.2 | 22.8 | 33.7 | 41.7 | 50.3 | 0 | – |
+| A | 0.97 | 58.22 | 14.2 | 23.0 | 33.7 | 41.8 | 50.5 | 0 | – |
+| B kerb line, no warp | 0.93 | 58.58 | 14.1 | 22.9 | 33.7 | 41.9 | 49.9 | 2.4 | 375 / 335 |
+| B | 0.95 | 58.12 | 14.1 | 22.8 | 33.4 | 41.7 | 49.5 | 2.2 | 361 / 323 |
+| B | 0.97 | 57.85 | 13.9 | 22.5 | 33.6 | 41.5 | 49.2 | 2.0 | 328 / 293 |
+| C kerb line + warp | 0.93 | 58.58 | 14.2 | 22.9 | 33.6 | 41.9 | 49.9 | 2.4 | 375 / 335 |
+| C | 0.95 | 58.13 | 14.0 | 22.8 | 33.4 | 41.7 | 49.5 | 2.2 | 360 / 322 |
+| C | 0.97 | 57.87 | 14.4 | 22.6 | 33.7 | 41.4 | 49.1 | 2.0 | 326 / 291 |
+
+- A → B (kerbs as width): −0.25 to −0.37 s / lap, mostly the last corner
+  (apex 835 → 822 m, −0.8 s there).
+- B → C (frame warp): ±0.02 s, same apexes. The loads are real but with
+  AXLE-level rear grip a light inner rear only feeds rearLift / spool —
+  no rotation. Per-wheel rear grip (phase D) is what can turn it into
+  rotation (the scratch saw the pulse only with it).
+- vs the video the bot is ~0.9 s ahead at H1 and ~1.3–1.5 s from T4 on,
+  already before the first kerb: the track got faster (Robin's outline
+  edits since 2026-12-11) and gripG 1.55 was fitted on the old, narrower
+  track without kerbs (to make up kerb time). Re-fit gripG in phase E,
+  after the physics (D) is decided.
