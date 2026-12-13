@@ -215,9 +215,32 @@ lap over pace 0.93–0.98:
 - Left: Genk kerbs (Robin) → re-check; then laptimes (kerb line? margin
   0.6?) with Robin; deploy kerbs + physics together.
 
+## Genk with kerbs (2026-12-13; Robin remade Genk LIVE, fetched)
+- GP 1 360.20 m, 30 kerbs (after Robin's last save: 31 → 30, old kerb 11
+  removed, old kerb 10 reshaped). Every kerb touches the edge (≤ 1.4 cm)
+  except 3 BACKFILL pieces (design only, ~1 m off the asphalt behind a
+  kerb, not drivable): now kerbs 2 / 17 / 29, each the same height as the
+  kerb beside it (flat 1 / flat 16 / raised 28 at 7 cm — Robin set 17 flat
+  to match). Robin also made kerbs flat (were raised): old 1, 3–8, 13, 17, 19.
+- 390cc, gripG 1.60, lap 2 (pace 0.95 / 0.98):
+  asphalt line 72.02 / 71.67 (was 71.18 @0.98 before the remake: the new
+  outline is ~0.5 s slower, where not checked); kerb line (LINE_KERBS=1
+  LINE_MARGIN=0.6) **70.68 / 70.33** (70.80 / 70.45 before the flat kerbs
+  + the last save; flat vs raised moved < 0.03 s). Real: video 71.18, fast
+  amateurs 69.98–71.54 → gripG 1.60 still fits.
+- Apexes, kerb line @0.95 (first version of the track) vs the video:
+  6.86 → 7.28 (+0.42), 11.38 → 11.73 (+0.35), 22.74 → 23.34 (+0.60),
+  33.14 → 33.39 (+0.25), 44.26 → 43.71 (−0.55), 53.02 → 52.15 (−0.87),
+  63.86 → 63.34 (−0.52), lap 71.18 → 70.80; apex 12 (56.50) isn't a bot
+  speed minimum < 75 km/h. Behind until apex 6, ahead from apex 10 (the
+  kerbs). The ~0.4 s before apex 1 is the same loss as 2026-12-09.
+- Measured with fit.ts / an apex variant of it (scratch); tracks dumped
+  from the local S3 into a JSON array first.
+
 ## RESUME HERE (2026-12-13 end; Robin: "we hold until I'm done with Genk, note down everything")
 
-**Waiting for Robin:** he is REMAKING Genk with kerbs, keeping it 1 360 m.
+**Genk with kerbs: DONE** (section above). Original note kept below:
+he is REMAKING Genk with kerbs, keeping it 1 360 m.
 When he says done: ask published or local → `npm run fetch` (only once he
 has published) or read his local bucket → check GP = 1 360 m and that the
 kerbs connect to the edge → run the 390cc at gripG 1.60, asphalt line and
@@ -262,7 +285,7 @@ Braking suite 89 / 5 / 25, 0 alarms.
 Scripts' imports use absolute worktree paths in places: check the top.
 
 **Open decisions / next steps (in order):**
-1. Genk with kerbs (above).
+1. Genk with kerbs — DONE 2026-12-13 (kerb line 70.33–70.68 at 1.60).
 2. Rewrite the braking suite's HAIRPIN test ("rental ≤ 7°" → catchable,
    Robin's 1A 2026-12-10); 390cc P5 ≈ → FAIL to look at.
 3. laptimes: use the kerb line by default? margin 0.6 (bot needs it for
