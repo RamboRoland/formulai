@@ -430,7 +430,9 @@ gets `res:lobby/createError` — run fast training against a local server
                               // forces summed as vectors — close to, but lower than, the mean of the
                               // two front values in tight turns
         rays: number[];   // 12 distances from the car's body to the track edge or a tyre wall, px
-                          // (max 1000; 0 = the start point is off track). Index = direction, degrees
+                          // (max 1000; 0 = the start point is off track). The track = asphalt AND
+                          // kerbs: kerbs are drivable, a ray ends at a kerb's outer side (grass
+                          // beyond = crash). Index = direction, degrees
                           // from the nose, + = right: 0 forward 0, 1 forward-right 45, 2 right 90,
                           // 3 forward-left -45, 4 left -90, 5 back 180, 6 back-right 135,
                           // 7 back-left -135, 8 forward-right 10, 9 forward-right 25,

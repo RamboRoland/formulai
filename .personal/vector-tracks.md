@@ -297,8 +297,12 @@ draws the real ones in the live editor first, the physics comes later).
   colours, the kerb raised by its profile, cut at the edge line's inner
   edge (2D reaches 0.5 px further), the rise and side wall in darker
   tones.
-- **Runtime**: `Track.kerbs` + `RenderTrack.kerbs`; NOT in `TrackGeometry`
-  → collision, rays, sector lines, bots and lap times ignore them (phase 1).
+- **Runtime**: `Track.kerbs` + `RenderTrack.kerbs` (+ `profile`). DRIVABLE
+  since 2026-12-13 (`vector/drivable.ts`, plan
+  `.claude/tasks/kerbs-drivable.md`): collision, the cars' rays and sector
+  lines use outline ∪ kerbs; random spawns, bots and lap times keep the
+  outline (bots only with the kerb physics). No kerb physics yet: a kerb
+  drives like flat asphalt; the 3D kart only rides it visually.
 - **Editor** (Outline tab, `editorTabs/KerbEditor.ts`, over the trace
   background): "Add kerb" — click the area's points (grid snap, Shift =
   free; near another kerb's point or an outline node = exactly on it; hold

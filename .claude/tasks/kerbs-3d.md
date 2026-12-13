@@ -110,3 +110,58 @@ Changes vs the plan above, all from Robin's review in Chrome:
   marks follow the kerb height. After step 2 (the wheels must ride up).
 - Step 3: kerb physics (server `kerbHeightAt`; parked work on
   feat/diagonal-jacking, `.claude/tasks/kart-parts.md`).
+
+## Step 2 plan — karts ride the kerbs (visual only) — FOR ROBIN'S REVIEW
+
+Goal: in 3D the kart (body AND wheels) sits on a kerb when a wheel is on
+one: lifted and tilted to the ground under its four wheels. Display only:
+the server / physics are untouched (until step 3 the physics still drives
+as if the kerb were flat; this only shows where the kerb is).
+
+1. `engine/kerbGround.ts` (new, App): built once per track from the
+   RenderTrack kerbs — `heightAt(x, y)` (world px) = the kerb surface there
+   (inside a raised kerb: kerbHeightAt of its signed edge distance; else
+   0). The helpers it needs (nearest edge segment, asphalt side, inside)
+   move out of kerbMeshes.ts into it and kerbMeshes uses them — a pure
+   move, proven: the kerb meshes byte-identical before / after (hash of
+   positions + colours).
+2. `Scene3D` per car per frame: the four wheel contact points from the
+   frame's `wheels` (front / rear track, wheelbase) + position + angle →
+   four heights. Pose (a rigid kart on uneven ground: plane fit):
+   lift = mean of the four, pitch = atan((front − rear) / wheelbase),
+   roll = atan((left − right) / mean track). Applied to the whole kart
+   (pivot: Euler order YXZ — heading, then pitch, roll), on top of the
+   existing g-tilt of the body (unchanged). Crashed / wrecked karts: not.
+3. Cost: 4 lookups per kart per frame, each a bounding-box test over the
+   track's kerbs + one point-in-ring + nearest edge over that kerb's own
+   edge segments (precomputed): negligible.
+4. Not touched: server, protocol, physics, tyre marks / rubber (step 2b),
+   the 2D views.
+
+Verification
+- tsc; kerb meshes identical after the helper move (hash).
+- Headless: heightAt vs the mesh surface at 1000 random points inside
+  kerbs → ≤ 2 mm apart (the mesh is linear over 10 cm cells).
+- Chrome (8081 / 5174): Player mode driven onto Kerb 1 and the hairpin
+  kerb (scripted keys) — crops from chase + low free camera: wheels on the
+  kerb, body tilted, no wheel sunk in or floating. Robin drives and judges.
+
+Open question
+- Q3: plane fit (all four wheels share one plane; on a 7 cm kerb the kart
+  tilts ~3–4°) vs per-wheel (each wheel sits exactly on its ground, the
+  body follows the mean — looks like suspension, which a kart doesn't
+  have; a real kart's rigid frame lifts a wheel instead). Proposal: plane
+  fit now; step 3's physics (frame warp) can replace it with real values.
+
+## Step 2 — built (2026-12-13, Robin: plan OK, plane fit)
+
+- `engine/kerbGround.ts`: KerbGround.heightAt + the edge helpers moved out
+  of kerbMeshes.ts (pure move: kerb meshes hash fdab81df… before = after).
+  heightAt vs the mesh surface: mean 0.05 mm, worst 1.3 mm (1000 points).
+- `Scene3D.kerbRide`: four wheel heights (`wheelsOf` + `carPoint`) → plane
+  fit → whole kart lift / pitch / roll (YXZ), crashed → flat.
+- Found while testing: karts could never reach a kerb (corner off the
+  outline = crash) → `kerbs-drivable.md`, built the same day.
+- Robin drove onto the kerbs (test servers): drivable OK; the lean is
+  subtle (≤ ~4°); a temporary ×5 showed it moves (removed). "More turn"
+  on a kerb = physics → step 3.
