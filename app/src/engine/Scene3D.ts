@@ -13,6 +13,9 @@ import type { DrawTrack, Prop } from './DrawTrack';
 import { fromMetersToPixels } from '~/helper';
 import { paintGeometry } from './paintStrips';
 import { disposeKerbMesh, kerbMeshes } from './kerbMeshes';
+import { KerbGround } from './kerbGround';
+import { carPoint } from './carBody';
+import { wheelsOf } from './tireMarks';
 import { asphaltGeometry } from './trackGround';
 import { RubberLine } from './rubberLine';
 import { Crowd, STAND_MODELS } from './crowd';
@@ -186,8 +189,10 @@ export class Scene3D {
     private readonly trackSurface: THREE.Mesh<THREE.BufferGeometry, THREE.MeshToonMaterial>;
     private trackSurfaceFor: DrawTrack | null = null;
     private readonly trackPaint: THREE.Mesh<THREE.BufferGeometry, THREE.MeshToonMaterial>;
-    // The kerbs (kerbMeshes), rebuilt per track.
+    // The kerbs (kerbMeshes), rebuilt per track, and the ground they make
+    // for the karts to sit on (display only; null = flat).
     private kerbs: THREE.Mesh[] = [];
+    private kerbGround: KerbGround | null = null;
     private readonly tyreGeometry = new THREE.CylinderGeometry(TYRE_RADIUS_PX, TYRE_RADIUS_PX, TYRE_HEIGHT_PX, 20);
     private readonly tyreHoleGeometry = new THREE.CylinderGeometry(TYRE_RADIUS_PX * 0.45, TYRE_RADIUS_PX * 0.45, 0.5, 16);
     private tyres: THREE.InstancedMesh[] = [];
@@ -600,6 +605,7 @@ export class Scene3D {
         this.trackPaint.geometry = paintGeometry(track.paintStrips(), track.paintQuads(), 0, PAINT_COLOR);
         for (const kerb of this.kerbs) { this.scene.remove(kerb); disposeKerbMesh(kerb); }
         this.kerbs = kerbMeshes(track, this.gradientMap);
+        this.kerbGround = new KerbGround(track);
         for (const kerb of this.kerbs) { kerb.visible = this.trackPaint.visible; this.scene.add(kerb); }
 
         for (const mesh of this.tyres) {
@@ -686,8 +692,17 @@ export class Scene3D {
                 instance.velocity.set((centreX - instance.pivot.position.x) / elapsed, 0, (centreZ - instance.pivot.position.z) / elapsed);
             }
             instance.movedAt = now;
-            instance.pivot.position.set(centreX, 0, centreZ);
+            // On a raised kerb (display only, .claude/tasks/kerbs-3d.md step 2):
+            // a rigid kart on the ground under its four wheels — one plane
+            // through their heights: lift, pitch, roll. Heading first (YXZ).
+            const ride = this.kerbRide(car);
+            instance.pivot.position.set(centreX, ride.lift, centreZ);
+            instance.pivot.rotation.order = 'YXZ';
             instance.pivot.rotation.y = Math.PI / 2 - (car.angle * Math.PI) / 180;
+            // Model: +Z = nose, +X = the car's left: + rotation.x dips the
+            // nose, + rotation.z lifts the left side.
+            instance.pivot.rotation.x = -ride.pitch;
+            instance.pivot.rotation.z = ride.roll;
             instance.pivot.scale.setScalar(car.widthPx / template.size.x);
             instance.bodyMaterial?.color.set(car.paused ? PAUSED_CAR_COLOR : car.color);
             // + wheelAngle = right = clockwise from above = −Y rotation.
@@ -728,6 +743,25 @@ export class Scene3D {
             this.scene.remove(instance.pivot);
             this.cars.delete(id);
         }
+    }
+
+    // The kart's pose on the kerbs: the ground height under each wheel (FL,
+    // FR, RR, RL, from the frame's `wheels`, as the tyre marks), a plane
+    // through them — lift (px), pitch (rad, + = nose up), roll (rad, + = left
+    // side up). Flat ground / crashed → 0.
+    private kerbRide(car: CarRenderState): { lift: number; pitch: number; roll: number } {
+        if (!this.kerbGround || car.hasCollision) return { lift: 0, pitch: 0, roll: 0 };
+        const h = wheelsOf(car).map(w => { const p = carPoint(car, w.fx, w.fy); return this.kerbGround!.heightAt(p.x, p.y); });
+        if (h.every(v => v === 0)) return { lift: 0, pitch: 0, roll: 0 };
+        const [frontTrack, rearTrack, wheelbase] = car.wheels;
+        const track = (frontTrack + rearTrack) / 2;
+        const front = (h[0] + h[1]) / 2, rear = (h[2] + h[3]) / 2;
+        const left = (h[0] + h[3]) / 2, right = (h[1] + h[2]) / 2;
+        return {
+            lift: (h[0] + h[1] + h[2] + h[3]) / 4,
+            pitch: wheelbase > 0 ? Math.atan((front - rear) / wheelbase) : 0,
+            roll: track > 0 ? Math.atan((left - right) / track) : 0,
+        };
     }
 
     // A placed copy of a model (geometry and materials shared).

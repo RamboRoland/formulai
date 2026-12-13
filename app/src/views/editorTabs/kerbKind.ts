@@ -120,7 +120,7 @@ export const kerbKind: AreaKind<Kerb> = {
             v => { if (v === 'along') k.stripes = 'along'; else delete k.stripes; changed(); }));
         if (k.flat) return;
         const sub = document.createElement('div');
-        sub.textContent = 'Profile (from where it leaves the asphalt):';
+        sub.textContent = 'Profile (from the kerb inner edge, over the edge line):';
         Object.assign(sub.style, { opacity: '0.7', marginTop: '4px' });
         el.appendChild(sub);
         el.appendChild(numberInput('Height (cm)', (k.heightM ?? KERB_DEFAULTS.heightM) * 100, 0.5, v => { k.heightM = v / 100; changed(); }));

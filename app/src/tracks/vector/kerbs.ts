@@ -10,12 +10,13 @@ import { fromMetersToPixels } from '~/helper';
 
 type Xy = { x: number; y: number };
 
-const RED_M = 0.2;           // 'across': a red block along the edge ...
-const WHITE_M = 0.3;         // ... then a wider white one (Robin: tighter stripes, white wider than red)
-const BAND_M = 0.5;          // 'along': one red or white band across the kerb
-const SAMPLE_M = 0.1;        // edge sampling for the stripe shapes
-const KERB_RED = '#d62828';
-const KERB_WHITE = '#f2f2f2';
+// Exported for the 3D kerbs (engine/kerbMeshes.ts), which cut the same stripes as geometry.
+export const RED_M = 0.2;           // 'across': a red block along the edge ...
+export const WHITE_M = 0.3;         // ... then a wider white one (Robin: tighter stripes, white wider than red)
+export const BAND_M = 0.5;          // 'along': one red or white band across the kerb
+const SAMPLE_M = 0.1;               // edge sampling for the stripe shapes
+export const KERB_RED = '#d62828';
+export const KERB_WHITE = '#f2f2f2';
 
 // One kerb ready to draw: its area and its red stripes (world px).
 export type KerbShape = { area: Path2D; stripes: Path2D | null };

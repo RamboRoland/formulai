@@ -635,7 +635,15 @@ the last one out pauses it.
   name). Cars don't collide with each other: they drive through one
   another
 - Colliding = a car corner off the track or inside a wall, or a car side
-  crossing the edge / touching a wall
+  crossing the edge / touching a wall. "The track" = the DRIVABLE surface
+  (2026-12-13, plan `.claude/tasks/kerbs-drivable.md`): the outline +
+  every kerb's shape, raised and flat (`vector/drivable.ts`
+  DrivableSurface: a second TrackGeometry of `Track.kerbRings()` sharing
+  the tyre walls; a track without kerbs uses the outline geometry
+  itself). Grass beyond a kerb = crash. The rays and sector lines use it
+  too; `Track.castRay` (random spawn, bot scripts) and drawing keep the
+  outline. Kerbs still drive like flat asphalt until the kerb physics
+  (not deployed until then, Robin's D2)
 - Response (2026-11-13, Robin: "once collided, collided until next
   restart"): a crashed car (`hasCollision`) is FROZEN — speed 0,
   `stopSliding()`, no physics, no steering, no reversing out — until
@@ -660,8 +668,9 @@ the last one out pauses it.
   road ahead turns (`carPoint`, `game/engine/carBody.ts`);
   the App draws them from the same points (its own `app/src/engine/rays.ts` +
   `carBody.ts`, render only)
-- Exact distance to the outline edge or a tyre wall, capped at 1000 px; 0 if
-  the start point is off track
+- Exact distance to the edge of the drivable surface (outline + kerbs,
+  `Track.castDrivableRay`; 2026-12-13) or a tyre wall, capped at 1000 px; 0
+  if the start point is off it
 - Sent in GameState `car.rays`
 - Debug draw ("Show Bounding Box", isometric only): opaque yellow, 1 CSS
   px with a 0.5 px dark outline, at every zoom (`Renderer.drawRays`)
@@ -962,9 +971,18 @@ its own copy in `app/src/tracks/vector/grid.ts`):
   asphalt mesh (`engine/trackGround.ts`, outline rings triangulated,
   even-odd holes), paint mesh with vertex colours (`engine/paintStrips.ts`:
   edge + grid box strips, start / finish squares), tyre walls as instanced
-  3D tyres stacked 2 high, kerbs as flat meshes textured with the 2D kerb
-  painting (`engine/kerbMeshes.ts`; 2D `DrawTrack` + `vector/kerbs.ts`;
-  drawn only — `.personal/vector-tracks.md` "Kerbs"). Sector lines aren't shown in 3D. The 3D edge
+  3D tyres stacked 2 high, kerbs as 3D meshes (`engine/kerbMeshes.ts`,
+  2026-12-13, plan `.claude/tasks/kerbs-3d.md`): raised ones rise by their
+  profile (`vector/kerbProfile.ts` kerbHeightAt, both copies; sent as
+  `RenderTrack.kerbs[].profile`) from their inner edge over the edge line,
+  10 cm cells; the red / white stripes cut as geometry (vertex colours, the
+  2D pattern), the inner edge cut at the edge line's; hard toon tones: the
+  steep rise × 0.55, side wall × 0.45; ~100 k triangles, ~0.9 s per track
+  (Torslanda); 2D `DrawTrack` + `vector/kerbs.ts`; `.personal/vector-tracks.md`
+  "Kerbs"). The 3D kart rides them (display only, `engine/kerbGround.ts`
+  heightAt — the kerb surface, ≤ 1.3 mm from the mesh; `Scene3D.kerbRide`:
+  the ground under its four wheels (`wheelsOf`), one plane → lift, pitch,
+  roll of the whole kart, ≤ ~4° on a 7 cm kerb). Sector lines aren't shown in 3D. The 3D edge
   strip also reaches 5 cm onto the grass.
 - Tyre marks + racing line (3D layer, every camera mode, App only, start
   clean per page view / track; plan `.claude/tasks/tyre-marks-rubber.md`).

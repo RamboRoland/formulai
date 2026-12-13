@@ -89,12 +89,12 @@ export type TyreWall = {
 // layout drives over the same kerbs). Robin places every point: where it
 // starts and ends along the track, how far out and in it reaches; pointy
 // ends = a taper. For now it is only drawn: the outline stays the crash
-// edge. The profile is for the physics later: across the kerb, from where
-// it leaves the asphalt, it rises at `firstAngleDeg` for `firstWidthM`,
-// then at `secondAngleDeg`, up to `heightM` (Robin: "a shallow one where it
-// touches the track, then a higher one"). Omitted = KERB_DEFAULTS. A flat
-// kerb (Robin: "a toggle on flat or not") is painted at track level: no
-// rise, its profile ignored.
+// edge. The profile (3D now, the physics later): across the kerb, from
+// its inner edge (over the edge line it covers), it rises at `firstAngleDeg` for
+// `firstWidthM`, then at `secondAngleDeg`, up to `heightM`, level beyond
+// (`vector/kerbProfile.ts`). Omitted = KERB_DEFAULTS. A flat kerb (Robin:
+// "a toggle on flat or not") is painted at track level: no rise, its
+// profile ignored.
 export type Kerb = {
     nodes: OutlineNode[];      // ≥ 3; closed (the last connects back to the first)
     flat?: boolean;            // true = no rise (painted at track level); omitted = raised
@@ -130,8 +130,14 @@ export type KerbBand = {
     side: 1 | -1;
 };
 
-// A kerb's profile when not set (estimates: typical karting apex kerbs).
-export const KERB_DEFAULTS = { heightM: 0.05, firstAngleDeg: 8, firstWidthM: 0.2, secondAngleDeg: 25 } as const;
+// A kerb's profile when not set (.claude/tasks/kerbs-3d.md). SBF and
+// CIK-FIA set no kerb profile; the only numbers found: MSA (South Africa)
+// National Karting Regulations 2020 Art. 4 g) — "a vertical rise of not
+// more than 40mm" where the kerb meets the track, then "a slope to their
+// outer edge not exceeding 5%". Here: the 4 cm reached over a 10 cm
+// chamfer (22°, estimate), then 5 % (2.9°) rising outward (Robin
+// 2026-12-13), level from 7 cm (estimate, Robin).
+export const KERB_DEFAULTS = { heightM: 0.07, firstAngleDeg: 22, firstWidthM: 0.10, secondAngleDeg: 2.9 } as const;
 
 // A closed ring of outline nodes (last connects back to first). A loop
 // track has an outer ring plus one inner (infield) ring; on-track = inside
