@@ -874,9 +874,15 @@ its own copy in `app/src/tracks/vector/grid.ts`):
   asphalt mesh (`engine/trackGround.ts`, outline rings triangulated,
   even-odd holes), paint mesh with vertex colours (`engine/paintStrips.ts`:
   edge + grid box strips, start / finish squares), tyre walls as instanced
-  3D tyres stacked 2 high, kerbs as flat meshes textured with the 2D kerb
-  painting (`engine/kerbMeshes.ts`; 2D `DrawTrack` + `vector/kerbs.ts`;
-  drawn only — `.personal/vector-tracks.md` "Kerbs"). Sector lines aren't shown in 3D. The 3D edge
+  3D tyres stacked 2 high, kerbs as 3D meshes (`engine/kerbMeshes.ts`,
+  2026-12-13, plan `.claude/tasks/kerbs-3d.md`): raised ones rise by their
+  profile (`vector/kerbProfile.ts` kerbHeightAt, both copies; sent as
+  `RenderTrack.kerbs[].profile`) from their inner edge over the edge line,
+  10 cm cells; the red / white stripes cut as geometry (vertex colours, the
+  2D pattern), the inner edge cut at the edge line's; hard toon tones: the
+  steep rise × 0.55, side wall × 0.45; ~100 k triangles, ~0.9 s per track
+  (Torslanda); 2D `DrawTrack` + `vector/kerbs.ts`; drawn only — the
+  physics ignores them, `.personal/vector-tracks.md` "Kerbs"). Sector lines aren't shown in 3D. The 3D edge
   strip also reaches 5 cm onto the grass.
 - Tyre marks + racing line (3D layer, every camera mode, App only, start
   clean per page view / track; plan `.claude/tasks/tyre-marks-rubber.md`).

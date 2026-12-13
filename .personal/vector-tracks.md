@@ -281,15 +281,22 @@ draws the real ones in the live editor first, the physics comes later).
   Width, Taper, Other side, Convert to free kerb. Two kerbs that meet share
   their edge points (a placed / dragged point near another kerb's point
   lands exactly on it).
-- **Kind**: raised (default; the profile: `heightM`, `firstAngleDeg` over
-  `firstWidthM`, then `secondAngleDeg` — Robin: "a shallow one where it
-  touches the track, then a higher one") or `flat` (painted, no rise);
+- **Kind**: raised (default; the profile: from the kerb's inner edge, over
+  the edge line it covers, `firstAngleDeg` over `firstWidthM`, then
+  `secondAngleDeg` up to `heightM`, level beyond; `vector/kerbProfile.ts`.
+  Defaults 2026-12-13 = the rule shape (SBF and CIK-FIA set no profile;
+  MSA South Africa 2020 Art. 4 g: ≤ 40 mm rise at the track, then ≤ 5 %
+  to the outer edge): 22° over 10 cm (4 cm), then 2.9° rising, 7 cm cap
+  (estimates where not in the rule)) or `flat` (painted, no rise);
   stripes across the edge (red 0.2 m / white 0.3 m blocks, apex kerbs) or `along` it
   (0.5 m bands, wide run-off kerbs).
 - **Drawing** (`vector/kerbs.ts` kerbShape / drawKerb, shared by the
   editor and the game view): red / white following the track edge that
-  passes through the kerb (so it bends round a hairpin); 3D = the same
-  painting as a texture on a flat mesh (`engine/kerbMeshes.ts`).
+  passes through the kerb (so it bends round a hairpin); 3D
+  (`engine/kerbMeshes.ts`) = the same stripes cut as geometry with vertex
+  colours, the kerb raised by its profile, cut at the edge line's inner
+  edge (2D reaches 0.5 px further), the rise and side wall in darker
+  tones.
 - **Runtime**: `Track.kerbs` + `RenderTrack.kerbs`; NOT in `TrackGeometry`
   → collision, rays, sector lines, bots and lap times ignore them (phase 1).
 - **Editor** (Outline tab, `editorTabs/KerbEditor.ts`, over the trace
