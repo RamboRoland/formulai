@@ -3,12 +3,14 @@ import type { OutlineRing } from '~/tracks/types';
 import type { PaintQuad, PaintStrip } from '~/tracks/Track';
 import { outlinePath } from '~/tracks/vector/outlineShape';
 import { drawTyreWalls } from '~/tracks/vector/tyreWalls';
-import { drawGridLines, GRID_PAINT_M } from '~/tracks/vector/grid';
+import { drawKerb, kerbShape, type KerbShape } from '~/tracks/vector/kerbs';
+import { drawGridLines, EDGE_PAINT_M, GRID_PAINT_M } from '~/tracks/vector/grid';
 import { drawCheckeredLine } from '~/tracks/vector/checkered';
 import { fromMetersToPixels } from '~/helper';
 
 // Painted line width (world px): track edge + grid boxes, both inside.
 const PAINT_PX = fromMetersToPixels(GRID_PAINT_M);
+const EDGE_PAINT_PX = fromMetersToPixels(EDGE_PAINT_M);
 // Track look in the game.
 export const TRACK_FILL = '#3c3c3c';
 const TRACK_EDGE = '#d8d8d8';
@@ -23,6 +25,7 @@ export type Prop = RenderTrack['props'][number];
 // Track.draw did; the 3D view reads rings / paint / tyres / props.
 export class DrawTrack {
     private surfacePath: Path2D | null = null;
+    private kerbShapes: KerbShape[] | null = null;
 
     public constructor(public readonly data: RenderTrack) {}
 
@@ -35,6 +38,11 @@ export class DrawTrack {
     public paintStrips(): PaintStrip[] { return this.data.paintStrips; }
     public paintQuads(): PaintQuad[] { return this.data.paintQuads; }
     public tyres(): Point[] { return this.data.tyres; }
+    // The kerbs ready to paint (2D and the 3D view's textures), built once.
+    public kerbs(): { shape: KerbShape; ring: Point[] }[] {
+        this.kerbShapes ??= (this.data.kerbs ?? []).map(k => kerbShape(k.ring, this.data.rings, k.stripes));
+        return this.kerbShapes.map((shape, i) => ({ shape, ring: this.data.kerbs[i].ring }));
+    }
 
     public draw(ctx: CanvasRenderingContext2D, zoom: number, showDebug: boolean = false): void {
         const { sectorLines, startIndex, finishIndex } = this.data;
@@ -46,10 +54,12 @@ export class DrawTrack {
             // Twice as wide, clipped to the asphalt → only the inner half shows.
             ctx.clip(this.surfacePath, 'evenodd');
             ctx.strokeStyle = TRACK_EDGE;
-            ctx.lineWidth = PAINT_PX * 2;
+            ctx.lineWidth = EDGE_PAINT_PX * 2;
             ctx.stroke(this.surfacePath);
             ctx.restore();
         }
+        // Kerbs over the edge (drawn only; the outline stays the crash edge).
+        for (const kerb of this.kerbs()) drawKerb(ctx, kerb.shape);
         if (this.data.walls.length > 0) drawTyreWalls(ctx, this.data.walls, zoom);
         drawGridLines(ctx, this.data.gridLines, PAINT_PX);
 

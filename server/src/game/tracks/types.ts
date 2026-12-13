@@ -84,6 +84,55 @@ export type TyreWall = {
     nodes: OutlineNode[];   // ≥ 2; first → last, no closing segment
 };
 
+// A kerb (.claude/tasks/kerbs.md): a CLOSED area of bezier nodes — the
+// outline's node shape — drawn over the track edge, per track (every
+// layout drives over the same kerbs). Robin places every point: where it
+// starts and ends along the track, how far out and in it reaches; pointy
+// ends = a taper. For now it is only drawn: the outline stays the crash
+// edge. The profile is for the physics later: across the kerb, from where
+// it leaves the asphalt, it rises at `firstAngleDeg` for `firstWidthM`,
+// then at `secondAngleDeg`, up to `heightM` (Robin: "a shallow one where it
+// touches the track, then a higher one"). Omitted = KERB_DEFAULTS. A flat
+// kerb (Robin: "a toggle on flat or not") is painted at track level: no
+// rise, its profile ignored.
+export type Kerb = {
+    nodes: OutlineNode[];      // ≥ 3; closed (the last connects back to the first)
+    flat?: boolean;            // true = no rise (painted at track level); omitted = raised
+    band?: KerbBand;           // a kerb ALONG the edge (its points are rebuilt from this + the edge); omitted = free (hand-placed points)
+    stripes?: 'along';         // the paint: 'along' = red / white bands parallel to the edge (wide run-off kerbs); omitted = blocks across the edge (apex kerbs)
+    heightM?: number;          // its top above the asphalt (m)
+    firstAngleDeg?: number;    // the shallow part where it meets the asphalt (°)
+    firstWidthM?: number;      // ... this wide (m)
+    secondAngleDeg?: number;   // then the steeper part, up to heightM (°)
+};
+
+// An extra asphalt area (.claude/tasks/kerbs.md "Track areas"): a CLOSED
+// bezier area drawn on the Track tab beside the main line, for a shape the
+// paths can't make (a widening, a bulge, a run-off). It only shapes the
+// OUTLINE — merged into it ("Add to outline") and included by Generate —
+// and must touch the track (an area that would be a separate piece is
+// refused). The game reads the outline, never the areas.
+export type TrackArea = {
+    nodes: OutlineNode[];      // ≥ 3; closed
+};
+
+// A kerb along the edge (Robin: "the outer side isn't parallel"; settings
+// per kerb): from `start` to `end` (both ON the track edge) its track side
+// follows the edge and its outer side runs parallel to it, `widthM` out on
+// `side` (+1 / −1 = the edge's normal), tapering over `taperM` to the two
+// points. The editor rebuilds the kerb's nodes from this (and from the
+// edge when the outline changes); the game reads the nodes.
+export type KerbBand = {
+    start: Vector;
+    end: Vector;
+    widthM: number;
+    taperM: number;
+    side: 1 | -1;
+};
+
+// A kerb's profile when not set (estimates: typical karting apex kerbs).
+export const KERB_DEFAULTS = { heightM: 0.05, firstAngleDeg: 8, firstWidthM: 0.2, secondAngleDeg: 25 } as const;
+
 // A closed ring of outline nodes (last connects back to first). A loop
 // track has an outer ring plus one inner (infield) ring; on-track = inside
 // an odd number of rings, so ring direction doesn't matter.
@@ -132,6 +181,12 @@ export type TrackJSON = {
         // the editor (Outline tab), then fine-tunable by hand. Shared by
         // every layout. Missing = not generated yet (not raceable).
         outline?: OutlineRing[];
+        // Kerbs: closed areas over the track edge, shared by every layout
+        // (see Kerb). Omitted = none.
+        kerbs?: Kerb[];
+        // Extra asphalt areas (see TrackArea): shape the outline only.
+        // Omitted = none.
+        areas?: TrackArea[];
     };
     // ≥ 1. Each layout is one sector line setup (start/finish, lap times,
     // direction). Loop vs one-way is derived per layout, never stored.
