@@ -516,6 +516,40 @@ wheel its own κ ± r·track/2v and load through TMeasy, giving spool and push
 without the linear assumption. Close to the per-wheel loads rejected in
 `braking-spin.md`; to be run as its own measured experiment.
 
+## Coasting step-out in a hairpin (2026-12-14, measured on copies, physics unchanged)
+
+What: 270cc / 390cc at gripG 1.60, coasting (no gas / brake) with the lock held
+from 30–40 km/h, w 50–60°, 4 s: as the kart slows, both axles reach the limit
+(~1.49 g, front 0.99 / rear 1.00, inner rear lift ~0.10 — NOT fully lifted), the
+yaw rate keeps rising past v/R (2.25 → 3.4 rad/s) and the rear lets go between
+~23 and 12 km/h (28–31°). On an edge: gripG 1.52 clean, 1.60 two cells, 1.68
+almost every cell. (The slide snaps back at ~11 km/h = the low-speed blend
+taking over at 3 m/s — not physics.)
+
+Cause: the front tyres' scrub drag at big lock slows the kart → weight transfer
+moves load forward → the rear unloads. Leaving frontDrag out of the transfer
+makes the grid clean at 1.52 / 1.60 / 1.68 — but that is correct physics (the
+transfer follows the kart's deceleration, whichever tyre makes it) and every
+hairpin gets ~0.7 s slower (2.10 → 2.83 s). Not a fix.
+
+Tried and rejected (scratch copies):
+| Candidate | Result |
+|---|---|
+| roll statics: the front's share of roll on the front wheels + the roll a lifted inner rear can't carry → front axle | mixed: 35/50 better, 35/60 worse; 1.68 unchanged (~38°) |
+| spool cap floor (inner wheel counts ≥ 0.2 / 0.3 of its load) | coast clean at 1.60, still 32–34° at 1.68; kills the gas step-out P5–P7 (270cc P7 +14° → +5°, FAIL) — what the Torslanda video shows; laps unchanged |
+
+Exploit check (Robin: an agent would find a faster slide): brake from 40 to vT,
+then w held + gas, time to 180°. At 1.60 no run sliding > 20° beats the clean
+turn (270cc 2.10 s, 390cc 2.05 s at 8 m). At 1.68 a 28–32° slide is 0.14–0.35 s
+faster (exit 3–4 km/h slower). → guard `HAIRPIN-EXPLOIT` in brakingSuite (PASS at
+1.60, FAIL at 1.68, checked).
+
+Robin: never coasts into a hairpin — brakes enough, then throttles through; a
+rental kart going wide there would need far too much speed. Decision: leave the
+physics, keep the guard. Open lead: how much grip the front keeps at big lock as
+the kart slows (0.99 of its peak here; a real rental kart likely pushes more) —
+the front tyre curve at big lock / low speed (an estimate, fastest-lap data).
+
 ## Spec of test scenarios
 
 Draft by kart-driver: `step-out-spec.md` (next to this file). **Partly outdated**

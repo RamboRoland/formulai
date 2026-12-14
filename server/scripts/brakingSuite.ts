@@ -682,16 +682,82 @@ const earlier: Scenario[] = [
             return { result: `worst ${f0(worst)}° (${where}), ${n} of 18 ≥ 15°`, status: upTo(worst, 15, 25) };
         },
     },
+    // HAIRPIN-COAST (step-out-spec.md §2, accepted 2026-12-10): the held
+    // wheel, no gas / brake: slip ≤ 10° (≈ 15°) — the old ≤ 7° was a
+    // record, not a target. Robin 1A: a rental MAY step out here, but it
+    // must be catchable → every cell past 10° is driven again with CATCH-H
+    // (spec: cue |β| ≥ 5°, 0.2 s later the front wheels along the travel,
+    // δ = β − 0.05 × (yaw − v/R), R = ∞ here: no radius to hold, the driver
+    // straightens; the kart's steeringRate limits it; gas kept = 0).
+    // Caught = |slip| < 5° and |yaw| < 30°/s (as the suite's other catches),
+    // timed from the cue; C1 HUMAN: peak < 45°, caught ≤ 1.5 s (≈ 2.5 s).
+    // Centralen + Racingkart report only (spec Q6; Robin 2026-12-13: the
+    // Racingkart waits for its own work).
     {
-        id: 'HAIRPIN', setup: '20–40 (step 5) × w 20/30/40/50, no brake, 2 s', criterion: 'rental: all ≤ 7° (270cc record), ≈ ≤ 12°; Racing125 report',
-        source: 'braking-spin.md hairpin grid (combined fix: all ≤ 7°)',
+        id: 'HAIRPIN', setup: '20–40 (step 5) × w 20/30/40/50, no gas / brake, 2 s; cells > 10° again with CATCH-H, 4 s',
+        criterion: 'all ≤ 10° (≈ ≤ 15°); cells > 10°: caught (CATCH-H) peak < 45°, ≤ 1.5 s (≈ 2.5 s); Centralen + Racing125 report',
+        source: 'step-out-spec.md §2 HAIRPIN-COAST + §1d C1 HUMAN (2.5 s video, 1.5 s estimate); Robin 1A 2026-12-10',
         run: (make, kart) => {
-            let worst = 0, where = '';
+            let worst = 0, where = '', over = 0, catchPeak = 0, catchT = 0, catchWhere = '';
             for (const v of [20, 25, 30, 35, 40]) for (const w of [20, 30, 40, 50]) {
-                const c = make(); const o = run(c, v, hold(w, () => 0), 2);
+                const o = run(make(), v, hold(w, () => 0), 2);
                 if (o.maxSlip > worst) { worst = o.maxSlip; where = `${v}/${w}°`; }
+                if (o.maxSlip <= 10) continue;
+                over++;
+                const c = make();
+                let cue = -1, caughtAt = -1;
+                const k = run(c, v, (s) => {
+                    if (cue < 0 && Math.abs(s.slip) >= 5) cue = s.t;
+                    if (cue < 0 || s.t < cue + 0.2) return { steer: wheel(c, w) };
+                    if (caughtAt < 0 && Math.abs(s.slip) < 5 && Math.abs(s.yaw) < 30) caughtAt = s.t;
+                    return { steer: clamp((s.slip - 0.05 * s.yaw) / c.wheelLock) };
+                }, 4);
+                const t = caughtAt < 0 ? Infinity : caughtAt - cue;
+                if (k.maxSlip > catchPeak || t > catchT) catchWhere = `${v}/${w}°`;
+                catchPeak = Math.max(catchPeak, k.maxSlip); catchT = Math.max(catchT, t);
             }
-            return { result: `worst ${f1(worst)}° (${where})`, status: kart === 'Racingkart125cc' ? 'INFO' : upTo(worst, 7, 12) };
+            const coast = upTo(worst, 10, 15);
+            const caught: Status = over === 0 ? 'PASS' : catchPeak < 45 && catchT <= 1.5 ? 'PASS' : catchPeak < 45 && catchT <= 2.5 ? '≈' : 'FAIL';
+            const status: Status = kart === 'Racingkart125cc' || kart === 'HyrkartCentralen' ? 'INFO' : RANK[coast] <= RANK[caught] ? coast : caught;
+            const catchText = over === 0 ? '' : `; ${over} > 10°: catch peak ${f1(catchPeak)}°, caught ${isFinite(catchT) ? f2(catchT) + ' s' : 'no'} (worst ${catchWhere})`;
+            return { result: `worst ${f1(worst)}° (${where})${catchText}`, status };
+        },
+    },
+    // HAIRPIN-EXPLOIT (Robin 2026-12-14): a slide must not be a faster way round a hairpin
+    // than a clean turn — an agent trained for lap time would find it. Coasting with the
+    // lock held, the front tyres' scrub slows the kart, the load moves forward and the rear
+    // can let go (correct physics; the balance is on an edge: at gripG +5 % a 30° slide was
+    // 0.15–0.35 s faster). Real drivers brake, then throttle through (Robin).
+    {
+        id: 'HAIRPIN-EXPLOIT', setup: 'from 40: brake 0.9 L to vT 12–30 (step 3), then w 20–90 (step 10) held, gas 0/0.3/0.6/1; time to turn 180°, 6 s',
+        criterion: 'per hairpin width 6 / 8 / 12 m: the fastest run sliding > 20° not faster than the fastest clean (≤ 10°) one (≈ ≤ 0.1 s faster); Centralen + Racing125 report',
+        source: 'Robin 2026-12-14 (coasting exploit); kerbs-physics.md / step-out.md coasting step-out',
+        run: (make, kart) => {
+            const runs: { t: number; width: number; slip: number; what: string }[] = [];
+            for (let vT = 12; vT <= 30; vT += 3) for (let w = 20; w <= 90; w += 10) for (const gas of [0, 0.3, 0.6, 1]) {
+                const c = make(), brake = 0.9 * lockOf(c), h0 = c.angle;
+                let braking = true, x = 0, y = 0, width = 0, slip = 0, turned = -1;
+                run(c, 40, (s) => {
+                    const h = (c.angle - h0) * Math.PI / 180, v = c.speed / 3.6;
+                    x += (v * Math.cos(h) - c.lateralSpeed * Math.sin(h)) * DT; y += (v * Math.sin(h) + c.lateralSpeed * Math.cos(h)) * DT;
+                    width = Math.max(width, Math.abs(y));
+                    if (Math.abs(h) >= Math.PI) { turned = s.t; return null; }
+                    if (braking && s.vx <= vT) braking = false;
+                    if (!braking && s.v > 8) slip = Math.max(slip, Math.abs(s.slip));
+                    return braking ? { brake } : { steer: wheel(c, w), gas };
+                }, 6);
+                if (turned >= 0) runs.push({ t: turned, width, slip, what: `vT ${vT} w ${w}° gas ${gas}` });
+            }
+            let worst = -Infinity, text = '';
+            for (const W of [6, 8, 12]) {
+                const best = (ok: (slip: number) => boolean) => runs.filter(r => r.width <= W && ok(r.slip)).sort((a, b) => a.t - b.t)[0];
+                const clean = best(sl => sl <= 10), slide = best(sl => sl > 20);
+                const gain = clean && slide ? clean.t - slide.t : -Infinity;
+                worst = Math.max(worst, gain);
+                text += `${text ? '; ' : ''}${W} m: clean ${clean ? f2(clean.t) + ' s' : '–'}, slide ${slide ? `${f2(slide.t)} s ${f1(slide.slip)}° (${slide.what})` : '–'}`;
+            }
+            const status: Status = kart === 'Racingkart125cc' || kart === 'HyrkartCentralen' ? 'INFO' : worst <= 0 ? 'PASS' : worst <= 0.1 ? '≈' : 'FAIL';
+            return { result: text, status };
         },
     },
     {
