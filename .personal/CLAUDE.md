@@ -257,7 +257,9 @@ the last one out pauses it.
   sensitivity; the coarse grid alone jumped 1.5 %; loops: lap 1 from the grid).
   Since 2026-12-09 (racing-line-bot.md phase 3): LOOP layouts are driven by
   the racing-line bot (`scripts/racingLine.ts`: a minimum-curvature line
-  inside the edges, half the kart + 0.5 m clear, kept on the layout's own
+  inside the DRIVABLE edges — asphalt + kerbs, as drivers use them (since
+  2026-12-14; LINE_KERBS=0 = asphalt only) — half the kart + 0.6 m clear
+  (gripG 1.60 was fitted on this line; LINE_MARGIN overrides), kept on the layout's own
   road, + the layout's line hints — `scripts/lineHints.ts`, per track +
   layout name: keep N m more off one edge near a point; Torslanda GP: 2 m
   off apex 9's inside, Robin: "from turn 9 aim at apex 10" (2026-12-10:

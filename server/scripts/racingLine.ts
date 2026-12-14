@@ -1,6 +1,6 @@
 // The racing line of a loop layout (plan .claude/tasks/racing-line-bot.md):
 // a closed minimum-curvature line inside the track's edges (outline + tyre
-// walls, Track.castRay; LINE_KERBS=1: + kerbs) minus `clearanceMeters` (half the kart's width + a
+// walls + kerbs, Track.castDrivableRay; LINE_KERBS=0: no kerbs) minus `clearanceMeters` (half the kart's width + a
 // margin). Scripts only (the lap bot), not game code.
 //
 // Method: the line starts on the centreline route, every STEP_METERS. Each
@@ -26,11 +26,13 @@ const PASSES_PER_LEVEL = 1000;
 const MINIMAX_LEVELS_METERS = [4, 2, 1];  // point spacing of the second stage (ends at the output spacing: no corner cut between points)
 const MINIMAX_POWER = Number(process.env.MINIMAX_POWER ?? 10);
 const MINIMAX_SWEEPS = Number(process.env.MINIMAX_SWEEPS ?? 400);
-// LINE_KERBS=1: the edges are the DRIVABLE surface's (asphalt + kerbs,
+// The edges are the DRIVABLE surface's (asphalt + kerbs,
 // Track.castDrivableRay) — the line may put the inside wheels on the kerbs,
-// as drivers do (.claude/tasks/kerbs-physics.md, measuring against the
-// video). Off (default): the asphalt's (Track.castRay), as laptimes uses.
-const LINE_KERBS = process.env.LINE_KERBS === '1';
+// as drivers do (.claude/tasks/kerbs-physics.md: gripG 1.60 fitted on this
+// line against the videos; Robin 2026-12-14: laptimes use it). A track
+// without kerbs: the same as the asphalt. LINE_KERBS=0: the asphalt's only
+// (Track.castRay; a comparison override).
+const LINE_KERBS = process.env.LINE_KERBS !== '0';
 const edgeRay = (track: Track, x: number, y: number, deg: number, max: number): number =>
     LINE_KERBS ? track.castDrivableRay(x, y, deg, max) : track.castRay(x, y, deg, max);
 
