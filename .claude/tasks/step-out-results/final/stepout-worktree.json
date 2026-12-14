@@ -1,0 +1,1234 @@
+[
+ {
+  "group": "T",
+  "id": "T1 STEP",
+  "kart": "Hyrkart270cc",
+  "measured": "TR 0.95 at 60 (0.97 at 45); β_out 1.7°",
+  "criterion": "TR ≥ 1.15 (≈ 1.08) at the higher speed",
+  "verdict": "FAIL"
+ },
+ {
+  "group": "T",
+  "id": "T2 ENTRY (a)",
+  "kart": "Hyrkart270cc",
+  "measured": "66.7 km/h: TR 1.00, β_out 1.7°, countersteer no, CATCH-H no step-out",
+  "criterion": "TR ≥ 1.15 (≈ 1.08); β_out 3–15° (≈ 2–18); countersteer yes; caught ≤ 1.0 s (≈ 1.5)",
+  "verdict": "FAIL"
+ },
+ {
+  "group": "T",
+  "id": "T2 ENTRY (b)",
+  "kart": "Hyrkart270cc",
+  "measured": "66.7 km/h: TR 1.00, β_out 1.6°, countersteer no, CATCH-H no step-out",
+  "criterion": "TR ≥ 1.15 (≈ 1.08); β_out 3–15° (≈ 2–18); countersteer yes; caught ≤ 1.0 s (≈ 1.5)",
+  "verdict": "FAIL"
+ },
+ {
+  "group": "T",
+  "id": "T2 ENTRY (c)",
+  "kart": "Hyrkart270cc",
+  "measured": "66.7 km/h: TR 0.97, β_out 2.8°, countersteer no, CATCH-H no step-out",
+  "criterion": "TR ≥ 1.15 (≈ 1.08); β_out 3–15° (≈ 2–18); countersteer yes; caught ≤ 1.0 s (≈ 1.5)",
+  "verdict": "FAIL"
+ },
+ {
+  "group": "T",
+  "id": "T3 STEER-RATE",
+  "kart": "Hyrkart270cc",
+  "measured": "0.1s TR 0.99 β 1.8 | 0.25s TR 1.00 β 1.7 | 0.5s TR 1.01 β 1.6 | 1s TR 1.10 β 1.5",
+  "criterion": "not decreasing with faster steering (±0.02 / 1°); 1.0 s clean TR ≤ 1.05, β_out ≤ 5°",
+  "verdict": "FAIL"
+ },
+ {
+  "group": "T",
+  "id": "T4 SPEED",
+  "kart": "Hyrkart270cc",
+  "measured": "30(R5) TR 1.14 β 0.0 | 40(R9) TR 1.03 β 0.0 | 50(R14) TR 1.01 β 0.6 | 60(R20) TR 1.00 β 1.4 | 70(R44) TR 1.05 β 0.7",
+  "criterion": "rotation not decreasing with speed (±0.02 / 1°); 30 km/h no countersteer; ≥ 50 km/h countersteer needed",
+  "verdict": "FAIL"
+ },
+ {
+  "group": "T",
+  "id": "T6 THEN PUSH",
+  "kart": "Hyrkart270cc",
+  "measured": "k +17.2 %, β_out 1.6 → peak 3.4°",
+  "criterion": "k rises ≤ 2 % (≈ 4), β_out does not rise (≈ +1°)",
+  "verdict": "FAIL"
+ },
+ {
+  "group": "N",
+  "id": "N1 STRAIGHT",
+  "kart": "Hyrkart270cc",
+  "measured": "STOP rows (8) worst 0.0°; H1 straight 0.0° (old PASS)",
+  "criterion": "|β| ≤ 2° (≈ 3); H1 < 1°",
+  "verdict": "PASS"
+ },
+ {
+  "group": "N",
+  "id": "N2 L2",
+  "kart": "Hyrkart270cc",
+  "measured": "w 0.25°: β_out 22.9° in 0.5 s of the lock, |β| 30° at 30 km/h, spins | w 1°: β_out 37.9° in 0.5 s of the lock, |β| 30° at 30 km/h, spins (old L2 ALLOWED)",
+  "criterion": "β_out < 10° within 0.5 s of the lock (≈ 15°); [decision 4: catchable below ~30 km/h = INFO]",
+  "verdict": "FAIL"
+ },
+ {
+  "group": "N",
+  "id": "N3 GAS-EXIT",
+  "kart": "Hyrkart270cc",
+  "measured": "R10 at 40.3: held β_out 0.9°; ARC β_out 0.9°, countersteer no",
+  "criterion": "β_out ≤ 5° (≈ 8), no countersteer",
+  "verdict": "PASS"
+ },
+ {
+  "group": "G",
+  "id": "G1 GAS (rental)",
+  "kart": "Hyrkart270cc",
+  "measured": "0.25: 0.1° | 0.5: 0.1° | 0.75: 0.5° | 1: 0.9°",
+  "criterion": "flat, ≤ 5° (≈ 8)",
+  "verdict": "PASS"
+ },
+ {
+  "group": "N",
+  "id": "N4 GAS-ANY",
+  "kart": "Hyrkart270cc",
+  "measured": "worst β_out 3.2° (60/150%)",
+  "criterion": "no spin, β_out ≤ 10° (≈ 12)",
+  "verdict": "PASS"
+ },
+ {
+  "group": "N",
+  "id": "N5 FAST-FLAT",
+  "kart": "Hyrkart270cc",
+  "measured": "57.5 km/h R 22.5 m: β_out 3.3°, TR 1.01, end 59 km/h",
+  "criterion": "β_out ≤ 5° (≈ 8), TR ≤ 1.05 (≈ 1.08)",
+  "verdict": "PASS"
+ },
+ {
+  "group": "N",
+  "id": "N6 CLEAN-HAIRPIN",
+  "kart": "Hyrkart270cc",
+  "measured": "R 10 at 40.3 km/h: β_out 0.0°",
+  "criterion": "β_out ≤ 7° (≈ 10)",
+  "verdict": "PASS"
+ },
+ {
+  "group": "N",
+  "id": "N7 COAST-PUSH",
+  "kart": "Hyrkart270cc",
+  "measured": "HAIRPIN 7.1° (old ≈), S2 1°, M3 1° (|slip|, either side)",
+  "criterion": "rental ≤ 10° (≈ 15)",
+  "verdict": "PASS"
+ },
+ {
+  "group": "N",
+  "id": "N8 PART-GAS / STAND",
+  "kart": "Hyrkart270cc",
+  "measured": "COAST worst 6° (75/10°/gas hold; old PASS), ST30 PASS, F PASS",
+  "criterion": "COAST ≤ 7° (≈ 10); ST30 / F as today",
+  "verdict": "PASS"
+ },
+ {
+  "group": "S",
+  "id": "S1 R10 ×1.1 hold",
+  "kart": "Hyrkart270cc",
+  "measured": "44.3 km/h: β_out 0.9°, countersteer no; CATCH-H no step-out",
+  "criterion": "below X = 1.15: clean β_out ≤ 7° (≈ 10)",
+  "verdict": "PASS"
+ },
+ {
+  "group": "S",
+  "id": "S1 R10 ×1.2 hold",
+  "kart": "Hyrkart270cc",
+  "measured": "48.3 km/h: β_out 1.5°, countersteer no; CATCH-H no step-out",
+  "criterion": "β_out 10–40° (≈ 8–45), countersteer yes, caught ≤ 1.5 s (≈ 2.5)",
+  "verdict": "FAIL"
+ },
+ {
+  "group": "S",
+  "id": "S1 R10 ×1.3 hold",
+  "kart": "Hyrkart270cc",
+  "measured": "52.3 km/h: β_out 2.0°, countersteer no; CATCH-H no step-out",
+  "criterion": "β_out 10–40° (≈ 8–45), countersteer yes, caught ≤ 1.5 s (≈ 2.5)",
+  "verdict": "FAIL"
+ },
+ {
+  "group": "S",
+  "id": "S1 R10 ×1.1 lift",
+  "kart": "Hyrkart270cc",
+  "measured": "44.3 km/h: β_out 0.3°, countersteer no; CATCH-H no step-out",
+  "criterion": "below X = 1.15: clean β_out ≤ 7° (≈ 10)",
+  "verdict": "PASS"
+ },
+ {
+  "group": "S",
+  "id": "S1 R10 ×1.2 lift",
+  "kart": "Hyrkart270cc",
+  "measured": "48.3 km/h: β_out 0.9°, countersteer no; CATCH-H no step-out",
+  "criterion": "β_out 10–40° (≈ 8–45), countersteer yes, caught ≤ 1.5 s (≈ 2.5)",
+  "verdict": "FAIL"
+ },
+ {
+  "group": "S",
+  "id": "S1 R10 ×1.3 lift",
+  "kart": "Hyrkart270cc",
+  "measured": "52.3 km/h: β_out 1.4°, countersteer no; CATCH-H no step-out",
+  "criterion": "β_out 10–40° (≈ 8–45), countersteer yes, caught ≤ 1.5 s (≈ 2.5)",
+  "verdict": "FAIL"
+ },
+ {
+  "group": "G",
+  "id": "G2 OVERSPEED R10",
+  "kart": "Hyrkart270cc",
+  "measured": "1: 0.2° | 1.05: 0.6° | 1.1: 0.9° | 1.15: 1.2° | 1.2: 1.5° | 1.25: 1.7° | 1.3: 2.0°",
+  "criterion": "not decreasing (±1°), ≤ 8° per 5 % step",
+  "verdict": "PASS"
+ },
+ {
+  "group": "S",
+  "id": "S1 R25 ×1.1 hold",
+  "kart": "Hyrkart270cc",
+  "measured": "69.9 km/h: β_out 5.3°, countersteer no; CATCH-H caught 0.30 s (peak 5°)",
+  "criterion": "below X = 1.15: clean β_out ≤ 7° (≈ 10)",
+  "verdict": "PASS"
+ },
+ {
+  "group": "S",
+  "id": "S1 R25 ×1.2 hold",
+  "kart": "Hyrkart270cc",
+  "measured": "76.2 km/h: β_out 7.8°, countersteer yes -0.05; CATCH-H caught 0.33 s (peak 7°)",
+  "criterion": "β_out 10–40° (≈ 8–45), countersteer yes, caught ≤ 1.5 s (≈ 2.5)",
+  "verdict": "FAIL"
+ },
+ {
+  "group": "C",
+  "id": "C4 NO-CATCH S1 R25×1.2",
+  "kart": "Hyrkart270cc",
+  "measured": "NONE: peak β_out 7.4°, end 1.8°",
+  "criterion": "report only",
+  "verdict": "INFO"
+ },
+ {
+  "group": "C",
+  "id": "C2 KEYBOARD S1 R25×1.2 held",
+  "kart": "Hyrkart270cc",
+  "measured": "caught 0.30 s (peak 6°)",
+  "criterion": "caught ≤ 2.5 s, no spin",
+  "verdict": "PASS"
+ },
+ {
+  "group": "C",
+  "id": "C2 KEYBOARD S1 R25×1.2 released",
+  "kart": "Hyrkart270cc",
+  "measured": "caught 0.12 s (peak 6°)",
+  "criterion": "caught ≤ 2.5 s, no spin",
+  "verdict": "PASS"
+ },
+ {
+  "group": "S",
+  "id": "S1 R25 ×1.3 hold",
+  "kart": "Hyrkart270cc",
+  "measured": "82.6 km/h: β_out 9.8°, countersteer yes -0.12; CATCH-H caught 0.37 s (peak 10°)",
+  "criterion": "β_out 10–40° (≈ 8–45), countersteer yes, caught ≤ 1.5 s (≈ 2.5)",
+  "verdict": "≈"
+ },
+ {
+  "group": "S",
+  "id": "S1 R25 ×1.1 lift",
+  "kart": "Hyrkart270cc",
+  "measured": "69.9 km/h: β_out 3.1°, countersteer no; CATCH-H no step-out",
+  "criterion": "below X = 1.15: clean β_out ≤ 7° (≈ 10)",
+  "verdict": "PASS"
+ },
+ {
+  "group": "S",
+  "id": "S1 R25 ×1.2 lift",
+  "kart": "Hyrkart270cc",
+  "measured": "76.2 km/h: β_out 4.9°, countersteer no; CATCH-H no step-out",
+  "criterion": "β_out 10–40° (≈ 8–45), countersteer yes, caught ≤ 1.5 s (≈ 2.5)",
+  "verdict": "FAIL"
+ },
+ {
+  "group": "S",
+  "id": "S1 R25 ×1.3 lift",
+  "kart": "Hyrkart270cc",
+  "measured": "82.6 km/h: β_out 7.0°, countersteer yes -0.03; CATCH-H caught 0.33 s (peak 7°)",
+  "criterion": "β_out 10–40° (≈ 8–45), countersteer yes, caught ≤ 1.5 s (≈ 2.5)",
+  "verdict": "FAIL"
+ },
+ {
+  "group": "G",
+  "id": "G2 OVERSPEED R25",
+  "kart": "Hyrkart270cc",
+  "measured": "1: 2.2° | 1.05: 3.6° | 1.1: 5.3° | 1.15: 6.5° | 1.2: 7.8° | 1.25: 9.4° | 1.3: 9.8°",
+  "criterion": "not decreasing (±1°), ≤ 8° per 5 % step",
+  "verdict": "PASS"
+ },
+ {
+  "group": "S",
+  "id": "S3-light 0.2L",
+  "kart": "Hyrkart270cc",
+  "measured": "35 km/h w 40°: +0.1° vs no tap at the same moment (peak β_out -0.3°, no tap -0.3°); CATCH-H no step-out",
+  "criterion": "+1–6° (≈ +0.5–8; Q3: \"rotates a 270cc a little\")",
+  "verdict": "FAIL"
+ },
+ {
+  "group": "S",
+  "id": "S3-light 0.3L",
+  "kart": "Hyrkart270cc",
+  "measured": "35 km/h w 40°: +0.1° vs no tap at the same moment (peak β_out -0.3°, no tap -0.3°); CATCH-H no step-out",
+  "criterion": "+1–6° (≈ +0.5–8; Q3: \"rotates a 270cc a little\")",
+  "verdict": "FAIL"
+ },
+ {
+  "group": "S",
+  "id": "S3 0.5L",
+  "kart": "Hyrkart270cc",
+  "measured": "35 km/h w 40°: +-0.0° vs no tap at the same moment (peak β_out -0.3°, no tap -0.3°); CATCH-H no step-out",
+  "criterion": "+4–15° (≈ 3–17), caught",
+  "verdict": "FAIL"
+ },
+ {
+  "group": "S",
+  "id": "S3 0.7L",
+  "kart": "Hyrkart270cc",
+  "measured": "35 km/h w 40°: +-0.0° vs no tap at the same moment (peak β_out -0.3°, no tap -0.3°); CATCH-H no step-out",
+  "criterion": "+10–25° (≈ 8–28), caught",
+  "verdict": "FAIL"
+ },
+ {
+  "group": "S",
+  "id": "S3 0.85L",
+  "kart": "Hyrkart270cc",
+  "measured": "35 km/h w 40°: +-0.0° vs no tap at the same moment (peak β_out -0.3°, no tap -0.3°); CATCH-H no step-out",
+  "criterion": "+10–25° (≈ 8–28), caught",
+  "verdict": "FAIL"
+ },
+ {
+  "group": "C",
+  "id": "C1 HUMAN (T2 a/b/c)",
+  "kart": "Hyrkart270cc",
+  "measured": "no step-out | no step-out | no step-out",
+  "criterion": "caught ≤ 1.5 s (≈ 2.5), peak < 45°",
+  "verdict": "INFO"
+ },
+ {
+  "group": "C",
+  "id": "C4 NO-CATCH T2(a)",
+  "kart": "Hyrkart270cc",
+  "measured": "NONE: peak β_out 1.7°",
+  "criterion": "report only",
+  "verdict": "INFO"
+ },
+ {
+  "group": "C",
+  "id": "C2 KEYBOARD T2(a) held",
+  "kart": "Hyrkart270cc",
+  "measured": "no step-out",
+  "criterion": "caught ≤ 2.5 s, no spin",
+  "verdict": "INFO"
+ },
+ {
+  "group": "C",
+  "id": "C2 KEYBOARD T2(a) released",
+  "kart": "Hyrkart270cc",
+  "measured": "no step-out",
+  "criterion": "caught ≤ 2.5 s, no spin",
+  "verdict": "INFO"
+ },
+ {
+  "group": "I",
+  "id": "I1 LIFT (45, 0.8 a_max)",
+  "kart": "Hyrkart270cc",
+  "measured": "lift: k 0.1 %, β_out -0.3° | full gas: k -0.7 %, β_out 0.3° (at 0.5 s)",
+  "criterion": "INFO (forums: lift → rotation)",
+  "verdict": "INFO"
+ },
+ {
+  "group": "I",
+  "id": "I2 GAS-EARLY (R25)",
+  "kart": "Hyrkart270cc",
+  "measured": "k 0.5–1.0 s: gas at turn-in 0.0435 vs at apex 0.0431 (1.0 %)",
+  "criterion": "INFO (forums: early gas → understeer)",
+  "verdict": "INFO"
+ },
+ {
+  "group": "X",
+  "id": "X1 TR with rear-out > 3°",
+  "kart": "Hyrkart270cc",
+  "measured": "a: 1.00→n/a (β_out 1.7° ≤ 3) | b: 1.00→n/a (β_out 1.6° ≤ 3) | c: 0.97→n/a (β_out 2.8° ≤ 3)",
+  "criterion": "TR only counts with β_out > 3° (spec issue 1)",
+  "verdict": "INFO"
+ },
+ {
+  "group": "X",
+  "id": "X2 N5, R for the end speed",
+  "kart": "Hyrkart270cc",
+  "measured": "R 24.1 m: β_out 3.3°, TR 1.02, end 59 km/h",
+  "criterion": "N5 with the radius set for the speed at the end (spec issue 2)",
+  "verdict": "INFO"
+ },
+ {
+  "group": "X",
+  "id": "X3 T6 from the limit (45)",
+  "kart": "Hyrkart270cc",
+  "measured": "steady at max-g lock 0.20 → ×1.5: k -0.2 %, β_out 0.9 → peak 1.1°",
+  "criterion": "T6 started at the limit (spec issue 3)",
+  "verdict": "INFO"
+ },
+ {
+  "group": "G",
+  "id": "G4 KART ORDER",
+  "kart": "Hyrkart270cc",
+  "measured": "T2(a) TR 1.00; S2-type gas 1 β_out 1.7°",
+  "criterion": "TR ≥ 1.15; no power step-out (≤ 5°)",
+  "verdict": "FAIL"
+ },
+ {
+  "group": "T",
+  "id": "T1 STEP",
+  "kart": "Hyrkart390cc",
+  "measured": "TR 0.99 at 60 (0.97 at 45); β_out 2.6°",
+  "criterion": "TR ≥ 1.15 (≈ 1.08) at the higher speed",
+  "verdict": "FAIL"
+ },
+ {
+  "group": "T",
+  "id": "T2 ENTRY (a)",
+  "kart": "Hyrkart390cc",
+  "measured": "68.3 km/h: TR 1.00, β_out 2.0°, countersteer no, CATCH-H no step-out",
+  "criterion": "TR ≥ 1.15 (≈ 1.08); β_out 3–15° (≈ 2–18); countersteer yes; caught ≤ 1.0 s (≈ 1.5)",
+  "verdict": "FAIL"
+ },
+ {
+  "group": "T",
+  "id": "T2 ENTRY (b)",
+  "kart": "Hyrkart390cc",
+  "measured": "68.3 km/h: TR 1.00, β_out 1.9°, countersteer no, CATCH-H no step-out",
+  "criterion": "TR ≥ 1.15 (≈ 1.08); β_out 3–15° (≈ 2–18); countersteer yes; caught ≤ 1.0 s (≈ 1.5)",
+  "verdict": "FAIL"
+ },
+ {
+  "group": "T",
+  "id": "T2 ENTRY (c)",
+  "kart": "Hyrkart390cc",
+  "measured": "68.3 km/h: TR 1.09, β_out 3.5°, countersteer yes -0.00, CATCH-H caught 0.33 s (peak 7°)",
+  "criterion": "TR ≥ 1.15 (≈ 1.08); β_out 3–15° (≈ 2–18); countersteer yes; caught ≤ 1.0 s (≈ 1.5)",
+  "verdict": "≈"
+ },
+ {
+  "group": "T",
+  "id": "T3 STEER-RATE",
+  "kart": "Hyrkart390cc",
+  "measured": "0.1s TR 0.99 β 2.2 | 0.25s TR 1.00 β 2.1 | 0.5s TR 1.01 β 2.1 | 1s TR 1.11 β 2.2",
+  "criterion": "not decreasing with faster steering (±0.02 / 1°); 1.0 s clean TR ≤ 1.05, β_out ≤ 5°",
+  "verdict": "FAIL"
+ },
+ {
+  "group": "T",
+  "id": "T4 SPEED",
+  "kart": "Hyrkart390cc",
+  "measured": "30(R5) TR 1.15 β 0.0 | 40(R9) TR 1.03 β 0.0 | 50(R14) TR 1.02 β 0.8 | 60(R19) TR 1.00 β 1.8 | 70(R27) TR 1.00 β 2.2",
+  "criterion": "rotation not decreasing with speed (±0.02 / 1°); 30 km/h no countersteer; ≥ 50 km/h countersteer needed",
+  "verdict": "FAIL"
+ },
+ {
+  "group": "T",
+  "id": "T6 THEN PUSH",
+  "kart": "Hyrkart390cc",
+  "measured": "k +5.7 %, β_out 2.2 → peak 4.1°",
+  "criterion": "k rises ≤ 2 % (≈ 4), β_out does not rise (≈ +1°)",
+  "verdict": "FAIL"
+ },
+ {
+  "group": "N",
+  "id": "N1 STRAIGHT",
+  "kart": "Hyrkart390cc",
+  "measured": "STOP rows (8) worst 0.0°; H1 straight 0.0° (old PASS)",
+  "criterion": "|β| ≤ 2° (≈ 3); H1 < 1°",
+  "verdict": "PASS"
+ },
+ {
+  "group": "N",
+  "id": "N2 L2",
+  "kart": "Hyrkart390cc",
+  "measured": "w 0.25°: β_out 25.7° in 0.5 s of the lock, |β| 30° at 30 km/h, spins | w 1°: β_out 39.7° in 0.5 s of the lock, |β| 30° at 30 km/h, spins (old L2 ALLOWED)",
+  "criterion": "β_out < 10° within 0.5 s of the lock (≈ 15°); [decision 4: catchable below ~30 km/h = INFO]",
+  "verdict": "FAIL"
+ },
+ {
+  "group": "N",
+  "id": "N3 GAS-EXIT",
+  "kart": "Hyrkart390cc",
+  "measured": "R10 at 40.2: held β_out 1.2°; ARC β_out 1.1°, countersteer no",
+  "criterion": "β_out ≤ 5° (≈ 8), no countersteer",
+  "verdict": "PASS"
+ },
+ {
+  "group": "G",
+  "id": "G1 GAS (rental)",
+  "kart": "Hyrkart390cc",
+  "measured": "0.25: 0.1° | 0.5: 0.3° | 0.75: 0.7° | 1: 1.2°",
+  "criterion": "flat, ≤ 5° (≈ 8)",
+  "verdict": "PASS"
+ },
+ {
+  "group": "N",
+  "id": "N4 GAS-ANY",
+  "kart": "Hyrkart390cc",
+  "measured": "worst β_out 3.5° (60/100%)",
+  "criterion": "no spin, β_out ≤ 10° (≈ 12)",
+  "verdict": "PASS"
+ },
+ {
+  "group": "N",
+  "id": "N5 FAST-FLAT",
+  "kart": "Hyrkart390cc",
+  "measured": "65 km/h R 27.9 m: β_out 5.4°, TR 1.00, end 67 km/h",
+  "criterion": "β_out ≤ 5° (≈ 8), TR ≤ 1.05 (≈ 1.08)",
+  "verdict": "≈"
+ },
+ {
+  "group": "N",
+  "id": "N6 CLEAN-HAIRPIN",
+  "kart": "Hyrkart390cc",
+  "measured": "R 10 at 40.2 km/h: β_out 0.0°",
+  "criterion": "β_out ≤ 7° (≈ 10)",
+  "verdict": "PASS"
+ },
+ {
+  "group": "N",
+  "id": "N7 COAST-PUSH",
+  "kart": "Hyrkart390cc",
+  "measured": "HAIRPIN 8.9° (old ≈), S2 2°, M3 1° (|slip|, either side)",
+  "criterion": "rental ≤ 10° (≈ 15)",
+  "verdict": "PASS"
+ },
+ {
+  "group": "N",
+  "id": "N8 PART-GAS / STAND",
+  "kart": "Hyrkart390cc",
+  "measured": "COAST worst 6° (75/10°/gas hold; old PASS), ST30 INFO, F PASS",
+  "criterion": "COAST ≤ 7° (≈ 10); ST30 / F as today",
+  "verdict": "PASS"
+ },
+ {
+  "group": "S",
+  "id": "S1 R10 ×1.1 hold",
+  "kart": "Hyrkart390cc",
+  "measured": "44.2 km/h: β_out 1.0°, countersteer no; CATCH-H no step-out",
+  "criterion": "below X = 1.15: clean β_out ≤ 7° (≈ 10)",
+  "verdict": "PASS"
+ },
+ {
+  "group": "S",
+  "id": "S1 R10 ×1.2 hold",
+  "kart": "Hyrkart390cc",
+  "measured": "48.3 km/h: β_out 1.6°, countersteer no; CATCH-H no step-out",
+  "criterion": "β_out 10–40° (≈ 8–45), countersteer yes, caught ≤ 1.5 s (≈ 2.5)",
+  "verdict": "FAIL"
+ },
+ {
+  "group": "S",
+  "id": "S1 R10 ×1.3 hold",
+  "kart": "Hyrkart390cc",
+  "measured": "52.3 km/h: β_out 2.1°, countersteer no; CATCH-H no step-out",
+  "criterion": "β_out 10–40° (≈ 8–45), countersteer yes, caught ≤ 1.5 s (≈ 2.5)",
+  "verdict": "FAIL"
+ },
+ {
+  "group": "S",
+  "id": "S1 R10 ×1.1 lift",
+  "kart": "Hyrkart390cc",
+  "measured": "44.2 km/h: β_out 0.4°, countersteer no; CATCH-H no step-out",
+  "criterion": "below X = 1.15: clean β_out ≤ 7° (≈ 10)",
+  "verdict": "PASS"
+ },
+ {
+  "group": "S",
+  "id": "S1 R10 ×1.2 lift",
+  "kart": "Hyrkart390cc",
+  "measured": "48.3 km/h: β_out 1.0°, countersteer no; CATCH-H no step-out",
+  "criterion": "β_out 10–40° (≈ 8–45), countersteer yes, caught ≤ 1.5 s (≈ 2.5)",
+  "verdict": "FAIL"
+ },
+ {
+  "group": "S",
+  "id": "S1 R10 ×1.3 lift",
+  "kart": "Hyrkart390cc",
+  "measured": "52.3 km/h: β_out 1.5°, countersteer no; CATCH-H no step-out",
+  "criterion": "β_out 10–40° (≈ 8–45), countersteer yes, caught ≤ 1.5 s (≈ 2.5)",
+  "verdict": "FAIL"
+ },
+ {
+  "group": "G",
+  "id": "G2 OVERSPEED R10",
+  "kart": "Hyrkart390cc",
+  "measured": "1: 0.3° | 1.05: 0.7° | 1.1: 1.0° | 1.15: 1.3° | 1.2: 1.6° | 1.25: 1.8° | 1.3: 2.1°",
+  "criterion": "not decreasing (±1°), ≤ 8° per 5 % step",
+  "verdict": "PASS"
+ },
+ {
+  "group": "S",
+  "id": "S1 R25 ×1.1 hold",
+  "kart": "Hyrkart390cc",
+  "measured": "71.5 km/h: β_out 6.5°, countersteer yes -0.00; CATCH-H caught 0.32 s (peak 6°)",
+  "criterion": "below X = 1.15: clean β_out ≤ 7° (≈ 10)",
+  "verdict": "PASS"
+ },
+ {
+  "group": "S",
+  "id": "S1 R25 ×1.2 hold",
+  "kart": "Hyrkart390cc",
+  "measured": "78.0 km/h: β_out 9.1°, countersteer yes -0.09; CATCH-H caught 0.35 s (peak 9°)",
+  "criterion": "β_out 10–40° (≈ 8–45), countersteer yes, caught ≤ 1.5 s (≈ 2.5)",
+  "verdict": "≈"
+ },
+ {
+  "group": "C",
+  "id": "C4 NO-CATCH S1 R25×1.2",
+  "kart": "Hyrkart390cc",
+  "measured": "NONE: peak β_out 8.1°, end 5.4°",
+  "criterion": "report only",
+  "verdict": "INFO"
+ },
+ {
+  "group": "C",
+  "id": "C2 KEYBOARD S1 R25×1.2 held",
+  "kart": "Hyrkart390cc",
+  "measured": "caught 0.33 s (peak 6°)",
+  "criterion": "caught ≤ 2.5 s, no spin",
+  "verdict": "PASS"
+ },
+ {
+  "group": "C",
+  "id": "C2 KEYBOARD S1 R25×1.2 released",
+  "kart": "Hyrkart390cc",
+  "measured": "caught 0.12 s (peak 6°)",
+  "criterion": "caught ≤ 2.5 s, no spin",
+  "verdict": "PASS"
+ },
+ {
+  "group": "S",
+  "id": "S1 R25 ×1.3 hold",
+  "kart": "Hyrkart390cc",
+  "measured": "84.5 km/h: β_out 13.0°, countersteer yes -0.22; CATCH-H caught 0.40 s (peak 12°)",
+  "criterion": "β_out 10–40° (≈ 8–45), countersteer yes, caught ≤ 1.5 s (≈ 2.5)",
+  "verdict": "PASS"
+ },
+ {
+  "group": "S",
+  "id": "S1 R25 ×1.1 lift",
+  "kart": "Hyrkart390cc",
+  "measured": "71.5 km/h: β_out 3.5°, countersteer no; CATCH-H no step-out",
+  "criterion": "below X = 1.15: clean β_out ≤ 7° (≈ 10)",
+  "verdict": "PASS"
+ },
+ {
+  "group": "S",
+  "id": "S1 R25 ×1.2 lift",
+  "kart": "Hyrkart390cc",
+  "measured": "78.0 km/h: β_out 5.4°, countersteer no; CATCH-H caught 0.28 s (peak 5°)",
+  "criterion": "β_out 10–40° (≈ 8–45), countersteer yes, caught ≤ 1.5 s (≈ 2.5)",
+  "verdict": "FAIL"
+ },
+ {
+  "group": "S",
+  "id": "S1 R25 ×1.3 lift",
+  "kart": "Hyrkart390cc",
+  "measured": "84.5 km/h: β_out 8.2°, countersteer yes -0.07; CATCH-H caught 0.35 s (peak 8°)",
+  "criterion": "β_out 10–40° (≈ 8–45), countersteer yes, caught ≤ 1.5 s (≈ 2.5)",
+  "verdict": "≈"
+ },
+ {
+  "group": "G",
+  "id": "G2 OVERSPEED R25",
+  "kart": "Hyrkart390cc",
+  "measured": "1: 3.2° | 1.05: 5.1° | 1.1: 6.5° | 1.15: 7.6° | 1.2: 9.1° | 1.25: 11.0° | 1.3: 13.0°",
+  "criterion": "not decreasing (±1°), ≤ 8° per 5 % step",
+  "verdict": "PASS"
+ },
+ {
+  "group": "S",
+  "id": "S3-light 0.2L",
+  "kart": "Hyrkart390cc",
+  "measured": "35 km/h w 40°: +0.2° vs no tap at the same moment (peak β_out -0.3°, no tap -0.3°); CATCH-H no step-out",
+  "criterion": "+1–6° (≈ +0.5–8; Q3: \"rotates a 270cc a little\")",
+  "verdict": "FAIL"
+ },
+ {
+  "group": "S",
+  "id": "S3-light 0.3L",
+  "kart": "Hyrkart390cc",
+  "measured": "35 km/h w 40°: +0.2° vs no tap at the same moment (peak β_out -0.3°, no tap -0.3°); CATCH-H no step-out",
+  "criterion": "+1–6° (≈ +0.5–8; Q3: \"rotates a 270cc a little\")",
+  "verdict": "FAIL"
+ },
+ {
+  "group": "S",
+  "id": "S3 0.5L",
+  "kart": "Hyrkart390cc",
+  "measured": "35 km/h w 40°: +0.4° vs no tap at the same moment (peak β_out -0.3°, no tap -0.3°); CATCH-H no step-out",
+  "criterion": "+4–15° (≈ 3–17), caught",
+  "verdict": "FAIL"
+ },
+ {
+  "group": "S",
+  "id": "S3 0.7L",
+  "kart": "Hyrkart390cc",
+  "measured": "35 km/h w 40°: +-0.0° vs no tap at the same moment (peak β_out -0.3°, no tap -0.3°); CATCH-H no step-out",
+  "criterion": "+10–25° (≈ 8–28), caught",
+  "verdict": "FAIL"
+ },
+ {
+  "group": "S",
+  "id": "S3 0.85L",
+  "kart": "Hyrkart390cc",
+  "measured": "35 km/h w 40°: +-0.0° vs no tap at the same moment (peak β_out -0.3°, no tap -0.3°); CATCH-H no step-out",
+  "criterion": "+10–25° (≈ 8–28), caught",
+  "verdict": "FAIL"
+ },
+ {
+  "group": "C",
+  "id": "C1 HUMAN (T2 a/b/c)",
+  "kart": "Hyrkart390cc",
+  "measured": "no step-out | no step-out | caught 0.33 s (peak 7°)",
+  "criterion": "caught ≤ 1.5 s (≈ 2.5), peak < 45°",
+  "verdict": "PASS"
+ },
+ {
+  "group": "C",
+  "id": "C4 NO-CATCH T2(a)",
+  "kart": "Hyrkart390cc",
+  "measured": "NONE: peak β_out 2.4°",
+  "criterion": "report only",
+  "verdict": "INFO"
+ },
+ {
+  "group": "C",
+  "id": "C2 KEYBOARD T2(a) held",
+  "kart": "Hyrkart390cc",
+  "measured": "no step-out",
+  "criterion": "caught ≤ 2.5 s, no spin",
+  "verdict": "INFO"
+ },
+ {
+  "group": "C",
+  "id": "C2 KEYBOARD T2(a) released",
+  "kart": "Hyrkart390cc",
+  "measured": "no step-out",
+  "criterion": "caught ≤ 2.5 s, no spin",
+  "verdict": "INFO"
+ },
+ {
+  "group": "I",
+  "id": "I1 LIFT (45, 0.8 a_max)",
+  "kart": "Hyrkart390cc",
+  "measured": "lift: k 0.1 %, β_out -0.3° | full gas: k -0.9 %, β_out 0.4° (at 0.5 s)",
+  "criterion": "INFO (forums: lift → rotation)",
+  "verdict": "INFO"
+ },
+ {
+  "group": "I",
+  "id": "I2 GAS-EARLY (R25)",
+  "kart": "Hyrkart390cc",
+  "measured": "k 0.5–1.0 s: gas at turn-in 0.0435 vs at apex 0.0434 (0.2 %)",
+  "criterion": "INFO (forums: early gas → understeer)",
+  "verdict": "INFO"
+ },
+ {
+  "group": "X",
+  "id": "X1 TR with rear-out > 3°",
+  "kart": "Hyrkart390cc",
+  "measured": "a: 1.00→n/a (β_out 2.0° ≤ 3) | b: 1.00→n/a (β_out 1.9° ≤ 3) | c: 1.09",
+  "criterion": "TR only counts with β_out > 3° (spec issue 1)",
+  "verdict": "INFO"
+ },
+ {
+  "group": "X",
+  "id": "X2 N5, R for the end speed",
+  "kart": "Hyrkart390cc",
+  "measured": "R 29.7 m: β_out 5.2°, TR 1.02, end 67 km/h",
+  "criterion": "N5 with the radius set for the speed at the end (spec issue 2)",
+  "verdict": "INFO"
+ },
+ {
+  "group": "X",
+  "id": "X3 T6 from the limit (45)",
+  "kart": "Hyrkart390cc",
+  "measured": "steady at max-g lock 0.20 → ×1.5: k -0.6 %, β_out 1.0 → peak 1.2°",
+  "criterion": "T6 started at the limit (spec issue 3)",
+  "verdict": "INFO"
+ },
+ {
+  "group": "G",
+  "id": "G4 KART ORDER",
+  "kart": "Hyrkart390cc",
+  "measured": "T2(a) TR 1.00; S2-type gas 1 β_out 2.1°",
+  "criterion": "TR ≥ 1.15; no power step-out (≤ 5°)",
+  "verdict": "FAIL"
+ },
+ {
+  "group": "T",
+  "id": "T1 STEP",
+  "kart": "Racingkart125cc",
+  "measured": "TR 0.93 at 80 (1.53 at 60); β_out 1.2°",
+  "criterion": "TR ≥ 1.15 (≈ 1.08) at the higher speed",
+  "verdict": "FAIL"
+ },
+ {
+  "group": "T",
+  "id": "T2 ENTRY (a)",
+  "kart": "Racingkart125cc",
+  "measured": "68.3 km/h: TR 0.97, β_out 1.3°, countersteer no, CATCH-H no step-out",
+  "criterion": "TR ≥ 1.15 (≈ 1.08); β_out 3–15° (≈ 2–18); countersteer yes; caught ≤ 1.0 s (≈ 1.5)",
+  "verdict": "FAIL"
+ },
+ {
+  "group": "T",
+  "id": "T2 ENTRY (b)",
+  "kart": "Racingkart125cc",
+  "measured": "68.3 km/h: TR 0.96, β_out 1.3°, countersteer no, CATCH-H no step-out",
+  "criterion": "TR ≥ 1.15 (≈ 1.08); β_out 3–15° (≈ 2–18); countersteer yes; caught ≤ 1.0 s (≈ 1.5)",
+  "verdict": "FAIL"
+ },
+ {
+  "group": "T",
+  "id": "T2 ENTRY (c)",
+  "kart": "Racingkart125cc",
+  "measured": "68.3 km/h: TR 4.54, β_out 15.2°, countersteer yes -0.43, CATCH-H caught 0.42 s (peak 39°)",
+  "criterion": "TR ≥ 1.15 (≈ 1.08); β_out 3–15° (≈ 2–18); countersteer yes; caught ≤ 1.0 s (≈ 1.5)",
+  "verdict": "≈"
+ },
+ {
+  "group": "T",
+  "id": "T3 STEER-RATE",
+  "kart": "Racingkart125cc",
+  "measured": "0.1s TR 0.98 β 1.3 | 0.25s TR 0.96 β 1.3 | 0.5s TR 0.94 β 1.8 | 1s TR 0.88 β 3.1",
+  "criterion": "not decreasing with faster steering (±0.02 / 1°); 1.0 s clean TR ≤ 1.05, β_out ≤ 5°",
+  "verdict": "FAIL"
+ },
+ {
+  "group": "T",
+  "id": "T4 SPEED",
+  "kart": "Racingkart125cc",
+  "measured": "30(R4) TR 1.34 β 0.0 | 40(R8) TR 1.12 β 0.0 | 50(R11) TR 1.13 β 1.2 | 60(R17) TR 0.94 β 1.9 CS | 70(R30) TR 0.99 β 1.4 | 80(R42) TR 0.99 β 1.5 | 90(R85) TR 1.03 β 0.9",
+  "criterion": "rotation not decreasing with speed (±0.02 / 1°); 30 km/h no countersteer; ≥ 50 km/h countersteer needed",
+  "verdict": "FAIL"
+ },
+ {
+  "group": "T",
+  "id": "T6 THEN PUSH",
+  "kart": "Racingkart125cc",
+  "measured": "k +89.9 %, β_out 1.9 → peak 47.0°",
+  "criterion": "k rises ≤ 2 % (≈ 4), β_out does not rise (≈ +1°)",
+  "verdict": "FAIL"
+ },
+ {
+  "group": "N",
+  "id": "N1 STRAIGHT",
+  "kart": "Racingkart125cc",
+  "measured": "STOP rows (16) worst 0.0°; H1 straight 0.0° (old PASS)",
+  "criterion": "|β| ≤ 2° (≈ 3); H1 < 1°",
+  "verdict": "PASS"
+ },
+ {
+  "group": "N",
+  "id": "N2 L2",
+  "kart": "Racingkart125cc",
+  "measured": "w 0.25°: β_out 41.0° in 0.5 s of the lock, |β| 53° at 30 km/h, spins | w 1°: β_out 59.6° in 0.5 s of the lock, |β| 70° at 30 km/h, spins (old L2 ALLOWED)",
+  "criterion": "β_out < 10° within 0.5 s of the lock (≈ 15°); [decision 4: catchable below ~30 km/h = INFO]",
+  "verdict": "FAIL"
+ },
+ {
+  "group": "N",
+  "id": "N5 FAST-FLAT",
+  "kart": "Racingkart125cc",
+  "measured": "80 km/h R 51.7 m: β_out 33.4°, TR -1.10, end 98 km/h",
+  "criterion": "β_out ≤ 5° (≈ 8), TR ≤ 1.05 (≈ 1.08)",
+  "verdict": "FAIL"
+ },
+ {
+  "group": "N",
+  "id": "N6 CLEAN-HAIRPIN",
+  "kart": "Racingkart125cc",
+  "measured": "R 12 at 48.8 km/h: β_out 0.1°",
+  "criterion": "β_out ≤ 7° (≈ 10)",
+  "verdict": "PASS"
+ },
+ {
+  "group": "N",
+  "id": "N7 COAST-PUSH",
+  "kart": "Racingkart125cc",
+  "measured": "HAIRPIN 38.9° (old INFO), S2 3°, M3 11° (|slip|, either side)",
+  "criterion": "Racing ≤ 15° (≈ 25)",
+  "verdict": "FAIL"
+ },
+ {
+  "group": "N",
+  "id": "N8 PART-GAS / STAND",
+  "kart": "Racingkart125cc",
+  "measured": "COAST worst 62° (75/20°/gas hold; old FAIL), ST30 INFO, F PASS",
+  "criterion": "COAST ≤ 7° (≈ 10); ST30 / F as today",
+  "verdict": "FAIL"
+ },
+ {
+  "group": "S",
+  "id": "S2 POWER",
+  "kart": "Racingkart125cc",
+  "measured": "0.25: 0.5° | 0.5: 5.8° | 0.75: 7.4° | 1: 11.3°",
+  "criterion": "grows from ~0; at 1.0: 10–30° (≈ 8–35), no spin",
+  "verdict": "PASS"
+ },
+ {
+  "group": "G",
+  "id": "G1 GAS (Racing)",
+  "kart": "Racingkart125cc",
+  "measured": "0.5 → 5.8 → 7.4 → 11.3°",
+  "criterion": "not decreasing (±1°), step ≤ 6° per gas level",
+  "verdict": "PASS"
+ },
+ {
+  "group": "C",
+  "id": "C1-R EASE (S2 gas 1)",
+  "kart": "Racingkart125cc",
+  "measured": "not caught (peak 6°)",
+  "criterion": "caught ≤ 1.0 s (≈ 1.5), no full lift",
+  "verdict": "FAIL"
+ },
+ {
+  "group": "C",
+  "id": "C4 NO-CATCH S2 gas 1",
+  "kart": "Racingkart125cc",
+  "measured": "NONE: peak β_out 11.3°, end 11.3°",
+  "criterion": "report only",
+  "verdict": "INFO"
+ },
+ {
+  "group": "C",
+  "id": "C2 KEYBOARD S2 gas 1",
+  "kart": "Racingkart125cc",
+  "measured": "caught 0.35 s (peak 5°)",
+  "criterion": "caught ≤ 2.5 s, no spin",
+  "verdict": "PASS"
+ },
+ {
+  "group": "S",
+  "id": "S3-light 0.2L",
+  "kart": "Racingkart125cc",
+  "measured": "50 km/h w 40°: +2.2° vs no tap at the same moment (peak β_out 4.5°, no tap 3.5°); CATCH-H no step-out",
+  "criterion": "+1–6° (≈ +0.5–8; Q3: \"rotates a 270cc a little\")",
+  "verdict": "PASS"
+ },
+ {
+  "group": "S",
+  "id": "S3-light 0.3L",
+  "kart": "Racingkart125cc",
+  "measured": "50 km/h w 40°: +2.5° vs no tap at the same moment (peak β_out 4.3°, no tap 3.5°); CATCH-H no step-out",
+  "criterion": "+1–6° (≈ +0.5–8; Q3: \"rotates a 270cc a little\")",
+  "verdict": "PASS"
+ },
+ {
+  "group": "S",
+  "id": "S3 0.5L",
+  "kart": "Racingkart125cc",
+  "measured": "50 km/h w 40°: +6.8° vs no tap at the same moment (peak β_out 7.9°, no tap 3.5°); CATCH-H caught 0.35 s (peak 8°)",
+  "criterion": "+4–15° (≈ 3–17), caught",
+  "verdict": "PASS"
+ },
+ {
+  "group": "S",
+  "id": "S3 0.7L",
+  "kart": "Racingkart125cc",
+  "measured": "50 km/h w 40°: +12.3° vs no tap at the same moment (peak β_out 13.4°, no tap 3.5°); CATCH-H caught 0.43 s (peak 14°)",
+  "criterion": "+10–25° (≈ 8–28), caught",
+  "verdict": "PASS"
+ },
+ {
+  "group": "S",
+  "id": "S3 0.85L",
+  "kart": "Racingkart125cc",
+  "measured": "50 km/h w 40°: +19.7° vs no tap at the same moment (peak β_out 20.8°, no tap 3.5°); CATCH-H caught 0.50 s (peak 18°)",
+  "criterion": "+10–25° (≈ 8–28), caught",
+  "verdict": "PASS"
+ },
+ {
+  "group": "C",
+  "id": "C1 HUMAN (T2 a/b/c)",
+  "kart": "Racingkart125cc",
+  "measured": "no step-out | no step-out | caught 0.42 s (peak 39°)",
+  "criterion": "caught ≤ 1.5 s (≈ 2.5), peak < 45°",
+  "verdict": "PASS"
+ },
+ {
+  "group": "C",
+  "id": "C4 NO-CATCH T2(a)",
+  "kart": "Racingkart125cc",
+  "measured": "NONE: peak β_out 3.7°",
+  "criterion": "report only",
+  "verdict": "INFO"
+ },
+ {
+  "group": "C",
+  "id": "C2 KEYBOARD T2(a) held",
+  "kart": "Racingkart125cc",
+  "measured": "no step-out",
+  "criterion": "caught ≤ 2.5 s, no spin",
+  "verdict": "INFO"
+ },
+ {
+  "group": "C",
+  "id": "C2 KEYBOARD T2(a) released",
+  "kart": "Racingkart125cc",
+  "measured": "no step-out",
+  "criterion": "caught ≤ 2.5 s, no spin",
+  "verdict": "INFO"
+ },
+ {
+  "group": "X",
+  "id": "X1 TR with rear-out > 3°",
+  "kart": "Racingkart125cc",
+  "measured": "a: 0.97→n/a (β_out 1.3° ≤ 3) | b: 0.96→n/a (β_out 1.3° ≤ 3) | c: 4.54",
+  "criterion": "TR only counts with β_out > 3° (spec issue 1)",
+  "verdict": "INFO"
+ },
+ {
+  "group": "X",
+  "id": "X2 N5, R for the end speed",
+  "kart": "Racingkart125cc",
+  "measured": "R 49.3 m: β_out 34.1°, TR -2.59, end 99 km/h",
+  "criterion": "N5 with the radius set for the speed at the end (spec issue 2)",
+  "verdict": "INFO"
+ },
+ {
+  "group": "X",
+  "id": "X3 T6 from the limit (45)",
+  "kart": "Racingkart125cc",
+  "measured": "steady at max-g lock 0.22 → ×1.5: k -4.8 %, β_out 2.5 → peak 2.6°",
+  "criterion": "T6 started at the limit (spec issue 3)",
+  "verdict": "INFO"
+ },
+ {
+  "group": "G",
+  "id": "G4 KART ORDER",
+  "kart": "Racingkart125cc",
+  "measured": "T2(a) TR 0.97; S2-type gas 1 β_out 11.3°",
+  "criterion": "TR ≥ 1.15; power step-out ≥ 10°",
+  "verdict": "FAIL"
+ },
+ {
+  "group": "T",
+  "id": "T1 STEP",
+  "kart": "HyrkartCentralen",
+  "measured": "TR 1.09 at 60 (1.00 at 45); β_out 2.8°",
+  "criterion": "TR ≥ 1.15 (≈ 1.08) at the higher speed",
+  "verdict": "INFO(≈)"
+ },
+ {
+  "group": "T",
+  "id": "T2 ENTRY (a)",
+  "kart": "HyrkartCentralen",
+  "measured": "60.9 km/h: TR 1.52, β_out 0.3°, countersteer no, CATCH-H no step-out",
+  "criterion": "TR ≥ 1.15 (≈ 1.08); β_out 3–15° (≈ 2–18); countersteer yes; caught ≤ 1.0 s (≈ 1.5)",
+  "verdict": "INFO(FAIL)"
+ },
+ {
+  "group": "T",
+  "id": "T2 ENTRY (b)",
+  "kart": "HyrkartCentralen",
+  "measured": "60.9 km/h: TR 1.51, β_out 0.3°, countersteer no, CATCH-H no step-out",
+  "criterion": "TR ≥ 1.15 (≈ 1.08); β_out 3–15° (≈ 2–18); countersteer yes; caught ≤ 1.0 s (≈ 1.5)",
+  "verdict": "INFO(FAIL)"
+ },
+ {
+  "group": "T",
+  "id": "T2 ENTRY (c)",
+  "kart": "HyrkartCentralen",
+  "measured": "60.9 km/h: TR 0.96, β_out 1.3°, countersteer no, CATCH-H no step-out",
+  "criterion": "TR ≥ 1.15 (≈ 1.08); β_out 3–15° (≈ 2–18); countersteer yes; caught ≤ 1.0 s (≈ 1.5)",
+  "verdict": "INFO(FAIL)"
+ },
+ {
+  "group": "T",
+  "id": "T3 STEER-RATE",
+  "kart": "HyrkartCentralen",
+  "measured": "0.1s TR 1.53 β 0.4 | 0.25s TR 1.54 β 0.4 | 0.5s TR 1.48 β 0.2 | 1s TR 1.33 β 0.3",
+  "criterion": "not decreasing with faster steering (±0.02 / 1°); 1.0 s clean TR ≤ 1.05, β_out ≤ 5°",
+  "verdict": "INFO(FAIL)"
+ },
+ {
+  "group": "T",
+  "id": "T4 SPEED",
+  "kart": "HyrkartCentralen",
+  "measured": "30(R7) TR 1.10 β 0.0 | 40(R12) TR 1.09 β 0.0 | 50(R17) TR 1.00 β 0.5 | 60(R24) TR 1.47 β 0.3 | 70(R33) TR 1.77 β 0.3",
+  "criterion": "rotation not decreasing with speed (±0.02 / 1°); 30 km/h no countersteer; ≥ 50 km/h countersteer needed",
+  "verdict": "INFO(FAIL)"
+ },
+ {
+  "group": "T",
+  "id": "T6 THEN PUSH",
+  "kart": "HyrkartCentralen",
+  "measured": "k +28.9 %, β_out 0.3 → peak 1.4°",
+  "criterion": "k rises ≤ 2 % (≈ 4), β_out does not rise (≈ +1°)",
+  "verdict": "INFO(FAIL)"
+ },
+ {
+  "group": "N",
+  "id": "N1 STRAIGHT",
+  "kart": "HyrkartCentralen",
+  "measured": "STOP rows (8) worst 0.0°; H1 straight 0.0° (old PASS)",
+  "criterion": "|β| ≤ 2° (≈ 3); H1 < 1°",
+  "verdict": "INFO(PASS)"
+ },
+ {
+  "group": "N",
+  "id": "N2 L2",
+  "kart": "HyrkartCentralen",
+  "measured": "w 0.25°: β_out 3.3° in 0.5 s of the lock, |β| 52° at 30 km/h, spins | w 1°: β_out 12.2° in 0.5 s of the lock, |β| 55° at 30 km/h, spins (old L2 ALLOWED)",
+  "criterion": "β_out < 10° within 0.5 s of the lock (≈ 15°); [decision 4: catchable below ~30 km/h = INFO]",
+  "verdict": "INFO(≈)"
+ },
+ {
+  "group": "N",
+  "id": "N5 FAST-FLAT",
+  "kart": "HyrkartCentralen",
+  "measured": "55 km/h R 25.5 m: β_out 3.4°, TR 1.05, end 59 km/h",
+  "criterion": "β_out ≤ 5° (≈ 8), TR ≤ 1.05 (≈ 1.08)",
+  "verdict": "INFO(PASS)"
+ },
+ {
+  "group": "N",
+  "id": "N6 CLEAN-HAIRPIN",
+  "kart": "HyrkartCentralen",
+  "measured": "R 10 at 34.2 km/h: β_out 0.1°",
+  "criterion": "β_out ≤ 7° (≈ 10)",
+  "verdict": "INFO(PASS)"
+ },
+ {
+  "group": "N",
+  "id": "N7 COAST-PUSH",
+  "kart": "HyrkartCentralen",
+  "measured": "HAIRPIN 7.6° (old ≈), S2 2°, M3 10° (|slip|, either side)",
+  "criterion": "rental ≤ 10° (≈ 15)",
+  "verdict": "INFO(PASS)"
+ },
+ {
+  "group": "N",
+  "id": "N8 PART-GAS / STAND",
+  "kart": "HyrkartCentralen",
+  "measured": "COAST worst 3° (60/20°/gas hold; old PASS), ST30 INFO, F PASS",
+  "criterion": "COAST ≤ 7° (≈ 10); ST30 / F as today",
+  "verdict": "INFO(PASS)"
+ },
+ {
+  "group": "S",
+  "id": "S3-light 0.2L",
+  "kart": "HyrkartCentralen",
+  "measured": "35 km/h w 40°: +-0.0° vs no tap at the same moment (peak β_out -0.2°, no tap -0.2°); CATCH-H no step-out",
+  "criterion": "+1–6° (≈ +0.5–8; Q3: \"rotates a 270cc a little\")",
+  "verdict": "INFO(FAIL)"
+ },
+ {
+  "group": "S",
+  "id": "S3-light 0.3L",
+  "kart": "HyrkartCentralen",
+  "measured": "35 km/h w 40°: +-0.0° vs no tap at the same moment (peak β_out -0.2°, no tap -0.2°); CATCH-H no step-out",
+  "criterion": "+1–6° (≈ +0.5–8; Q3: \"rotates a 270cc a little\")",
+  "verdict": "INFO(FAIL)"
+ },
+ {
+  "group": "S",
+  "id": "S3 0.5L",
+  "kart": "HyrkartCentralen",
+  "measured": "35 km/h w 40°: +-0.0° vs no tap at the same moment (peak β_out -0.2°, no tap -0.2°); CATCH-H no step-out",
+  "criterion": "+4–15° (≈ 3–17), caught",
+  "verdict": "INFO(FAIL)"
+ },
+ {
+  "group": "S",
+  "id": "S3 0.7L",
+  "kart": "HyrkartCentralen",
+  "measured": "35 km/h w 40°: +-0.0° vs no tap at the same moment (peak β_out -0.2°, no tap -0.2°); CATCH-H no step-out",
+  "criterion": "+10–25° (≈ 8–28), caught",
+  "verdict": "INFO(FAIL)"
+ },
+ {
+  "group": "S",
+  "id": "S3 0.85L",
+  "kart": "HyrkartCentralen",
+  "measured": "35 km/h w 40°: +-0.0° vs no tap at the same moment (peak β_out -0.2°, no tap -0.2°); CATCH-H no step-out",
+  "criterion": "+10–25° (≈ 8–28), caught",
+  "verdict": "INFO(FAIL)"
+ },
+ {
+  "group": "C",
+  "id": "C1 HUMAN (T2 a/b/c)",
+  "kart": "HyrkartCentralen",
+  "measured": "no step-out | no step-out | no step-out",
+  "criterion": "caught ≤ 1.5 s (≈ 2.5), peak < 45°",
+  "verdict": "INFO"
+ },
+ {
+  "group": "C",
+  "id": "C4 NO-CATCH T2(a)",
+  "kart": "HyrkartCentralen",
+  "measured": "NONE: peak β_out 1.1°",
+  "criterion": "report only",
+  "verdict": "INFO"
+ },
+ {
+  "group": "C",
+  "id": "C2 KEYBOARD T2(a) held",
+  "kart": "HyrkartCentralen",
+  "measured": "no step-out",
+  "criterion": "caught ≤ 2.5 s, no spin",
+  "verdict": "INFO"
+ },
+ {
+  "group": "C",
+  "id": "C2 KEYBOARD T2(a) released",
+  "kart": "HyrkartCentralen",
+  "measured": "no step-out",
+  "criterion": "caught ≤ 2.5 s, no spin",
+  "verdict": "INFO"
+ },
+ {
+  "group": "X",
+  "id": "X1 TR with rear-out > 3°",
+  "kart": "HyrkartCentralen",
+  "measured": "a: 1.52→n/a (β_out 0.3° ≤ 3) | b: 1.51→n/a (β_out 0.3° ≤ 3) | c: 0.96→n/a (β_out 1.3° ≤ 3)",
+  "criterion": "TR only counts with β_out > 3° (spec issue 1)",
+  "verdict": "INFO"
+ },
+ {
+  "group": "X",
+  "id": "X2 N5, R for the end speed",
+  "kart": "HyrkartCentralen",
+  "measured": "R 28.7 m: β_out 3.3°, TR 1.01, end 59 km/h",
+  "criterion": "N5 with the radius set for the speed at the end (spec issue 2)",
+  "verdict": "INFO"
+ },
+ {
+  "group": "X",
+  "id": "X3 T6 from the limit (45)",
+  "kart": "HyrkartCentralen",
+  "measured": "steady at max-g lock 0.26 → ×1.5: k 2.2 %, β_out 1.3 → peak 1.8°",
+  "criterion": "T6 started at the limit (spec issue 3)",
+  "verdict": "INFO"
+ },
+ {
+  "group": "G",
+  "id": "G4 KART ORDER",
+  "kart": "HyrkartCentralen",
+  "measured": "T2(a) TR 1.52; S2-type gas 1 β_out 2.6°",
+  "criterion": "TR ≥ 1.15; no power step-out (≤ 5°)",
+  "verdict": "INFO(PASS)"
+ },
+ {
+  "group": "C",
+  "id": "C3 NO-SNAP (all rows)",
+  "kart": "Hyrkart270cc",
+  "measured": "no snap in any run",
+  "criterion": "no snap (5 → 20° faster than 0.25 s rental / 0.15 s Racing)",
+  "verdict": "INFO"
+ }
+]

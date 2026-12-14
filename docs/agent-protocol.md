@@ -191,20 +191,30 @@ req:agent/controls  { tick, cars: [ { carId, forward, backward, steering, brake 
   .. 1 (fully pressed); numbers are clamped, `true` / `false` count as
   1 / 0, anything else as 0. The gas pulls with the engine's force (part
   gas → the kart settles at a lower speed); off the gas, rolling
-  resistance, air drag and engine braking / regen slow it. Gas and brake
-  act together; gas wins over reverse. `backward` does nothing while the
+  resistance, air drag and engine braking / regen slow it. Gas wins over
+  reverse. Racingkart125cc: gas and brake act together. The rental karts
+  (HyrkartCentralen, Hyrkart270cc, Hyrkart390cc) have Sodi's anti
+  gas/brake system: any `brake` above 0 cuts the gas (and reverse) —
+  the engine gets nothing until you release the brake. `backward` does nothing while the
   kart rolls forward (none of the real karts reverses while rolling): it
   only backs the kart up once it stands still.
 - **Karts are brake-sensitive.** All three brake on the rear axle only.
   Each tyre has one grip budget that braking, gas and turning share — no
   priority: braking hard leaves less for turning, and the other way round.
   Past the budget the rear wheels lock. The lock isn't instant (the rear
-  axle has to stop turning): at full brake it comes after ≈ 0.05 s on
-  HyrkartCentralen, 0.08 s on Hyrkart270cc, 0.17 s on Racingkart125cc. In
-  a straight line the rear locks from `brake` ≈ 0.40 on HyrkartCentralen
-  (its regen uses rear grip too), 0.55 on Hyrkart270cc, 0.60 on
-  Racingkart125cc (worked out at top speed; at lower speed it locks a
-  little later). Full brake (`1` / `true`) locks every kart. A locked kart
+  axle has to stop turning): at full brake it comes after ≈ 0.03–0.05 s.
+  `brake` is the driver's foot: 1 = a full-strength push, the same foot
+  in every kart, through each kart's own brake (pedal lever, hydraulics,
+  pads) — so the pedal where the rear locks differs per kart. In a
+  straight line the rear locks from `brake` ≈ 0.34 on HyrkartCentralen
+  (its regen uses rear grip too), 0.48 on Hyrkart270cc, 0.52 on
+  Hyrkart390cc, 0.23 on Racingkart125cc (the lowest over its speeds).
+  The pads bite a little harder as the kart slows: brake hard at speed
+  and ease off as it slows down (270cc: ≈ 0.50 locks at 80 km/h, ≈ 0.49
+  at 20). The petrol rental karts (Hyrkart270cc, Hyrkart390cc) have a
+  centrifugal clutch: brake below ~26 km/h (270cc) and the engine drops
+  to idle; back on the gas it bogs for a moment while it revs up and the
+  clutch grabs — keep the speed (and revs) up. Full brake (`1` / `true`) locks every kart. A locked kart
   stops worse and steers badly: below ~30 km/h a lock with a little
   steering stays roughly straight, from ~50 km/h almost any steering
   brings it round. Brake hard in a straight line and release the brake as
@@ -392,7 +402,7 @@ gets `res:lobby/createError` — run fast training against a local server
         centerAngle: number; // nose vs the centre line's direction at the car's nearest point ÷ 180°
                              // (4 decimals): 0 = parallel, + = nose right of the track,
                              // ±1 = facing backwards (|centerAngle| < 0.5 ⇔ facing = true)
-        hasCollision: boolean; // true = crashed: the car stops and stays where it crashed until you restart it (§6) — it can't steer or reverse out
+        hasCollision: boolean; // true = crashed: the car stops and stays where it crashed until you restart it (§6) — it can't steer or reverse out. Crashed = a TYRE's outer edge off the track (asphalt + kerbs; the body may hang over the grass) or the body touching a tyre wall
         // Tyre slip, normalised (4 decimals): signed ones -1..1, + = right. All 0 while reversing.
         yawRate: number;      // turn rate ÷ the most the grip allows at this speed (gripG × 9.81 / speed):
                               // 1 = rotating as fast as the tyres can carry; less than the steering asks = understeer
@@ -413,9 +423,10 @@ gets `res:lobby/createError` — run fast training against a local server
                               // Load moves with ACCELERATION, not speed (≈ 0.08 s behind it):
                               //   braking → front > 1, rear < 1 (e.g. 1.25 / 0.82)
                               //   gas     → front < 1, rear > 1 (e.g. 0.82 / 1.13)
-                              //   turning → the inner rear < 1 (lifting), the outer rear > 1; the
-                              //             front stays equal left / right (no left / right transfer
-                              //             at the front in this kart)
+                              //   turning → the inner rear < 1 (lifting), the outer rear > 1;
+                              //   steering → the front wheel on the steering side > 1, the other < 1
+                              //             (caster jacking; grows with the steering angle; no
+                              //             roll transfer at the front)
                               // All four are exactly 1 when standing still, at a steady speed in a
                               // straight line, while reversing (reverse has no weight transfer — even
                               // braking backwards shows 1), crashed (hasCollision) and after a restart.
@@ -430,7 +441,10 @@ gets `res:lobby/createError` — run fast training against a local server
                               // forces summed as vectors — close to, but lower than, the mean of the
                               // two front values in tight turns
         rays: number[];   // 12 distances from the car's body to the track edge or a tyre wall, px
-                          // (max 1000; 0 = the start point is off track). Index = direction, degrees
+                          // (max 1000; 0 = the start point is off track — a body point over the grass
+                          // reads 0 although the kart hasn't crashed: crashes are by the tyres). The track = asphalt AND
+                          // kerbs: kerbs are drivable, a ray ends at a kerb's outer side (grass
+                          // beyond = crash). Index = direction, degrees
                           // from the nose, + = right: 0 forward 0, 1 forward-right 45, 2 right 90,
                           // 3 forward-left -45, 4 left -90, 5 back 180, 6 back-right 135,
                           // 7 back-left -135, 8 forward-right 10, 9 forward-right 25,

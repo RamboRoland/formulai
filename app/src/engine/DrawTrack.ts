@@ -1,4 +1,4 @@
-import type { Point, RenderTrack } from '~/protocol';
+import type { KerbProfileView, Point, RenderTrack } from '~/protocol';
 import type { OutlineRing } from '~/tracks/types';
 import type { PaintQuad, PaintStrip } from '~/tracks/Track';
 import { outlinePath } from '~/tracks/vector/outlineShape';
@@ -38,10 +38,14 @@ export class DrawTrack {
     public paintStrips(): PaintStrip[] { return this.data.paintStrips; }
     public paintQuads(): PaintQuad[] { return this.data.paintQuads; }
     public tyres(): Point[] { return this.data.tyres; }
-    // The kerbs ready to paint (2D and the 3D view's textures), built once.
-    public kerbs(): { shape: KerbShape; ring: Point[] }[] {
+    // The kerbs ready to paint (2D) and to build in 3D (engine/kerbMeshes.ts), built once.
+    // `profile` = its cross-section (null = flat; an older server sends none → flat).
+    public kerbs(): { shape: KerbShape; ring: Point[]; stripes: 'across' | 'along'; profile: KerbProfileView | null }[] {
         this.kerbShapes ??= (this.data.kerbs ?? []).map(k => kerbShape(k.ring, this.data.rings, k.stripes));
-        return this.kerbShapes.map((shape, i) => ({ shape, ring: this.data.kerbs[i].ring }));
+        return this.kerbShapes.map((shape, i) => {
+            const k = this.data.kerbs[i];
+            return { shape, ring: k.ring, stripes: k.stripes ?? 'across', profile: k.profile ?? null };
+        });
     }
 
     public draw(ctx: CanvasRenderingContext2D, zoom: number, showDebug: boolean = false): void {

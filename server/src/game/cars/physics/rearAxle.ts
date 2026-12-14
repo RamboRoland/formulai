@@ -1,6 +1,6 @@
 import type { SlipValues } from "../Car";
 import { G } from "./constants";
-import type { DriveValues } from "./drivetrain";
+import { liftOffForce, type DriveValues } from "./drivetrain";
 import { airDrag, rollingForce } from "./resistance";
 import { peakGrip, slipSpeed } from "./tyre";
 
@@ -13,7 +13,13 @@ import { peakGrip, slipSpeed } from "./tyre";
 
 // Rear axle (both wheels + sprocket + disc), kg·m² — fastest-lap kart
 // (commit 0660208, roberto-lot-kart-2016.xml; axle_car_6dof.hpp :166).
-const AXLE_INERTIA = 0.2;
+export const AXLE_INERTIA = 0.2;
+
+// What the axle's spin has to turn (kg·m²): the axle itself + the engine
+// through the gearing (it turns gearRatio × as fast: gearRatio² × its
+// inertia; the clutch locked — engine-part step 1, kart-parts.md).
+export const axleInertia = (drive: DriveValues): number =>
+    AXLE_INERTIA + (drive.engineInertia ?? 0) * drive.gearRatio * drive.gearRatio;
 // κ at or below this = locked (estimate: well past the peak at ~−0.1,
 // fastest-lap's curve; braking-strength.md 2a).
 const LOCKED_SLIP = -0.5;
@@ -52,9 +58,9 @@ export const isLocked = (kappa: number, vx: number): boolean => vx > 0 && kappa 
 // wheel.cpp :408–413); never below 0 (the slide is forward only).
 // omega: the axle's spin (rad/s); dvx: the kart's Δvx this substep (m/s).
 export const spinStep = (omega: number, dt: number, drive: number, brake: number, Fx: number, longitudinalStiffness: number,
-    vx: number, dvx: number, wheelRadius: number): number => {
+    vx: number, dvx: number, wheelRadius: number, inertia: number): number => {
     const stiffnessPerSpeed = longitudinalStiffness / slipSpeed(vx);
-    const effectiveInertia = AXLE_INERTIA + dt * wheelRadius * wheelRadius * stiffnessPerSpeed;
+    const effectiveInertia = inertia + dt * wheelRadius * wheelRadius * stiffnessPerSpeed;
     const omegaUnbraked = omega + dt * (drive * wheelRadius - wheelRadius * Fx + wheelRadius * stiffnessPerSpeed * dvx) / effectiveInertia;
     const brakeOmegaStep = dt * brake * wheelRadius / effectiveInertia;
     return Math.max(0, omegaUnbraked > brakeOmegaStep ? omegaUnbraked - brakeOmegaStep
@@ -62,17 +68,17 @@ export const spinStep = (omega: number, dt: number, drive: number, brake: number
 };
 
 // The brake (0..1) at which the rear wheels lock with the gas up (1 =
-// never): straight, the axle's peak Fx (two wheels at half the axle load,
-// tyre.peakGrip) under the transfer its own braking makes. Worst case over
-// a stop: at top speed (drag + rolling move load forward too) — below it
-// the rear holds a little more. The brake torque at the lock = the tyres'
-// peak × wheelRadius + slowing the axle with the kart (I·a / r); engine
-// braking / regen adds its own. brakeDeceleration km/h per second.
+// never), straight at speed v (m/s): the axle's peak Fx (two wheels at half
+// the axle load, tyre.peakGrip) under the transfer its own braking makes
+// (drag + rolling move load forward too). The brake torque at the lock =
+// the tyres' peak × wheelRadius + slowing the axle with the kart (I·a / r);
+// engine braking / regen (drivetrain.liftOffForce, gas up) adds its own. fullBrakeTorque: the brake's torque
+// at the full pedal at this speed (N·m; brakes.brakeTorque, ω = v / r) — kartConstants takes the worst case
+// over the speeds (the pads grip more as the disc slows: Stribeck).
 export const lockingBrake = (slip: SlipValues, drive: DriveValues, gripG: number, wheelbaseMeters: number,
-    maxSpeedKmh: number, brakeDeceleration: number): number => {
+    v: number, fullBrakeTorque: number): number => {
     const m = slip.massKg, wheelRadius = drive.wheelRadiusMeters;
     const staticRear = m * G * (1 - slip.rearShare);
-    const v = maxSpeedKmh / 3.6;
     const resistance = rollingForce(drive.rollingResistance, m) + airDrag(drive.dragArea, v);
     let deceleration = 0, rearPeak = 0;
     for (let i = 0; i < 40; i++) {
@@ -81,8 +87,8 @@ export const lockingBrake = (slip: SlipValues, drive: DriveValues, gripG: number
         deceleration = (rearPeak + resistance) / m;
     }
     deceleration = rearPeak / m; // the axle's own slowing (I·ω̇)
-    const brakeTorque = rearPeak * wheelRadius + AXLE_INERTIA * deceleration / wheelRadius;
-    return Math.max(0, Math.min(1, (brakeTorque / wheelRadius / m - drive.liftOffG * G) / (brakeDeceleration / 3.6)));
+    const lockTorque = rearPeak * wheelRadius + axleInertia(drive) * deceleration / wheelRadius;
+    return Math.max(0, Math.min(1, (lockTorque - liftOffForce(drive, v, 0, m) * wheelRadius) / fullBrakeTorque));
 };
 
 const saturate = (x: number, max: number) => max * Math.tanh(x / max);

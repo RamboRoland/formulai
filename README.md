@@ -407,8 +407,10 @@ Gas (`forward`), reverse (`backward`) and `brake` are pedals, 0..1
 torque through the gearing, at most its power — against rolling
 resistance and air drag, so part gas settles at a lower speed and the
 pull fades towards top speed (the governor / limiter); off the gas the
-electric kart regenerates, the Rotax engine-brakes, the 270cc
-freewheels. Gas and brake share the rear tyres' grip with turning, like
+electric kart regenerates, the Rotax engine-brakes, the petrol rental
+karts' engines drag a little through their centrifugal clutch (it lets
+go at low speed: the engine idles, and back on the gas it bogs while it
+revs up). Gas and brake share the rear tyres' grip with turning, like
 a real kart: the gas only drives with the grip a slide leaves (a sliding
 rear can't push, so a big weave doesn't hold a drift), and braking moves
 weight onto the front. All three karts brake on the rear axle only, and
@@ -433,6 +435,6 @@ where published, the rest estimates.
 | Car (`name`) | Kart | `maxSpeed` (km/h) | 0–60 km/h | Size (m) | Grip (g) | Used by |
 |---|---|---|---|---|---|---|
 | HyrkartCentralen | Sodi RSX2 electric rental kart (Gokartcentralen Gothenburg; 42 Nm, regen) | 60 | 5.8 s | 1.865 × 1.35 | 1.15 | Training One, Training Endless (Player mode drives this one) |
-| Hyrkart270cc | Sodi SR5, Honda GX270 petrol rental kart (Göteborgs Gokartcenter, Torslanda; 9 hp, de-governed, 2:1 wet clutch + belt; Honda's torque curve) — checked against real Torslanda GP lap times and a lap video | 80 | 11.7 s | 1.95 × 1.35 | 1.45 | Training One, Training Endless (agents) |
-| Hyrkart390cc | Sodi RT10 / RT8, Honda GX390 petrol rental kart (Karting Genk "Pro kart"; 8.7 kW, de-governed, chain 14/44; Honda's torque curve) — checked against a real Genk GP qualifying lap (1:11.18, corner times) | 90 | 10.5 s | 1.865 × 1.35 | 1.45 | — (add it to a session's cars) |
+| Hyrkart270cc | Sodi SR5, Honda GX270 petrol rental kart (Göteborgs Gokartcenter, Torslanda; 9 hp, de-governed, 2:1 centrifugal clutch + belt; Honda's torque curve, the top end fitted to a lap video's engine sound) — checked against real Torslanda GP lap times, a lap video and its engine sound | 80 | 12.1 s | 1.95 × 1.35 | 1.55 | Training One, Training Endless (agents) |
+| Hyrkart390cc | Sodi RT10 / RT8, Honda GX390 petrol rental kart (Karting Genk "Pro kart"; 8.7 kW, de-governed, centrifugal clutch, chain 14/44; Honda's torque curve) — checked against a real Genk GP qualifying lap (1:11.18, corner times) | 90 | 10.5 s | 1.865 × 1.35 | 1.55 | — (add it to a session's cars) |
 | Racingkart125cc | Rotax 125 Max Senior racing kart (30 hp, centrifugal clutch, slicks, rear brake only) | 115 | 3.4 s | 1.8 × 1.4 | 1.6 | Training One, Training Endless (agents) |

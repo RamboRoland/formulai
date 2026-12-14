@@ -29,7 +29,7 @@ import { racingLine, radii, type Point } from './racingLine';
 
 const PX = 24, G = 9.81, DT = 1 / 60;
 const MAX_SECONDS = 400;
-const MARGIN_METERS = 0.5;         // the line's clearance beyond half the kart's width (the bot strays ~0.3–0.5 m)
+const MARGIN_METERS = Number(process.env.LINE_MARGIN ?? 0.6); // the line's clearance beyond half the kart's width (the bot strays ~0.3–0.5 m); 0.6 on the kerb line = what gripG 1.60 was fitted with (kerbs-physics.md; Robin 2026-12-14); LINE_MARGIN = a test override
 const RADIUS_CHORD = 6;            // points (≈ m) before / after for the plan's radius
 const STANLEY_GAIN = 3;            // 1/s: how hard the bot steers back to the line
 const STANLEY_SOFT = 2;            // m/s: keeps the correction finite at low speed

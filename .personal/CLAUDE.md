@@ -58,7 +58,7 @@ server/
 │   └── game/                     # the game: engine/ (GameEngine, rays,
 │                                 #   carBody, trackProps), cars/ (Car, gokarts/,
 │                                 #   physics/: tyre, loads, rearAxle,
-│                                 #   drivetrain, resistance, steering,
+│                                 #   brakes, drivetrain, resistance, steering,
 │                                 #   chassis, kartConstants, constants
 │                                 #   + SYMBOLS.md),
 │                                 #   sessions/ (Session, SessionProgress,
@@ -80,6 +80,8 @@ server/
 │                                 #   each kart value ±10 % → what moves),
 │                                 #   racingLine.ts + lineBot.ts (the racing
 │                                 #   line + its bot: laptimes' loops),
+│                                 #   lineHints.ts (driving knowledge per
+│                                 #   layout the line can't find itself),
 │                                 #   minTimeLine.ts (lap calc with the exit
 │                                 #   drag, a lap-time line, kerbs / rpm
 │                                 #   what-ifs), botApex.ts (the bot's apex
@@ -255,8 +257,13 @@ the last one out pauses it.
   sensitivity; the coarse grid alone jumped 1.5 %; loops: lap 1 from the grid).
   Since 2026-12-09 (racing-line-bot.md phase 3): LOOP layouts are driven by
   the racing-line bot (`scripts/racingLine.ts`: a minimum-curvature line
-  inside the edges, half the kart + 0.5 m clear, kept on the layout's own
-  road; `scripts/lineBot.ts`: feed-forward + Stanley + turn-rate steering,
+  inside the DRIVABLE edges — asphalt + kerbs, as drivers use them (since
+  2026-12-14; LINE_KERBS=0 = asphalt only) — half the kart + 0.6 m clear
+  (gripG 1.60 was fitted on this line; LINE_MARGIN overrides), kept on the layout's own
+  road, + the layout's line hints — `scripts/lineHints.ts`, per track +
+  layout name: keep N m more off one edge near a point; Torslanda GP: 2 m
+  off apex 9's inside, Robin: "from turn 9 aim at apex 10" (2026-12-10:
+  270cc 60.25 → 59.75 s, the bot runs 0.97); `scripts/lineBot.ts`: feed-forward + Stanley + turn-rate steering,
   the front kept within its tyre's peak slip, a speed plan with the
   corner-exit scrub drag and the brakeTable); no clean run on the line →
   the centreline bot (marked †; Helsingborg Vala GP; Jarfalla GP Short has
@@ -265,7 +272,7 @@ the last one out pauses it.
   change, not written yet (`--yes` at deploy). The centreline bot (one-way,
   fallback): it
   brakes at 0.7 × brakeLock, planned at 0.65 × the braking at the lock
-  point (brakeLock × brakeDeceleration / 3.6, m/s²); coasts while
+  point (brakeLock × fullBrakeDeceleration(), m/s²); coasts while
   cornering hard; updated for the new tyre model 2026-11-13 — the old
   √(1 − gripRear²) factor held it back now that gripRear includes the
   braking). Dry run 2026-11-13: 42 values change (mostly +0.5–1.5 %),
@@ -283,7 +290,7 @@ the last one out pauses it.
   per part (below; `constants.ts` = G 9.81; `kartConstants.ts` = what a
   kart works out from its own values alone — a / b, static axle loads,
   the front tyre's curve, rolling force, sin wheelLock, mean track,
-  brakeLock, the reverse brake cap — ONCE per kart class, the first time
+  the brake clamp, the full-pedal braking, brakeLock, the reverse brake cap — ONCE per kart class, the first time
   a kart of it asks, reused for the life of the process (Robin
   2026-11-14: "static values calculated once per build"); a kart's values
   must not change after that — scripts/sensitivity.ts builds a class per
@@ -305,21 +312,29 @@ the last one out pauses it.
   outer-brake moments (rearAxle) → lateralG / longitudinalG / grip shares
   → longAccel lag (loads) → the body (chassis)
 - tyre (`physics/tyre.ts`: slip + load → force = the grip budget). Front
-  of Hyrkart270cc (`slip.frontTyreData`, 2026-12-09): `frontKartTyre` =
+  of Hyrkart270cc (`slip.frontTyreData`, 2026-12-09), Hyrkart390cc and
+  Racingkart125cc (2026-12-10, step-out.md 6h: the source is a racing
+  kart; Racingkart peak ~5.3°): `frontKartTyre` =
   the fastest-lap kart front tyre's MF 5.2 lateral shape (C 2.13, E 0.8,
   stiffness from pKy1/2/4 at the kart's static front wheel load, D =
   gripG × load) → peak ~4.9°, 83 % at 13°, 69 % at 20°: overdriven, the
   kart PUSHES (the old curve kept 96 % at 13° → at gripG 1.45 the kart
   spun once the inner rear was fully up); peak in
-  `kartConstants.frontPeakSlipDeg` (the lap bot). The other karts (until
-  Genk): side force only, Pacejka Magic Formula F = peak × sin(C × atan(B × α)):
+  `kartConstants.frontPeakSlipDeg` (the lap bot). HyrkartCentralen (until
+  checked against real laps): side force only, Pacejka Magic Formula F = peak × sin(C × atan(B × α)):
   most grip (gripG × axle load) at `peakSlipDeg`, less beyond, `slideGrip`
   of it when fully sliding (C from sin(C × 90°) = slideGrip, B puts the
   peak at peakSlipDeg) → steering too much at speed UNDERSTEERS (40 km/h:
   tightest at ~20 % steering on the rental karts, ~30 % on the Racingkart;
-  full lock ploughs). Tyre per kart: rental peak 8° / slide 0.75,
-  Racingkart slicks 6° / 0.7 (sharper). Each front wheel its own slip
-  angle (`wheelSlip`, Ackermann) and half the axle's grip. Rear: TMeasy
+  full lock ploughs). peakSlipDeg / slideGrip per kart: rental 8° / 0.75,
+  Racingkart 6° / 0.7 (with frontTyreData peakSlipDeg is for the steering
+  aids only; slideGrip is the rear's sliding share). Each front wheel its
+  own slip angle (`wheelSlip`, Ackermann) from its OWN speed along the
+  nose, vx − r × y (y = its place across the kart, ± front track / 2;
+  2026-12-10, step-out.md 6b: without it the two Ackermann wheels fought
+  at big lock / low speed — hidden while both carried the same load), and
+  its own load (axle half ± caster jacking's diagonal transfer, loads) →
+  its own peak (load sensitivity). Rear: TMeasy
   (Rill) combined slip, per wheel at half the axle load (computed once,
   doubled) — ONE grip budget per tyre: braking, gas and turning each take
   a share, no priority; over it → the tyre slides (lock / wheelspin / past
@@ -343,6 +358,17 @@ the last one out pauses it.
   (estimate: fully sliding at κ = −1 / tan α = 1; the data falls faster
   past the peak — that fit NOT taken, 2e / 2f). Slips use ≥ 1 m/s
   (`slipSpeed`). The front stays lateral-only (no front brakes)
+- kerb (`physics/kerb.ts`, 2026-12-13, plan `.claude/tasks/kerbs-physics.md`):
+  wheel heights on a raised kerb (`Track.kerbHeightAt`, `Car.kerbDiagonalAt`
+  each tick) → frame warp → diagonal load (onto the inner front: the front
+  wheels' jacking split; off the inner rear: `innerRearLift`'s
+  `extraRear`); `kerbInnerFront` / `kerbInnerRear` (N, output). Kerb grip =
+  asphalt (1.0, Robin) — the research and sources:
+  `.personal/vector-tracks.md` "Kerbs" → "Kerb grip vs asphalt". Rear grip
+  PER WHEEL since 2026-12-13 (phase D): inner rear = half the axle ×
+  rearLift (0..2), outer = the rest, each its own peak + TMeasy force
+  (spool / outer push unchanged) — a light inner rear (roll, jacking, a
+  kerb) now loses rear grip
 - loads (`physics/loads.ts`: the axle and wheel loads). Static by the
   CoG's place (`rearShare`). Weight transfer m·a·cgHeightMeters/L
   (Beckman, The Physics of Racing 1) from the ACTUAL acceleration along
@@ -355,9 +381,18 @@ the last one out pauses it.
   Mihalić 2023's 0.32 m for 80 + 50 kg). Inner rear lift (`rearLift`,
   1 = down, 0 = lifted, over `liftSeconds`) = roll (|lateralG| × m·g ×
   cgHeight / mean track, rear static share) + caster jacking
-  (`SlipValues.jacking` × inner static load × sin|δ| / sin wheelLock; 0.5
-  rental karts, 0 Racingkart — estimated, tuned against the tests, plan
-  `.claude/tasks/braking-spin.md` 2026-11-11) ÷ the inner wheel's load
+  (`loads.jackingTransfer`: `SlipValues.jacking` × inner static load ×
+  sin|δ| / sin wheelLock; 270cc / 390cc 0.25 since 2026-12-11 (from the
+  caster geometry + a measured racing frame: 0.19–0.34,
+  `.claude/tasks/kart-parts-frontend-research.md`; the old calibrated 0.5
+  spun clean turn-ins at gripG 1.55), Centralen 0.5 (calibrated, plan
+  `.claude/tasks/braking-spin.md` 2026-11-11), 0 Racingkart; a Racingkart > 0 makes
+  it spin, step-out.md 6h). Caster jacking is DIAGONAL (2026-12-10,
+  step-out.md: four-corner statics on a stiff frame): the inner front
+  gains, the outer front loses rear × rearTrack / frontTrack (capped at
+  half the axle) — each front wheel its own peak; the uneven front loses a
+  little total grip (load sensitivity), which keeps a rental kart pushing
+  at big lock (HAIRPIN) ÷ the inner wheel's load
   (roll alone lifts it fully only past ~2 g: in a kart the steering does
   it, in slow corners; braking unloads the rear → it lifts sooner).
   Lift check 2f: moved share 0.21 / 0.42 / 0.56 at 0.4 / 0.8 / ~1 g
@@ -384,14 +419,18 @@ the last one out pauses it.
   the tyres decide what reaches the road. Locked (`rearLocked`, `isLocked`)
   = κ ≤ −0.5 while moving forward (estimate: well past the peak) — tyre
   marks, scrub, incident logs. The lock isn't instant (the axle has to
-  stop): full brake ≈ 0.05 / 0.08 / 0.17 s (Centralen / 270cc /
-  Racingkart, measured in a corner on the final code, 2026-11-13). `brakeLock()` (`lockingBrake`) =
-  the brake at which the rear locks with the gas up, analytic: straight,
-  the axle's peak Fx under the transfer its own braking makes, + slowing
-  the axle with the kart (I·a / r), − lift-off; worst case at TOP speed
-  (drag + rolling move load forward too) → 0.40 / 0.55 / 0.60; at lower
-  speed it locks a little later, in a corner the true lock pedal is rental
-  1.00–1.04 × it, Racingkart 1.12–1.15 × (2f). Spool moment
+  stop): full brake ≈ 0.03–0.05 s on every kart (straight from 60 km/h
+  or 50 km/h with steering, 2026-12-10; before the brakes part 0.05–0.17
+  s). `brakeLock()` (`lockingBrake`) = the brake at which the rear locks
+  with the gas up, analytic: straight, the axle's peak Fx under the
+  transfer its own braking makes, + slowing the axle with the kart (I·a /
+  r), − lift-off, ÷ the full pedal's torque at that speed (brakes); the
+  LOWEST over 5 km/h → top (kartConstants: drag moves load forward at the
+  top, the pads bite more as the disc slows; the engine's inertia
+  through the gearing, `rearAxle.axleInertia`) → Centralen 0.338, 270cc
+  0.481, 390cc 0.519, Racingkart 0.234 (2026-12-11). The lock pedal
+  falls a little as the kart slows (270cc 0.50 at 80 km/h → 0.49 at 20):
+  brake hard at speed, ease off as it slows. Spool moment
   (`spoolForce`): both wheels at one speed, the ground under them differs
   by r × track → a moment against the turn ∝ 1 − u² (u = share of the
   inner load moved across = 1 − rearLift; Milliken, Race Car Vehicle
@@ -402,10 +441,39 @@ the last one out pauses it.
   drives more (oversteer on the gas; Lot & Dal Bianco 2016) — rolling AND locked (each wheel's force
   follows its own load, sliding friction too; Milliken ch. 20, Lot & Dal
   Bianco 2016; 2f — the old "none while locked" made the kart hold, then
-  snap). Reverse keeps the old force rule (`reverseBrake`, no spin state):
-  brake + lift-off at most `rearBrakeLimit` = μ·g·rear share / (1 + μ·h/L),
+  snap). Reverse keeps the old force rule (`reverseBrake`, no spin state;
+  the brake = its torque at ω = 0 ÷ wheel radius): brake + lift-off at most `rearBrakeLimit` = μ·g·rear share / (1 + μ·h/L),
   asking more → slideGrip × it (`rearBrakeLimit` also used by
   scripts/laptimes.ts)
+- brakes (`physics/brakes.ts`, every kart has `brakes: BrakeValues`;
+  plan + sources `.claude/tasks/kart-parts-brakes.md`, 2026-12-10, the
+  first kart part): a hydraulic rear disc brake built from its parts.
+  Pedal 1.0 = the DRIVER's full foot force, `DRIVER_FOOT_FORCE` 800 N
+  (estimate; seated car drivers 592–1241 N, no kart measurement), the
+  same in every kart → a light kart with a strong brake locks at a light
+  pedal. Clamp per side (`fullClampForce`, once per kart class) = foot ×
+  `pedalRatio` × caliper piston area (one side) ÷ master cylinder area;
+  torque (`brakeTorque`) = 2 faces × μ × Stribeck(rubbing speed ω ×
+  padRadius) × pedal × clamp × `padRadiusMeters` → `rearAxle.spinStep`
+  (and reverse at ω = 0). Pad μ = Ferodo Kart Attack KA 0.39 (`FERODO_KA`,
+  maker chart, at the only measured kart disc temperatures 139–172 °C,
+  Vroomkart 2016) — held there: NO disc temperature, heating, cooling or
+  fade (Robin 2026-12-10: "constant optimal braking window"; agents
+  don't see temperatures; a full temperature version was built and
+  measured, kept out). Stribeck: μ × (1 + 0.108·e^(−v/5.5 m/s)) on the
+  rubbing speed = +5 % at 20 vs 80 km/h (estimate, centre of the pad
+  data's 0–10 %). New pads and discs always (no wear). Hardware: rental
+  karts share `SODI_RENTAL_BRAKES` (`gokarts/sodiRentalBrakes.ts`, each
+  kart a copy): TEKNEEX F15 values BORROWED from Sodi's racing karts
+  (master Ø19, 2 × Ø25 per side) — the SR5 / RT8 / RT10 / RSX2 brakes
+  aren't published (Robin asks Sodi / Karting Genk for the RT10's);
+  pedal ratio 3 and pad radius 0.072 m estimates. Racingkart: OTK BSD
+  (master 2 × Ø13 together, caliper Ø34.5 per side, disc 206 × 16), pad
+  radius 0.085 m estimate. Full pedal at top speed (`kartConstants
+  .fullBrakeDeceleration`, `Car.fullBrakeDeceleration()` — the scripts'
+  braking plans; replaces `brakeDeceleration`): Centralen 1.26 g, 270cc
+  1.43, 390cc 1.31, Racingkart 2.53 g; lock line pressure 270cc 37 bar,
+  Racingkart 21 bar (AiM Lonato 2008, a Birel: best braking at ~8–28 bar)
 - drivetrain (`physics/drivetrain.ts`, every kart has `drive:
   DriveValues`; plan + sources `.claude/tasks/analog-pedals.md`, Gillespie
   ch. 2–3): pedals `forward` / `backward` / `brake` are 0..1
@@ -418,14 +486,35 @@ the last one out pauses it.
   speed (ω·r: the engine sees the wheels), cut by the governor / limiter
   / rev limit on wheel speed at maxSpeed; it spins the axle, the tyres
   decide what reaches the road (past the budget: wheelspin). Gas and brake
-  act together. Reverse does nothing while the kart rolls forward (none
+  act together on the Racingkart; the rental karts have Sodi's anti
+  gas/brake (`antiGasBrake`, `Car.pedals()`, 2026-12-10, plan
+  `.claude/tasks/anti-gas-brake.md`; sodikart.com: "prevents the driver
+  to accelerate and to brake at the same time", SR5 / RT10 / RSX2): any
+  brake > 0 → the engine gets no gas and no reverse (lift-off / regen act
+  as with the gas up); the controls stay as sent (HUD GAS bar, incident
+  logs show the foot). Reverse does nothing while the kart rolls forward (none
   of the karts reverses while rolling: the 270cc has none, the Centralen
   backs up from standstill; Robin 2026-11-13) — S alone coasts; standing
   with S and no gas → reverse (`Car.longitudinal`: the same pull
   backwards, gas wins over reverse, capped at −maxSpeed / 2, `governed`).
   Lift-off braking (`liftOffForce`, `liftOffG`, full with the gas up, gone
   at 10 % gas, `LIFT_OFF_FADE`; Rotax only above 35.6 km/h) brakes through
-  the rear axle. Derived values are computed in the kart files from their
+  the rear axle. Engine + centrifugal clutch (`physics/clutch.ts`,
+  2026-12-11, plan `.claude/tasks/kart-parts.md` "Next part: the
+  engine"; 270cc + 390cc, `drive.clutch` + `drive.engineInertia`): the
+  engine spins on its own (`Car.engineSpin`, rad/s at the crank;
+  `clutchLocked`); the shoes grip ∝ ω² − ω_engage² from `engageRpm` to the
+  engine's full torque at `lockRpm` (Honda's 2:1 reduction: 1800 / 2200
+  rpm ≈ 26 / 32 km/h on the 270cc; idle 1400). Locked (`clutchStep`) =
+  one inertia, the axle + engine × gearRatio² (`rearAxle.axleInertia`;
+  0.02 / 0.03 kg·m² at the crank, estimates) while the clutch can pass
+  what that takes; else slipping, each side on its own; the throttle
+  closed (gas up, or any brake on the anti gas/brake) → the engine's
+  friction (`frictionNm` 2.5 / 3.5, estimates) brakes it, through the
+  clutch while locked; below ~26 km/h the clutch lets go and the engine
+  idles → back on the gas it has to rev up and the clutch grab first (the
+  bog Robin describes when braking too much). Without `clutch` (Centralen,
+  Racingkart) the drive goes straight on the axle as before. Derived values are computed in the kart files from their
   inputs (plan `.claude/tasks/kart-values.md`): mass = `weight` +
   `driverKg`, `gearRatioAt(rpm, km/h, r)` (rental karts: 4000 rpm at 60,
   4500 rpm at 80), `speedAtRpm` (Rotax clutch 4000 rpm → 35.6 km/h); a
@@ -433,7 +522,10 @@ the last one out pauses it.
   power / ratio / CdA / Crr / lift-off):
   HyrkartCentralen 42 Nm / 10 kW / 3.657 / 0.55 / 0.02 / regen 0.1 g;
   Hyrkart270cc (GX270, Honda's curve 18.6 / 19.1 / 18.5 / 17.2 / 16.8 Nm
-  at 2000 / 2500 / 3000 / 3500 / 3600 rpm) curve / 6.3 kW / 3.778 (Sodi
+  at 2000 / 2500 / 3000 / 3500 / 3600 rpm, then 15 / 9 / 9.5 Nm at 4200 /
+  4800 / 5510 rpm fitted to the engine sound of Robin's Torslanda video —
+  ~4850 rpm flat at the end of the start straight, 2026-12-11; no dyno
+  source) curve / 6.3 kW / 3.778 (Sodi
   SR5: Honda 2:1 reduction + 27/51 belt → 80 km/h ≈ 5500 rpm, de-governed;
   was 3.085 = 4500 rpm until 2026-12-09) / 0.55 / 0.02 / 0, efficiency
   0.92, 153 kg (Sodi SR5) + 4.5 kg fuel + driver 75 kg (232.5 kg);
@@ -442,11 +534,15 @@ the last one out pauses it.
   curve / 8.7 kW / 44/14 (chain from the crankshaft, Sodi RT8 / RT10
   listings → 90 km/h ≈ 5160 rpm, de-governed) / 0.55 / 0.02 / 0,
   efficiency 0.92, 177.6 kg full tank (Karting Genk's rules) + 75 kg
-  (252.6 kg); 0–60 10.5 s, top 89.5 km/h;
+  (252.6 kg); 0–60 10.5 s, top 89.5 km/h (Genk's GPS: 84 km/h at the end
+  of the straight; the 270cc-shaped fall-off capped it at 81.5, so the
+  390cc keeps Honda's curve + 8.7 kW);
   Racingkart125cc (Rotax, centrifugal clutch ~4000 rpm + chain) 21 Nm /
   22 kW / 77/13 / 0.45 / 0.018 / 0.05 g. Full gas 0–58 km/h: 5.8 /
-  13.9 / 3.5 s, top 59.9 / 79.5 / 114.2 km/h (270cc since 2026-12-09:
-  10.7 s, 79.6 km/h; full tank 0–60 11.7 s) (measured 2026-11-13 / -14;
+  13.9 / 3.5 s, top 59.9 / 79.5 / 114.2 km/h (270cc since 2026-12-11,
+  engine part: 0–58 11.4 s, 0–70 19.0 s / 238 m, 79.6 km/h after a long
+  straight — 71–72 km/h at the end of Torslanda's; 390cc 0–60 10.5 s,
+  0–80 17.5 s) (measured 2026-11-13 / -14;
   before the axle spin 5.5 / 13.3 / 3.3 s, 60.0 / 73.3 / 115.0 —
   the axle spins up, the governor reads wheel speed);
   part gas settles (no fixed acceleration)
@@ -468,11 +564,14 @@ the last one out pauses it.
   where the wheel IS) and wheelAngle in degrees. Per car (steeringLock /
   wheelLock / wheelbase / gripG): HyrkartCentralen 90/32/1.04/1.15 (Sodi
   RSX2 electric, Gokartcentralen Gothenburg), Hyrkart270cc
-  90/32/1.07/1.45 (Sodi SR5 GX270, Göteborgs Gokartcenter Torslanda;
-  gripG set from real lap times + video splits 2026-12-09, ≈ 1.36–1.40 g
-  steady), Hyrkart390cc 90/32/1.07/1.45 (Sodi RT10 / RT8 GX390, Karting
-  Genk; as the 270cc, checked against Genk), Racingkart125cc 60/35/1.04/1.6 (Rotax 125 Max Senior, D5
-  slicks; brakeDeceleration 35 = rear brake only). Values from the real
+  90/32/1.07/1.55 (Sodi SR5 GX270, Göteborgs Gokartcenter Torslanda;
+  gripG refitted 2026-12-11 with the engine part — one grip for both
+  rental petrol karts: Genk 390cc bot 69.97 s vs the fastest amateur laps
+  69.98–70.35; Torslanda 270cc bot 60.00 s vs the filmed ~59.5, kerbs not
+  in the track yet; was 1.45 from 2026-12-09, fitted with a too-strong
+  top end), Hyrkart390cc 90/32/1.07/1.55 (Sodi RT10 / RT8 GX390, Karting
+  Genk; as the 270cc), Racingkart125cc 60/35/1.04/1.6 (Rotax 125 Max Senior, D5
+  slicks; rear brake only). Values from the real
   karts where published, the rest estimates (sources in the plan). Reset
   → 0; completed cars keep the values. Self-aligning steering (caster)
   = its own later task (braking-strength.md 2d)
@@ -511,9 +610,11 @@ the last one out pauses it.
   ploughing at full lock shows ~0.9), `gripRear` (the WHOLE rear grip
   budget in use: hypot(Fx, rear side force) ÷ the rear peak — braking,
   gas and turning together), `gripFrontLeft` / `gripFrontRight` (each
-  front wheel: |its side force| ÷ its share of the peak; Ackermann: the
+  front wheel: |its side force| ÷ its own peak; Ackermann: the
   inner one usually higher; `tyreGrips()` = [FL, FR, gripRear, gripRear]),
-  `tyreLoads()` (output only: front both loadShareFront; rear inner =
+  `tyreLoads()` (output only: front = `frontWheelShares` [inner, outer],
+  the axle's share ± caster jacking, inner = the side the wheels point
+  to; rear inner =
   loadShareRear × rearLift, outer × (2 − rearLift), inner = the side of
   lateralG, as rearAxleMoment's outer brake; the grip still takes half the
   axle per rear wheel), `slipFront` / `slipRear` (rad, the axle slip
@@ -546,8 +647,21 @@ the last one out pauses it.
   `GameEngine.checkCarCollision` (one car against the track — despite the
   name). Cars don't collide with each other: they drive through one
   another
-- Colliding = a car corner off the track or inside a wall, or a car side
-  crossing the edge / touching a wall
+- Colliding (CRASH BY WHEELS since 2026-12-13, Robin; plan
+  `.claude/tasks/crash-by-wheels.md`): a TYRE's outer edge off the track —
+  the quad through the four tyres' outer sides (± half the wheelbase, ±
+  half the track + half the tyre width; its corners off or its sides
+  crossing the edge) — or the BODY touching a tyre wall. The body may hang
+  over the grass, as a real kart's sidepods do (Torslanda's H2 apex kerb).
+  Random spawns still check the whole body. "The track" = the DRIVABLE surface
+  (2026-12-13, plan `.claude/tasks/kerbs-drivable.md`): the outline +
+  every kerb's shape, raised and flat (`vector/drivable.ts`
+  DrivableSurface: a second TrackGeometry of `Track.kerbRings()` sharing
+  the tyre walls; a track without kerbs uses the outline geometry
+  itself). Grass beyond a kerb = crash. The rays and sector lines use it
+  too; `Track.castRay` (random spawn, bot scripts) and drawing keep the
+  outline. Kerbs still drive like flat asphalt until the kerb physics
+  (not deployed until then, Robin's D2)
 - Response (2026-11-13, Robin: "once collided, collided until next
   restart"): a crashed car (`hasCollision`) is FROZEN — speed 0,
   `stopSliding()`, no physics, no steering, no reversing out — until
@@ -572,8 +686,9 @@ the last one out pauses it.
   road ahead turns (`carPoint`, `game/engine/carBody.ts`);
   the App draws them from the same points (its own `app/src/engine/rays.ts` +
   `carBody.ts`, render only)
-- Exact distance to the outline edge or a tyre wall, capped at 1000 px; 0 if
-  the start point is off track
+- Exact distance to the edge of the drivable surface (outline + kerbs,
+  `Track.castDrivableRay`; 2026-12-13) or a tyre wall, capped at 1000 px; 0
+  if the start point is off it
 - Sent in GameState `car.rays`
 - Debug draw ("Show Bounding Box", isometric only): opaque yellow, 1 CSS
   px with a 0.5 px dark outline, at every zoom (`Renderer.drawRays`)
@@ -874,9 +989,18 @@ its own copy in `app/src/tracks/vector/grid.ts`):
   asphalt mesh (`engine/trackGround.ts`, outline rings triangulated,
   even-odd holes), paint mesh with vertex colours (`engine/paintStrips.ts`:
   edge + grid box strips, start / finish squares), tyre walls as instanced
-  3D tyres stacked 2 high, kerbs as flat meshes textured with the 2D kerb
-  painting (`engine/kerbMeshes.ts`; 2D `DrawTrack` + `vector/kerbs.ts`;
-  drawn only — `.personal/vector-tracks.md` "Kerbs"). Sector lines aren't shown in 3D. The 3D edge
+  3D tyres stacked 2 high, kerbs as 3D meshes (`engine/kerbMeshes.ts`,
+  2026-12-13, plan `.claude/tasks/kerbs-3d.md`): raised ones rise by their
+  profile (`vector/kerbProfile.ts` kerbHeightAt, both copies; sent as
+  `RenderTrack.kerbs[].profile`) from their inner edge over the edge line,
+  10 cm cells; the red / white stripes cut as geometry (vertex colours, the
+  2D pattern), the inner edge cut at the edge line's; hard toon tones: the
+  steep rise × 0.55, side wall × 0.45; ~100 k triangles, ~0.9 s per track
+  (Torslanda); 2D `DrawTrack` + `vector/kerbs.ts`; `.personal/vector-tracks.md`
+  "Kerbs"). The 3D kart rides them (display only, `engine/kerbGround.ts`
+  heightAt — the kerb surface, ≤ 1.3 mm from the mesh; `Scene3D.kerbRide`:
+  the ground under its four wheels (`wheelsOf`), one plane → lift, pitch,
+  roll of the whole kart, ≤ ~4° on a 7 cm kerb). Sector lines aren't shown in 3D. The 3D edge
   strip also reaches 5 cm onto the grass.
 - Tyre marks + racing line (3D layer, every camera mode, App only, start
   clean per page view / track; plan `.claude/tasks/tyre-marks-rubber.md`).
@@ -1018,7 +1142,7 @@ agents send `Authorization: Basic …`. ONE subprotocol:
          yawRate, slipAngle, slipAngleFront, slipAngleRear /* axles' tyre slip ÷ 90° */,
          lateralG, lateralSpeed /* tyre slip, -1..1, + = right */,
          longitudinalG /* -1..1, + = speeding up, − = braking */,
-         tyreLoad /* [FL, FR, RR, RL] load ÷ static; front L = R */,
+         tyreLoad /* [FL, FR, RR, RL] load ÷ static; front: the inner wheel (steering side) gains with caster jacking */,
          tyreGrip /* [FL, FR, RR, RL] 0–1 grip budget in use (brake, gas, turning); rear L = R */,
          rays: [forward, forward-right, right, forward-left, left, back, back-right, back-left, fr10, fr25, fl10, fl25] /* from the body */ },
   track: { name /* track file name, e.g. "Torslanda" */, layout /* layout name, e.g. "Training 1" */, loop /* true = loop, false = one-way */, totalSectorLines, currentSectorLine /* + old totalCheckpoints, currentCheckpoint for now */,

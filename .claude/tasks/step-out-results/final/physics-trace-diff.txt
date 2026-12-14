@@ -1,0 +1,45 @@
+lines 51858 51858 header lines differing 8
+HyrkartCentralen: identical (rate): ['launch+lock']
+   creep: from tick 0, 480 ticks, max |Δangle| 0.00°, max |Δspeed| 0.00 km/h, fields 13
+   fullslalom: from tick 1, 599 ticks, max |Δangle| 22.14°, max |Δspeed| 0.67 km/h, fields 19
+   lockturn: from tick 0, 360 ticks, max |Δangle| 87.96°, max |Δspeed| 6.40 km/h, fields 19
+   nan+wild: from tick 60, 180 ticks, max |Δangle| 26.75°, max |Δspeed| 2.10 km/h, fields 18
+   random: from tick 54, 1429 ticks, max |Δangle| 4.69°, max |Δspeed| 1.50 km/h, fields 18
+   reverse: from tick 0, 480 ticks, max |Δangle| 11.32°, max |Δspeed| 0.38 km/h, fields 18
+   slalom: from tick 1, 899 ticks, max |Δangle| 2.52°, max |Δspeed| 2.21 km/h, fields 18
+   spin75: from tick 1, 359 ticks, max |Δangle| 10.89°, max |Δspeed| 2.72 km/h, fields 19
+   stop: from tick 0, 300 ticks, max |Δangle| 0.18°, max |Δspeed| 0.09 km/h, fields 19
+   trail: from tick 301, 299 ticks, max |Δangle| 1.54°, max |Δspeed| 0.36 km/h, fields 18
+Hyrkart270cc: identical (rate): ['launch+lock']
+   creep: from tick 0, 480 ticks, max |Δangle| 0.00°, max |Δspeed| 0.00 km/h, fields 14
+   fullslalom: from tick 1, 599 ticks, max |Δangle| 16.87°, max |Δspeed| 0.41 km/h, fields 19
+   lockturn: from tick 0, 360 ticks, max |Δangle| 7.67°, max |Δspeed| 2.13 km/h, fields 18
+   nan+wild: from tick 60, 180 ticks, max |Δangle| 13.21°, max |Δspeed| 0.34 km/h, fields 18
+   random: from tick 36, 1464 ticks, max |Δangle| 1.96°, max |Δspeed| 0.90 km/h, fields 18
+   reverse: from tick 0, 480 ticks, max |Δangle| 22.86°, max |Δspeed| 0.88 km/h, fields 18
+   slalom: from tick 1, 899 ticks, max |Δangle| 5.72°, max |Δspeed| 1.44 km/h, fields 18
+   spin75: from tick 1, 359 ticks, max |Δangle| 4.24°, max |Δspeed| 1.04 km/h, fields 19
+   stop: from tick 0, 300 ticks, max |Δangle| 0.32°, max |Δspeed| 0.11 km/h, fields 18
+   trail: from tick 301, 299 ticks, max |Δangle| 0.04°, max |Δspeed| 0.05 km/h, fields 18
+Hyrkart390cc: identical (rate): ['launch+lock']
+   creep: from tick 0, 480 ticks, max |Δangle| 0.00°, max |Δspeed| 0.00 km/h, fields 14
+   fullslalom: from tick 1, 599 ticks, max |Δangle| 21.68°, max |Δspeed| 2.73 km/h, fields 19
+   lockturn: from tick 0, 360 ticks, max |Δangle| 13.24°, max |Δspeed| 0.90 km/h, fields 18
+   nan+wild: from tick 60, 180 ticks, max |Δangle| 13.31°, max |Δspeed| 0.34 km/h, fields 18
+   random: from tick 0, 1483 ticks, max |Δangle| 6.15°, max |Δspeed| 1.43 km/h, fields 18
+   reverse: from tick 0, 480 ticks, max |Δangle| 22.63°, max |Δspeed| 0.83 km/h, fields 18
+   slalom: from tick 1, 899 ticks, max |Δangle| 5.60°, max |Δspeed| 1.36 km/h, fields 18
+   spin75: from tick 1, 359 ticks, max |Δangle| 4.18°, max |Δspeed| 1.02 km/h, fields 19
+   stop: from tick 0, 300 ticks, max |Δangle| 0.31°, max |Δspeed| 0.11 km/h, fields 18
+   trail: from tick 301, 299 ticks, max |Δangle| 0.04°, max |Δspeed| 0.06 km/h, fields 18
+Racingkart125cc: identical (rate): ['launch+lock']
+   creep: from tick 0, 480 ticks, max |Δangle| 59.46°, max |Δspeed| 2.05 km/h, fields 17
+   fullslalom: from tick 1, 599 ticks, max |Δangle| 1.66°, max |Δspeed| 1.83 km/h, fields 19
+   lockturn: from tick 0, 360 ticks, max |Δangle| 86.16°, max |Δspeed| 4.15 km/h, fields 19
+   nan+wild: from tick 60, 180 ticks, max |Δangle| 0.03°, max |Δspeed| 0.00 km/h, fields 18
+   random: from tick 0, 1483 ticks, max |Δangle| 15.60°, max |Δspeed| 1.78 km/h, fields 18
+   reverse: from tick 0, 480 ticks, max |Δangle| 2.00°, max |Δspeed| 0.29 km/h, fields 18
+   slalom: from tick 1, 899 ticks, max |Δangle| 5.24°, max |Δspeed| 1.10 km/h, fields 18
+   spin75: from tick 1, 359 ticks, max |Δangle| 0.67°, max |Δspeed| 0.57 km/h, fields 19
+   stop: from tick 0, 300 ticks, max |Δangle| 0.48°, max |Δspeed| 0.19 km/h, fields 18
+   trail: from tick 301, 299 ticks, max |Δangle| 11.55°, max |Δspeed| 0.92 km/h, fields 18

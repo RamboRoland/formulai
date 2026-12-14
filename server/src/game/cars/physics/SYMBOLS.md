@@ -26,8 +26,9 @@ File keys: Car = `Car.ts`. The others are `physics/<name>.ts`.
 | `vx` | speed along the nose | m/s | + = forward | Car, chassis, rearAxle, tyre |
 | `vy` | sideways speed | m/s | + = right | Car, chassis, tyre |
 | `vyFront` | the front axle's sideways speed (vy + a·r) | m/s | + = right | Car |
+| `wheelAcross` | a front wheel's place across the kart (± frontTrack / 2): its own speed along the nose is vx − r·wheelAcross | m | + = right | Car |
 | `dvx` | change in vx during this substep | m/s | + = speeding up | rearAxle |
-| `r` | yaw rate: how fast the kart turns | rad/s | + = turning right | Car, chassis (Body), rearAxle (spoolForce) |
+| `r` | yaw rate: how fast the kart turns | rad/s | + = turning right | Car (front wheel speeds), chassis (Body), rearAxle (spoolForce) |
 | `angle` (Body) | heading of the kart | rad (`Car.angle`: degrees, 0..360) | clockwise on screen | Car, chassis |
 | `a` | distance from the centre of gravity (CoG) to the front axle | m | – | Car, chassis, kartConstants, loads |
 | `b` | distance from the CoG to the rear axle | m | – | Car, chassis, kartConstants, loads |
@@ -44,7 +45,10 @@ File keys: Car = `Car.ts`. The others are `physics/<name>.ts`.
 | `alpha` (α) | slip angle: angle between where a tyre points and where it actually travels | rad | + = the axle moves right of where its tyres point | Car, tyre; Car fields slipFront / slipRear |
 | `tanAlpha`, `sinAlpha` | tan α, sin α (the rear tyre models use these instead of α) | – | as α | tyre |
 | `kappa` (κ) | slip ratio = (ω·wheelRadius − vx) / \|vx\|: how much faster or slower the wheel turns than the ground passes under it | – | − = braking, −1 = locked (≤ −0.5 counts as locked), + = wheelspin | Car (field slipRatio), rearAxle, tyre |
-| `omega` (ω) | the rear axle's spin (both wheels turn together: a spool) | rad/s | ≥ 0 (forward only) | rearAxle; Car field wheelSpin |
+| `omega` (ω) | the rear axle's spin (both wheels turn together: a spool) | rad/s | ≥ 0 (forward only) | rearAxle, brakes; Car field wheelSpin |
+| `engineSpin` | the engine's own spin at the crankshaft (= ω × gearRatio while the clutch is locked) | rad/s | ≥ 0 | clutch; Car fields engineSpin, clutchLocked |
+| `capacity` | what the centrifugal clutch can pass: 0 below engageRpm, ∝ ω² − ω_engage², the engine's torque at lockRpm | N·m | ≥ 0 | clutch |
+| `axleInertia` | what the axle's spin turns: the axle (0.2) + engineInertia × gearRatio² while the clutch is locked | kg·m² | – | rearAxle, clutch |
 | `Fx` | tyre force along the nose (drive or brake) | N | + = pushes forward, − = braking | Car, rearAxle, tyre |
 | `Fy` | tyre force sideways | N | + = right | tyre (FyM / FyS); in Car: `frontSide` / `rearSide` |
 | `Fz` | vertical load on one wheel (the weight pressing it down) | N | – | tyre, rearAxle (lockingBrake) |
@@ -93,6 +97,12 @@ sliding.
 | `F` | the combined tyre force (Fx = F cos φ, Fy = F sin φ) | N | – | tyre |
 | `sigma` (σ) | where s sits within the current piece of the curve | 0..1 | – | tyre |
 
+## Brakes (the rear disc brake: hydraulics, pad friction)
+
+| symbol | meaning | unit | sign | files |
+|---|---|---|---|---|
+| `omega` (ω) | the axle's spin = the disc's; ω × padRadius = the pads' rubbing speed | rad/s | ≥ 0 | brakes, Car |
+
 ## Spelled out in the code, symbols only in comments
 
 | symbol | meaning | unit | code name / files |
@@ -103,3 +113,4 @@ sliding.
 | η (eta) | drivetrain efficiency: share the chain passes on | – | `efficiency`, drivetrain |
 | rpm | engine revolutions per minute | 1/min | drivetrain |
 | u | share of the inner rear wheel's load moved across (= 1 − rearLift) | – | `innerLoadMoved`, Car, rearAxle |
+| μ (mu), pad | the brake pad's friction coefficient: the compound's μ at working temperature (`padFriction`) × Stribeck(rubbing speed) | – | `padFriction`, `stribeck`, brakes |

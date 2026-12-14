@@ -1,6 +1,6 @@
 // The racing line of a loop layout (plan .claude/tasks/racing-line-bot.md):
 // a closed minimum-curvature line inside the track's edges (outline + tyre
-// walls, Track.castRay) minus `clearanceMeters` (half the kart's width + a
+// walls + kerbs, Track.castDrivableRay; LINE_KERBS=0: no kerbs) minus `clearanceMeters` (half the kart's width + a
 // margin). Scripts only (the lap bot), not game code.
 //
 // Method: the line starts on the centreline route, every STEP_METERS. Each
@@ -13,6 +13,8 @@
 // minimum-curvature line: outside → apex → outside.
 import type { Track } from '../src/game/tracks/Track';
 
+import { hintExtra, lineHints } from './lineHints';
+
 export type Point = { x: number; y: number };
 
 const PX = 24;                 // px per metre (game/helper PIXELS_PER_METER)
@@ -24,6 +26,15 @@ const PASSES_PER_LEVEL = 1000;
 const MINIMAX_LEVELS_METERS = [4, 2, 1];  // point spacing of the second stage (ends at the output spacing: no corner cut between points)
 const MINIMAX_POWER = Number(process.env.MINIMAX_POWER ?? 10);
 const MINIMAX_SWEEPS = Number(process.env.MINIMAX_SWEEPS ?? 400);
+// The edges are the DRIVABLE surface's (asphalt + kerbs,
+// Track.castDrivableRay) — the line may put the inside wheels on the kerbs,
+// as drivers do (.claude/tasks/kerbs-physics.md: gripG 1.60 fitted on this
+// line against the videos; Robin 2026-12-14: laptimes use it). A track
+// without kerbs: the same as the asphalt. LINE_KERBS=0: the asphalt's only
+// (Track.castRay; a comparison override).
+const LINE_KERBS = process.env.LINE_KERBS !== '0';
+const edgeRay = (track: Track, x: number, y: number, deg: number, max: number): number =>
+    LINE_KERBS ? track.castDrivableRay(x, y, deg, max) : track.castRay(x, y, deg, max);
 
 // The centreline route of a loop as one closed polyline (px), duplicates out.
 function centreline(track: Track): Point[] {
@@ -89,7 +100,9 @@ function curvatureAt(line: Point[], i: number): number {
 // Is p at least `clear` px from both edges across `heading`?
 function inside(track: Track, p: Point, heading: number, clear: number): boolean {
     const deg = heading * 180 / Math.PI, rayMax = RAY_MAX_METERS * PX;
-    return track.castRay(p.x, p.y, deg + 90, rayMax) >= clear && track.castRay(p.x, p.y, deg - 90, rayMax) >= clear;
+    const hints = lineHints(track);
+    return edgeRay(track, p.x, p.y, deg + 90, rayMax) >= clear + hintExtra(hints, p, 'right', PX)
+        && edgeRay(track, p.x, p.y, deg - 90, rayMax) >= clear + hintExtra(hints, p, 'left', PX);
 }
 
 // The layout's own road around the centreline (2026-12-09): per centreline
@@ -107,8 +120,8 @@ function roadOf(track: Track, centre: Point[]): Road {
     for (let i = 0; i < n; i++) {
         const b = centre[(i - 2 + n) % n], e = centre[(i + 2) % n], h = Math.atan2(e.y - b.y, e.x - b.x), deg = h * 180 / Math.PI;
         normals.push({ x: -Math.sin(h), y: Math.cos(h) });
-        right.push(track.castRay(centre[i].x, centre[i].y, deg + 90, rayMax));
-        left.push(track.castRay(centre[i].x, centre[i].y, deg - 90, rayMax));
+        right.push(edgeRay(track, centre[i].x, centre[i].y, deg + 90, rayMax));
+        left.push(edgeRay(track, centre[i].x, centre[i].y, deg - 90, rayMax));
     }
     road = { normals, right, left };
     roads.set(centre, road);
@@ -179,7 +192,7 @@ export function radii(line: Point[], chord = 3): number[] {
 // normal (+ = right of travel, angle + 90); a point off the track goes back
 // towards the centreline point it came from.
 function pushInside(track: Track, line: Point[], centreEven: Point[], clear: number): void {
-    const n = line.length, rayMax = RAY_MAX_METERS * PX, m = centreEven.length, road = roadOf(track, centreEven);
+    const n = line.length, rayMax = RAY_MAX_METERS * PX, m = centreEven.length, road = roadOf(track, centreEven), hints = lineHints(track);
     // the centreline point each line point belongs to, matched IN ORDER (the
     // first one globally, then onwards from the previous match): in a hairpin
     // the other side's centreline is nearer than the window a guess needs
@@ -197,7 +210,7 @@ function pushInside(track: Track, line: Point[], centreEven: Point[], clear: num
         const heading = Math.atan2(e.y - b.y, e.x - b.x), deg = heading * 180 / Math.PI;
         const right = { x: -Math.sin(heading), y: Math.cos(heading) }; // + = right of travel (angle + 90)
         const p = line[i];
-        const toRight = track.castRay(p.x, p.y, deg + 90, rayMax), toLeft = track.castRay(p.x, p.y, deg - 90, rayMax);
+        const toRight = edgeRay(track, p.x, p.y, deg + 90, rayMax), toLeft = edgeRay(track, p.x, p.y, deg - 90, rayMax);
         if (toRight <= 0 && toLeft <= 0) {
             // off the track: back towards the centreline point it came from
             let best = 0, bd = Infinity;
@@ -206,8 +219,9 @@ function pushInside(track: Track, line: Point[], centreEven: Point[], clear: num
             continue;
         }
         let shift = 0;
-        if (toRight < clear) shift -= clear - toRight;   // too near the right edge → move left
-        if (toLeft < clear) shift += clear - toLeft;     // too near the left edge → move right
+        const clearRight = clear + hintExtra(hints, p, 'right', PX), clearLeft = clear + hintExtra(hints, p, 'left', PX); // + the layout's line hints
+        if (toRight < clearRight) shift -= clearRight - toRight;   // too near the right edge → move left
+        if (toLeft < clearLeft) shift += clearLeft - toLeft;       // too near the left edge → move right
         if (shift !== 0) line[i] = { x: p.x + right.x * shift, y: p.y + right.y * shift };
     }
 }

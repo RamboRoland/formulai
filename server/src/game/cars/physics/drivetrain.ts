@@ -1,4 +1,5 @@
 import { G } from "./constants";
+import type { ClutchValues } from "./clutch";
 
 // The drivetrain (Car.slide → the rear axle's spin, Car.longitudinal in
 // reverse; Gillespie, Fundamentals of Vehicle Dynamics ch. 2–3): the
@@ -28,6 +29,8 @@ export type DriveValues = (
     rollingResistance: number; // Crr, tyres on asphalt
     liftOffG: number;          // engine braking / regen off the gas, in g
     liftOffFromKmh: number;    // ... only above this speed (clutch locked); 0 = always
+    clutch?: ClutchValues;     // a centrifugal clutch (physics/clutch): the engine spins on its own; not set = always locked
+    engineInertia?: number;    // kg·m² at the crankshaft (crank, flywheel, clutch); turns with the axle × gearRatio (clutch locked) → gearRatio² × it on the axle. Not set = 0
 };
 
 // Torque (Nm) at an engine speed (rpm) on a curve: linear between the

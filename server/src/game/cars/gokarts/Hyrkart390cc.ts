@@ -1,5 +1,7 @@
 import type { Track } from "../../tracks/Track";
 import { Car, type DriveValues, type SlipValues } from "../Car";
+import type { BrakeValues } from "../physics/brakes";
+import { SODI_RENTAL_BRAKES } from "./sodiRentalBrakes";
 
 const WHEEL_RADIUS_METERS = 0.1455; // rear Ø291 mm (Sodi RT8 / RT10 technical drawing)
 
@@ -15,11 +17,12 @@ export class Hyrkart390cc extends Car {
     public name = 'Hyrkart390cc';
     public lengthM = 1.865; // Sodi RT8 / RT10: 1865 × 1350 mm
     public widthM = 1.35;
-    public brakeDeceleration = 35; // km/h (as Hyrkart270cc: rear brake only, estimate)
+    public brakes: BrakeValues = { ...SODI_RENTAL_BRAKES }; // rear disc brake, the rental values (estimates: sodiRentalBrakes.ts)
     public maxSpeed = 90; // km/h, the venue's figure
-    public gripG = 1.45; // as Hyrkart270cc (Torslanda-verified); Genk runs "slicks provided by the organisation" — check against Genk's laps
+    public gripG = 1.60; // as Hyrkart270cc (one grip for both; 2026-12-13 refit on Torslanda at 1 010 m with kerbs). Genk not yet re-checked: its track has no kerbs and its trace / length are unchecked (Robin); at 1.60 the bot did 70.02 s @0.98 there vs the fastest amateur laps 69.98–70.35 s
     public steeringLock = 90; // degrees per side (steering wheel)
     public override steeringRate = 360; // °/s on the wheel: 0 → full lock in 0.25 s
+    public override antiGasBrake = true; // Sodi RT10: "Anti gas brake system" (sodikart.com)
     public wheelLock = 32; // degrees per side, front wheels (estimate, as Hyrkart270cc)
     public wheelbaseMeters = 1.07; // estimate: Sodi's side drawing scales to ~1.04–1.07 (not published)
     public tyreWidthMeters: [number, number] = [0.114, 0.18]; // 10x4.50-5 / 11x7.10-5 (inferred from Sodi's Ø262 / Ø291 mm)
@@ -35,7 +38,7 @@ export class Hyrkart390cc extends Car {
         rearTrackMeters: 1.175, // as Hyrkart270cc (not published)
         axleStiffness: 10,
         frontTrackMeters: 1.05, // as Hyrkart270cc (not published)
-        jacking: 0.5,          // as Hyrkart270cc
+        jacking: 0.25,         // as Hyrkart270cc: from the front end's geometry + frame twist (kart-parts.md, inner-rear part: 0.19–0.34 with caster 14°, a racing frame 120 N·m/°, Mikler / fastest-lap tyre stiffness); was 0.5, tuned against the braking-spin tests with the old engine + gripG 1.45 — at gripG 1.55 that lifted the inner rear too hard: clean turn-ins spun (2026-12-11)
         liftSeconds: 0.15,
         cgHeightMeters: 0.25,  // as Hyrkart270cc (estimate)
         loadSensitivity: -0.1,  // as Hyrkart270cc (estimate)
@@ -58,8 +61,10 @@ export class Hyrkart390cc extends Car {
         wheelRadiusMeters: WHEEL_RADIUS_METERS,
         dragArea: 0.55,          // as Hyrkart270cc (upright driver, bumpers)
         rollingResistance: 0.02, // as Hyrkart270cc
-        liftOffG: 0,             // centrifugal clutch: freewheels off the gas (estimate)
+        liftOffG: 0,             // no extra: the engine's own drag comes through the clutch (clutch.frictionNm) while it is locked
         liftOffFromKmh: 0,
+        clutch: { engageRpm: 1800, lockRpm: 2200, idleRpm: 1400, frictionNm: 3.5 }, // as Hyrkart270cc (estimate: Sodi says "dry centrifugal clutch", no rpm; Honda's 2:1 clutch numbers); friction ~1.2 bar × 389 cc / 4π. Top end: Honda's curve + 8.7 kW — Genk's GPS reads 84 km/h at the end of the straight (the 270cc-shaped fall-off capped it at 81.5)
+        engineInertia: 0.03,     // kg·m² at the crankshaft: estimate, the GX390's bigger flywheel (270cc 0.02)
     };
 
     constructor(track: Track) {

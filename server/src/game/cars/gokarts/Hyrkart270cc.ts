@@ -1,5 +1,7 @@
 import type { Track } from "../../tracks/Track";
 import { Car, type DriveValues, type SlipValues } from "../Car";
+import type { BrakeValues } from "../physics/brakes";
+import { SODI_RENTAL_BRAKES } from "./sodiRentalBrakes";
 
 const WHEEL_RADIUS_METERS = 0.1455; // 11x7.10-5, Ø 291 mm
 
@@ -13,11 +15,12 @@ export class Hyrkart270cc extends Car {
     public name = 'Hyrkart270cc';
     public lengthM = 1.95;
     public widthM = 1.35;
-    public brakeDeceleration = 35; // km/h
+    public brakes: BrakeValues = { ...SODI_RENTAL_BRAKES }; // rear disc brake, the rental values (estimates: sodiRentalBrakes.ts)
     public maxSpeed = 80; // km/h
-    public gripG = 1.45; // g sideways, hard rental tyres → ~1.36–1.4 g steady (2026-12-09, .claude/tasks/racing-line-bot.md): set from real lap times (Robin + a 2022 video: 59 s, splits match; venue best 58.0 s, gokart.se) — the line bot laps Torslanda GP in 59.8 s (lap-time line + kerbs ≈ 58.9). Clean in the braking suite with the data front tyre (tyre.frontKartTyre: an overdriven kart pushes); with the old front (96 % grip at 13° slip) 1.45 spun, 1.3 was the limit. Published range for rental tyres 1.0–1.5
+    public gripG = 1.60; // g sideways, rental tyres — refitted 2026-12-13 (Robin; kerbs-physics.md, crash-by-wheels.md) on Torslanda re-traced to the venue's 1 010 m, kerbs drivable + their frame twist, per-wheel rear grip, crash by the tyres: bot 58.63 s on the kerb line (margin 0.6, pace 0.97) vs the official 58.59, apexes within ~0.6 s of the video (1.55: 59.05, 1.65: 58.20). One grip for the 270cc + 390cc; Genk re-checked once Robin updates it (no kerbs yet). Was 1.55 (2026-12-11, old trace, no kerbs). Published range for rental tyres 1.0–1.5
     public steeringLock = 90; // degrees per side (steering wheel)
     public override steeringRate = 360; // °/s on the wheel: 0 → full lock in 0.25 s
+    public override antiGasBrake = true; // Sodi SR5: "Anti gas brake system" (sodikart.com)
     public wheelLock = 32; // degrees per side, front wheels (estimate: inner 35–40, outer 25–30)
     public wheelbaseMeters = 1.07; // estimate 1.04–1.10
     public tyreWidthMeters: [number, number] = [0.114, 0.18]; // 10x4.50-5 / 11x7.10-5: 4.50" / 7.10" section width
@@ -33,7 +36,7 @@ export class Hyrkart270cc extends Car {
         rearTrackMeters: 1.175, // estimate 1.15–1.20
         axleStiffness: 10,
         frontTrackMeters: 1.05, // estimate (Ackermann, roll)
-        jacking: 0.5,          // estimated, tuned against the braking-spin tests
+        jacking: 0.25,         // from the front end's geometry + frame twist (kart-parts.md, inner-rear part: 0.19–0.34 with caster 14°, a racing frame 120 N·m/°, Mikler / fastest-lap tyre stiffness); was 0.5, tuned against the braking-spin tests with the old engine + gripG 1.45 — at gripG 1.55 that lifted the inner rear too hard: clean turn-ins spun (2026-12-11)
         liftSeconds: 0.15,
         cgHeightMeters: 0.25,  // estimate: 150 kg kart + driver (0.32 m for 80 + 50 kg, Mihalić 2023)
         loadSensitivity: -0.1,  // estimate (no kart data; Milliken -0.12, FSAE -0.15; hard compound: less)
@@ -44,18 +47,22 @@ export class Hyrkart270cc extends Car {
     // ≈ 5500 rpm; was an estimate of 4500 rpm until 2026-12-09; 80 km/h is
     // the venue's top speed, Robin has driven it). Torque curve: Honda's GX270 net
     // torque chart (engines.honda.com, curves/gx270.gif), 2000–3600 rpm;
-    // above it the 6.3 kW limit (.claude/tasks/torque-curve.md; no source
-    // for a de-governed GX270 above 3600 rpm — held flat, an estimate).
+    // above it fitted to the engine sound of Robin's Torslanda video (kart-parts.md,
+    // engine step 4: ~4850 rpm flat at the end of the start straight; no
+    // dyno source); the 6.3 kW limit stays above it. Engine + centrifugal
+    // clutch: physics/clutch.
     public drive: DriveValues = {
-        torqueCurve: [[2000, 18.6], [2500, 19.1], [3000, 18.5], [3500, 17.2], [3600, 16.8]],
+        torqueCurve: [[2000, 18.6], [2500, 19.1], [3000, 18.5], [3500, 17.2], [3600, 16.8], [4200, 15], [4800, 9], [5510, 9.5]], // above 3600: fitted to the engine sound of Robin's Torslanda video (~4850 rpm flat at the end of the start straight; 80 km/h still reached on a long straight) — kart-parts.md engine step 4, no dyno source
         powerW: 6_300,
         gearRatio: 2 * 51 / 27,  // Sodi SR5 GX270: Honda's 2:1 reduction (wet centrifugal clutch) + 27/51 belt (sodikart.com second-hand SR5 OC1975) → 80 km/h at ~5500 rpm (de-governed: a governed GX270, 3850 rpm, would top out at ~55 km/h)
         efficiency: 0.92,        // estimate: chain 95–97 % × clutch + bearings
         wheelRadiusMeters: WHEEL_RADIUS_METERS,
         dragArea: 0.55,          // estimate: upright driver, bumpers (racing kart 0.45, CFD)
         rollingResistance: 0.02, // estimate, hard rental tyres
-        liftOffG: 0,             // centrifugal clutch: freewheels off the gas (estimate)
+        liftOffG: 0,             // no extra: the engine's own drag comes through the clutch (clutch.frictionNm) while it is locked
         liftOffFromKmh: 0,
+        clutch: { engageRpm: 1800, lockRpm: 2200, idleRpm: 1400, frictionNm: 2.5 }, // Honda's 2:1 reduction with a centrifugal clutch (GX Series brochure 2022: engages 1800, locks 2200; idle 1400 ± 150, Honda manual) → ≈ 26 / 32 km/h; friction: estimate (~1.2 bar friction mean pressure × 270 cc / 4π)
+        engineInertia: 0.02,     // kg·m² at the crankshaft: flywheel ~3.5 kg at ~9 cm (0.014; ARC's lighter billet GX240/270 flywheel is 2.2 kg) + crank, piston (~0.003) + clutch (~0.003) — estimate, no Honda figure (kart-parts.md, engine step 1)
     };
 
     constructor(track: Track) {
