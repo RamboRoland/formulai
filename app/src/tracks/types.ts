@@ -106,6 +106,7 @@ export type Kerb = {
     id?: string;               // stable id (other kerbs attach to it by this); unique per track
     nodes: OutlineNode[];      // ≥ 3; closed (the last connects back to the first)
     flat?: boolean;            // true = no rise (painted at track level); omitted = raised
+    inheritHeight?: boolean;   // true = level at the top of the raised kerb(s) it is attached to (kerbProfiles)
     band?: KerbBand;           // a kerb ALONG the edge (its points are rebuilt from this + the edge); omitted = free (hand-placed points)
     stripes?: 'along';         // the paint: 'along' = red / white bands parallel to the edge (wide run-off kerbs); omitted = blocks across the edge (apex kerbs)
     heightM?: number;          // its top above the asphalt (m)

@@ -290,6 +290,7 @@ function writeKerb(k: Kerb): Kerb {
         return node;
     });
     if (k.flat) out.flat = true;
+    if (k.inheritHeight) out.inheritHeight = true;
     if (k.band) out.band = { start: vec(k.band.start), end: vec(k.band.end), widthM: Math.round(k.band.widthM * 1000) / 1000, taperM: Math.round(k.band.taperM * 1000) / 1000, side: k.band.side };
     if (k.stripes === 'along') out.stripes = 'along';
     for (const key of KERB_NUMBERS) if (k[key] !== undefined) out[key] = Math.round(k[key]! * 1000) / 1000;
@@ -316,6 +317,10 @@ function readKerb(k: Partial<Kerb> | null, label: string): Kerb {
     if (k.flat !== undefined) {
         if (typeof k.flat !== 'boolean') throw new Error(`${label}: "flat" must be true or false.`);
         if (k.flat) kerb.flat = true;
+    }
+    if (k.inheritHeight !== undefined) {
+        if (typeof k.inheritHeight !== 'boolean') throw new Error(`${label}: "inheritHeight" must be true or false.`);
+        if (k.inheritHeight) kerb.inheritHeight = true;
     }
     if (k.band !== undefined) {
         const b = k.band as Partial<KerbBand> | null;

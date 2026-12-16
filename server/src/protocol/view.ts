@@ -8,7 +8,7 @@ export type OutlineNode = { pos: Point; in?: Point; out?: Point; asymmetric?: bo
 // content hash (the App keeps it in memory for one page load).
 // A raised kerb's cross-section (metres / degrees): from the asphalt it rises
 // at firstAngleDeg for firstWidthM, then at secondAngleDeg, up to heightM.
-export type KerbProfileView = { heightM: number; firstAngleDeg: number; firstWidthM: number; secondAngleDeg: number };
+export type KerbProfileView = { heightM: number; firstAngleDeg: number; firstWidthM: number; secondAngleDeg: number; level?: boolean };   // level = heightM all over (a kerb that inherits its height)
 
 export type RenderTrack = {
     key: string;

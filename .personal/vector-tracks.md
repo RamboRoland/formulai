@@ -285,6 +285,13 @@ draws the real ones in the live editor first, the physics comes later).
   are ignored. Kerbs without links: bit-identical to before. Overlapping
   kerbs are drivable kerb (2026-12-16: the kerb surface is "inside ANY
   kerb", `TrackGeometry` fill 'anyRing'; it was one even-odd = a hole).
+  **Inherit height** (Robin 2026-12-16, a checkbox in the inspector once a
+  point is attached; `inheritHeight: true`): the kerb is LEVEL at the top
+  (`heightM`) of the raised kerb(s) it is attached to — the highest — so a
+  wide kerb behind an apex kerb continues at its top, no step
+  (`kerbProfiles` in `vector/kerbProfile.ts`; the profile gets `level`, sent
+  to the App as `RenderTrack.kerbs[].profile.level` → the 3D kerb and the
+  ride follow). Attached to none / only flat kerbs → its own profile.
 - **Kerb along edge** (Robin: "the outer side isn't parallel"; settings
   per kerb): two clicks ON the edge (start, end); the track side follows
   the edge, the outer side runs parallel at `widthM` (default 1 m) on

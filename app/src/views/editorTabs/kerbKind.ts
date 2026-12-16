@@ -123,10 +123,15 @@ export const kerbKind: AreaKind<Kerb> = {
         }
         // Flat (painted at track level) or raised (the profile below).
         el.appendChild(checkbox('Flat (no rise)', !!k.flat, on => { if (on) k.flat = true; else delete k.flat; changed(); }));
+        // Attached to a raised kerb: level at its top (kerbProfiles).
+        if (k.nodes.some(n => n.on)) {
+            el.appendChild(checkbox('Inherit height (level at the top of the kerb it is attached to)', !!k.inheritHeight,
+                on => { if (on) k.inheritHeight = true; else delete k.inheritHeight; changed(); }));
+        }
         // Stripes across the edge (apex kerbs) or along it (wide run-off kerbs).
         el.appendChild(select('Stripes', [['across', 'Across the edge'], ['along', 'Along the edge']], k.stripes ?? 'across',
             v => { if (v === 'along') k.stripes = 'along'; else delete k.stripes; changed(); }));
-        if (k.flat) return;
+        if (k.flat || (k.inheritHeight && k.nodes.some(n => n.on))) return;   // no rise / the height comes from its kerb
         const sub = document.createElement('div');
         sub.textContent = 'Profile (from the kerb inner edge, over the edge line):';
         Object.assign(sub.style, { opacity: '0.7', marginTop: '4px' });

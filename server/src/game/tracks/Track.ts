@@ -13,7 +13,7 @@ import { drawTyreWalls, tyreCenters } from './vector/tyreWalls';
 import type { Bounds, TrackGeometry } from './vector/geometry';
 import { DrivableSurface } from './vector/drivable';
 import { KerbGround } from './vector/kerbGround';
-import { kerbProfile } from './vector/kerbProfile';
+import { kerbProfiles } from './vector/kerbProfile';
 import { fromMetersToPixels } from '../helper';
 
 // A painted line for the 3D view (Track.paintStrips).
@@ -443,7 +443,8 @@ export class Track {
     // the same surface the App draws and rides (engine/kerbGround.ts).
     public kerbHeightAt(x: number, y: number): number {
         if (this.kerbs.length === 0 || !this.geometry) return 0;
-        this.kerbGround ??= new KerbGround(this.geometry.rings, this.kerbRings().map((ring, i) => ({ ring, profile: kerbProfile(this.kerbs[i]) })));
+        const profiles = kerbProfiles(this.kerbs);
+        this.kerbGround ??= new KerbGround(this.geometry.rings, this.kerbRings().map((ring, i) => ({ ring, profile: profiles[i] })));
         return this.kerbGround.heightAt(x, y) / fromMetersToPixels(1);
     }
 
