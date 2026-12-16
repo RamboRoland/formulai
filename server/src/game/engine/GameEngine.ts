@@ -7,7 +7,7 @@ import type { Track } from '../tracks/Track';
 import type { ControlsState } from '../types';
 import type { CarRenderState, CarStatsSnapshot } from './RenderSnapshot';
 import { fromKmhToPixels, fromMetersToPixels, fromPixelsToMeters } from '../helper';
-import { RAY_ANGLE_OFFSETS, RAY_ORIGINS } from './rays';
+import { RAY_ANGLE_OFFSETS, RAY_START_INDEX, RAY_START_POINTS } from './rays';
 import { carPoint } from './carBody';
 import { pointAtArc, type RouteLeg } from '../tracks/vector/route';
 
@@ -281,11 +281,15 @@ export class GameEngine extends BaseEngine<GameEngineEvents> {
         // Rays: distance from the car's body (a corner or an edge middle,
         // RAY_ORIGINS) to the edge of the drivable surface (outline + kerbs,
         // Robin 2026-12-13: kerbs drivable) or a tyre wall.
+        // Rays from one point share what it is on (drivableRayStart).
         const track = player.progress.stage().track;
-        player.car.rays = RAY_ANGLE_OFFSETS.map((offset, i) => {
-            const [fx, fy] = RAY_ORIGINS[i];
+        const starts = RAY_START_POINTS.map(([fx, fy]) => {
             const origin = carPoint(player.car, fx, fy);
-            const d = track.castDrivableRay(origin.x, origin.y, player.car.angle + offset, RAY_LENGTH);
+            return { x: origin.x, y: origin.y, on: track.drivableRayStart(origin.x, origin.y) };
+        });
+        player.car.rays = RAY_ANGLE_OFFSETS.map((offset, i) => {
+            const origin = starts[RAY_START_INDEX[i]];
+            const d = track.castDrivableRayFrom(origin.x, origin.y, origin.on, player.car.angle + offset, RAY_LENGTH);
             return Math.round(d * 100) / 100;
         });
 

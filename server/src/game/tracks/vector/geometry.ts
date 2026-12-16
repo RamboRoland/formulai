@@ -11,6 +11,10 @@ const CELL = 64;
 // Row band height for isOnTrack's crossing test (~4 px): thin, so a band
 // holds little more than the edges that cross a given y.
 const BAND = fromMetersToPixels(0.17);
+// How far (px) a crossing computed in insideRings can fall outside its
+// edge's x range by rounding: a few ulps of the coordinates (~1e-11 px at
+// track sizes) — this is far above that, far below anything measurable.
+const X_ROUNDING_PX = 1e-6;
 
 // Runtime queries against a track's outline (as closed polyline rings, e.g.
 // the stored bezier outline flattened at load): on-track test, ray
@@ -31,11 +35,32 @@ export class TrackGeometry {
     private originY = 0;
     private cols = 0;
     private rows = 0;
-    // Edge indices per grid cell (row-major), and per BAND-high row band
-    // from originY (for the horizontal crossing test in isOnTrack).
+    // Edge indices per grid cell (row-major).
     private cells: number[][] = [];
-    private bandEdges: number[][] = [];
-    // Visit stamps so an edge spanning several cells is tested once per query.
+    // edgeHit's copy of `cells`, packed: cell c's edges are entries
+    // cellStart[c] .. cellStart[c + 1] - 1, each with its ax, ay and
+    // bx - ax, by - ay. An edge in several cells is in each (a ray may test
+    // it twice: the same t, so the same nearest hit).
+    private cellStart: Int32Array = new Int32Array(1);
+    private cellAx: Float64Array = new Float64Array(0);
+    private cellAy: Float64Array = new Float64Array(0);
+    private cellEx: Float64Array = new Float64Array(0);
+    private cellEy: Float64Array = new Float64Array(0);
+    // insideRings' BAND-high row bands from originY, packed: band k's
+    // edges are entries bandStart[k] .. bandStart[k + 1] - 1, sorted by
+    // their right end (bandHiX) descending. Per entry: the edge's ay, by, ax, bx - ax,
+    // by - ay (the same doubles insideRings computed from the edge), and its
+    // x range grown by X_ROUNDING_PX (bandLoX, bandHiX).
+    private bandStart: Int32Array = new Int32Array(1);
+    private bandAy: Float64Array = new Float64Array(0);
+    private bandBy: Float64Array = new Float64Array(0);
+    private bandAx: Float64Array = new Float64Array(0);
+    private bandDx: Float64Array = new Float64Array(0);
+    private bandDy: Float64Array = new Float64Array(0);
+    private bandLoX: Float64Array = new Float64Array(0);
+    private bandHiX: Float64Array = new Float64Array(0);
+    // Visit stamps so an edge spanning several cells is tested once per
+    // segment query.
     private seen: Uint32Array;
     private stamp = 0;
 
@@ -71,31 +96,60 @@ export class TrackGeometry {
     // True if (x, y) is on the track surface (inside an odd number of rings)
     // and not inside a tyre wall.
     public isOnTrack(x: number, y: number): boolean {
+        return this.insideRings(x, y) && !this.walls.contains(x, y);
+    }
+
+    // True if (x, y) is inside an odd number of rings (the tyre walls not
+    // checked — DrivableSurface checks the shared walls once).
+    public insideRings(x: number, y: number): boolean {
         const band = Math.floor((y - this.originY) / BAND);
-        if (band < 0 || band >= this.bandEdges.length) return false;
+        if (band < 0 || band >= this.bandStart.length - 1) return false;
+        // Even-odd: flip for every edge that crosses the row y to the right
+        // of x. Which edges are looked at doesn't change the result, only
+        // each edge's own test: an edge whose x range ends left of x can't
+        // cross right of it (the rest of the band ends further left still);
+        // one that starts right of x does exactly when it spans y.
         let inside = false;
-        for (const e of this.bandEdges[band]) {
-            const ay = this.ay[e], by = this.by[e];
+        const end = this.bandStart[band + 1];
+        for (let k = this.bandStart[band]; k < end; k++) {
+            if (this.bandHiX[k] <= x) break;
+            const ay = this.bandAy[k], by = this.bandBy[k];
             if ((ay > y) === (by > y)) continue;
-            const ix = this.ax[e] + ((y - ay) / (by - ay)) * (this.bx[e] - this.ax[e]);
+            if (this.bandLoX[k] > x) { inside = !inside; continue; }
+            const ix = this.bandAx[k] + ((y - ay) / this.bandDy[k]) * this.bandDx[k];
             if (ix > x) inside = !inside;
         }
-        return inside && !this.walls.contains(x, y);
+        return inside;
     }
 
     // Distance from (x, y) along `angleDeg` to the first outline edge or tyre
     // wall, capped at `maxLength`. 0 if the start point is already off the
     // track (same as the old pixel ray starting on a wall).
     public castRay(x: number, y: number, angleDeg: number, maxLength: number): number {
-        if (!this.isOnTrack(x, y)) return 0;
+        return this.castRayFrom(x, y, this.rayStart(x, y), angleDeg, maxLength);
+    }
+
+    // Where a ray from (x, y) starts: 1 on the track, 0 off it. Rays from
+    // one point share it (castRayFrom).
+    public rayStart(x: number, y: number): number {
+        return this.isOnTrack(x, y) ? 1 : 0;
+    }
+
+    // castRay with the start point's rayStart already known.
+    public castRayFrom(x: number, y: number, start: number, angleDeg: number, maxLength: number): number {
+        if (start === 0) return 0;
         const rad = (angleDeg * Math.PI) / 180;
         const dx = Math.cos(rad);
         const dy = Math.sin(rad);
-        let best = Math.min(maxLength, this.walls.rayHit(x, y, dx, dy));
+        return this.edgeHit(x, y, dx, dy, this.walls.rayHit(x, y, dx, dy, maxLength), maxLength);
+    }
 
+    // The ray's distance to the first outline edge, or `best` if that is
+    // nearer (castRay: the tyre wall hit, capped at maxLength). No on-track
+    // check (DrivableSurface does it once for both of its geometries).
+    public edgeHit(x: number, y: number, dx: number, dy: number, best: number, maxLength: number): number {
         // Walk the grid cells the ray passes through (Amanatides & Woo) and
         // stop once the best hit lies within the cells walked so far.
-        const stamp = this.nextStamp();
         let cx = Math.floor((x - this.originX) / CELL);
         let cy = Math.floor((y - this.originY) / CELL);
         const stepX = dx > 0 ? 1 : -1;
@@ -108,11 +162,9 @@ export class TrackGeometry {
         let tMaxY = dy !== 0 ? (nextY - y) / dy : Infinity;
 
         while (cx >= 0 && cx < this.cols && cy >= 0 && cy < this.rows) {
-            for (const e of this.cells[cy * this.cols + cx]) {
-                if (this.seen[e] === stamp) continue;
-                this.seen[e] = stamp;
-                const t = rayHit(x, y, dx, dy, this.ax[e], this.ay[e], this.bx[e], this.by[e]);
-                if (t >= 0 && t < best) best = t;
+            const cell = cy * this.cols + cx, end = this.cellStart[cell + 1];
+            for (let k = this.cellStart[cell]; k < end; k++) {
+                best = nearerRayHit(x, y, dx, dy, this.cellAx[k], this.cellAy[k], this.cellEx[k], this.cellEy[k], best);
             }
             const tExit = Math.min(tMaxX, tMaxY);
             if (best <= tExit || tExit >= maxLength) break;
@@ -173,7 +225,7 @@ export class TrackGeometry {
         this.cols = Math.ceil((b.maxX - this.originX) / CELL) + 1;
         this.rows = Math.ceil((b.maxY - this.originY) / CELL) + 1;
         this.cells = Array.from({ length: this.cols * this.rows }, () => []);
-        this.bandEdges = Array.from({ length: Math.ceil((b.maxY - this.originY) / BAND) + 1 }, () => []);
+        const bands: number[][] = Array.from({ length: Math.ceil((b.maxY - this.originY) / BAND) + 1 }, () => []);
 
         for (let e = 0; e < this.ax.length; e++) {
             const c0 = Math.floor((Math.min(this.ax[e], this.bx[e]) - this.originX) / CELL);
@@ -185,8 +237,59 @@ export class TrackGeometry {
             }
             const b0 = Math.floor((Math.min(this.ay[e], this.by[e]) - this.originY) / BAND);
             const b1 = Math.floor((Math.max(this.ay[e], this.by[e]) - this.originY) / BAND);
-            for (let k = b0; k <= b1; k++) this.bandEdges[k].push(e);
+            for (let k = b0; k <= b1; k++) bands[k].push(e);
         }
+        this.buildCellCopy();
+        this.buildBands(bands);
+    }
+
+    private buildCellCopy(): void {
+        const total = this.cells.reduce((sum, cell) => sum + cell.length, 0);
+        this.cellStart = new Int32Array(this.cells.length + 1);
+        this.cellAx = new Float64Array(total);
+        this.cellAy = new Float64Array(total);
+        this.cellEx = new Float64Array(total);
+        this.cellEy = new Float64Array(total);
+        let k = 0;
+        for (let c = 0; c < this.cells.length; c++) {
+            this.cellStart[c] = k;
+            for (const e of this.cells[c]) {
+                this.cellAx[k] = this.ax[e];
+                this.cellAy[k] = this.ay[e];
+                this.cellEx[k] = this.bx[e] - this.ax[e];
+                this.cellEy[k] = this.by[e] - this.ay[e];
+                k++;
+            }
+        }
+        this.cellStart[this.cells.length] = k;
+    }
+
+    private buildBands(bands: number[][]): void {
+        const total = bands.reduce((sum, band) => sum + band.length, 0);
+        this.bandStart = new Int32Array(bands.length + 1);
+        this.bandAy = new Float64Array(total);
+        this.bandBy = new Float64Array(total);
+        this.bandAx = new Float64Array(total);
+        this.bandDx = new Float64Array(total);
+        this.bandDy = new Float64Array(total);
+        this.bandLoX = new Float64Array(total);
+        this.bandHiX = new Float64Array(total);
+        const right = (e: number) => Math.max(this.ax[e], this.bx[e]);
+        let k = 0;
+        for (let i = 0; i < bands.length; i++) {
+            this.bandStart[i] = k;
+            for (const e of [...bands[i]].sort((a, c) => right(c) - right(a))) {
+                this.bandAy[k] = this.ay[e];
+                this.bandBy[k] = this.by[e];
+                this.bandAx[k] = this.ax[e];
+                this.bandDx[k] = this.bx[e] - this.ax[e];
+                this.bandDy[k] = this.by[e] - this.ay[e];
+                this.bandLoX[k] = Math.min(this.ax[e], this.bx[e]) - X_ROUNDING_PX;
+                this.bandHiX[k] = right(e) + X_ROUNDING_PX;
+                k++;
+            }
+        }
+        this.bandStart[bands.length] = k;
     }
 
     private nextStamp(): number {
@@ -199,17 +302,18 @@ export class TrackGeometry {
     }
 }
 
-// Ray (ox, oy) + t·(dx, dy), t ≥ 0, against segment a→b. Returns t, or -1.
-function rayHit(ox: number, oy: number, dx: number, dy: number,
-                ax: number, ay: number, bx: number, by: number): number {
-    const ex = bx - ax, ey = by - ay;
+// Ray (ox, oy) + t·(dx, dy), t ≥ 0, against the segment from (ax, ay) by
+// (ex, ey): its t if it hits nearer than `best`, else `best`. Where the hit
+// can't be nearer, the test along the segment (u) isn't needed.
+function nearerRayHit(ox: number, oy: number, dx: number, dy: number,
+                      ax: number, ay: number, ex: number, ey: number, best: number): number {
     const denom = dx * ey - dy * ex;
-    if (Math.abs(denom) < 1e-12) return -1;
+    if (Math.abs(denom) < 1e-12) return best;
     const wx = ax - ox, wy = ay - oy;
     const t = (wx * ey - wy * ex) / denom;
+    if (!(t >= 0 && t < best)) return best;
     const u = (wx * dy - wy * dx) / denom;
-    if (t < 0 || u < 0 || u > 1) return -1;
-    return t;
+    return u < 0 || u > 1 ? best : t;
 }
 
 function segmentsCross(x1: number, y1: number, x2: number, y2: number,

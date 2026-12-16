@@ -45,3 +45,10 @@ export const RAY_ORIGINS = [
 ] as const;
 
 export const RAY_COUNT = RAY_ANGLE_OFFSETS.length;
+
+// The distinct points in RAY_ORIGINS, and which of them each ray starts at
+// (rays from one point share its on-surface check, Track.drivableRayStart).
+export const RAY_START_POINTS: readonly (readonly [number, number])[] =
+    RAY_ORIGINS.filter(([fx, fy], i) => RAY_ORIGINS.findIndex(([gx, gy]) => gx === fx && gy === fy) === i);
+export const RAY_START_INDEX: readonly number[] =
+    RAY_ORIGINS.map(([fx, fy]) => RAY_START_POINTS.findIndex(([gx, gy]) => gx === fx && gy === fy));

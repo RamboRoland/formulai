@@ -12,11 +12,17 @@ export type CarPose = { x: number; y: number; widthPx: number; lengthPx: number;
 // (1, 1) = front-right corner, (0, -1) = left edge middle, (0, 0) = centre.
 export function carPoint(car: CarPose, fx: number, fy: number): { x: number; y: number } {
     const rad = (car.angle * Math.PI) / 180;
+    return carPointAt(car, fx, fy, Math.cos(rad), Math.sin(rad));
+}
+
+// carPoint with the cos / sin of the car's angle given (several points of
+// one pose: one cos / sin for all, Car.kerbDiagonalAt).
+export function carPointAt(car: CarPose, fx: number, fy: number, cos: number, sin: number): { x: number; y: number } {
     const lx = fx * car.lengthPx / 2;
     const ly = fy * car.widthPx / 2;
     return {
-        x: car.x + car.widthPx / 2 + lx * Math.cos(rad) - ly * Math.sin(rad),
-        y: car.y + car.lengthPx / 2 + lx * Math.sin(rad) + ly * Math.cos(rad),
+        x: car.x + car.widthPx / 2 + lx * cos - ly * sin,
+        y: car.y + car.lengthPx / 2 + lx * sin + ly * cos,
     };
 }
 
