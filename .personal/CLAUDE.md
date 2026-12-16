@@ -662,7 +662,9 @@ the last one out pauses it.
   every kerb's shape, raised and flat (`vector/drivable.ts`
   drivableGeometry: since 2026-12-16 ONE TrackGeometry = the outline ∪
   every kerb (Clipper union at 1e-6 px, each kerb simple by its own
-  even-odd, overlapping kerbs stay kerb), sharing the layout's tyre walls;
+  even-odd, overlapping kerbs stay kerb; a point of one shape on another's edge — an attached
+  kerb node — is added to that edge first, else the rounding left a
+  needle hole there that crashed wheels crossing the seam, 2026-12-16), sharing the layout's tyre walls;
   the union, the kerb rings and the kerb height grid are built once per
   track FILE and shared by every lobby's Track (load 1–4 ms after the
   first); vs the old two surfaces: 0 of 236 k near-edge points differ,
