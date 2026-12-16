@@ -283,8 +283,9 @@ draws the real ones in the live editor first, the physics comes later).
   attached to the same kerb = that kerb's polygon between them (the same
   points → no gap). Links that would loop, to a missing kerb or to itself
   are ignored. Kerbs without links: bit-identical to before. Overlapping
-  kerbs are drivable kerb (2026-12-16: the kerb surface is "inside ANY
-  kerb", `TrackGeometry` fill 'anyRing'; it was one even-odd = a hole).
+  kerbs are drivable kerb (2026-12-16; they were one even-odd = a hole):
+  the drivable surface is ONE polygon, the outline ∪ the kerbs
+  (`vector/drivable.ts` drivableGeometry, Clipper).
   **Inherit height** (Robin 2026-12-16, a checkbox in the inspector once a
   point is attached; `inheritHeight: true`): the kerb is LEVEL at the top
   (`heightM`) of the raised kerb(s) it is attached to — the highest — so a
