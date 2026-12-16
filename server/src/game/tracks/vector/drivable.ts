@@ -13,8 +13,9 @@ const ON_KERB = 2;
 // The surface a kart may drive on (.claude/tasks/kerbs-drivable.md): the
 // asphalt (the outline's geometry, with the layout's tyre walls) plus every
 // kerb's shape, raised and flat (Robin 2026-12-13); the grass beyond a kerb
-// is still off. Two geometries, each its own even-odd (a kerb overlapping
-// the asphalt by the edge line is fine); the outline's is untouched, so a
+// is still off. Two geometries: the asphalt even-odd, the kerbs 'anyRing'
+// (inside any kerb; a kerb overlapping the asphalt by the edge line, or
+// another kerb, is fine); the outline's is untouched, so a
 // track without kerbs behaves exactly as before (Track uses the outline
 // geometry itself then). The kerbs' geometry shares the tyre walls.
 export class DrivableSurface {
@@ -86,6 +87,8 @@ export class DrivableSurface {
     }
 
     public static build(asphalt: TrackGeometry, kerbRings: Xy[][]): DrivableSurface {
-        return new DrivableSurface(asphalt, new TrackGeometry(kerbRings, asphalt.walls));
+        // Each kerb its own area: where two overlap it is still kerb (one
+        // even-odd over all kerbs made the overlap a hole = grass, 2026-12-16).
+        return new DrivableSurface(asphalt, new TrackGeometry(kerbRings, asphalt.walls, 'anyRing'));
     }
 }
