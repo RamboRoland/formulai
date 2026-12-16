@@ -22,6 +22,7 @@ export type KartConstants = {
     staticFront: number;         // front axle load standing (N)
     staticRear: number;          // rear axle load standing (N)
     frontTyreForce: (alpha: number, peakForce: number) => number; // tyre.frontKartTyre (slip.frontTyreData) at the kart's grip + static front wheel load, else tyre.magicFormula
+    frontTyreForceTan: ((tanAlpha: number, peakForce: number) => number) | null; // the same from tan α (frontKartTyre only; null = magicFormula)
     frontPeakSlipDeg: number;    // its peak's slip angle (°; the keyboard aid's fallback, the lap bot)
     rollingForce: number;        // Crr·m·g (N)
     sinWheelLock: number;        // sin of the full-lock wheel angle (loads.innerRearLift)
@@ -50,11 +51,12 @@ const compute = (car: Car): KartConstants => {
     const b = L * slip.rearShare, a = L - b;
     const clampForce = fullClampForce(car.brakes);
     const { front: staticFront, rear: staticRear } = staticLoads(m, a, b, L);
-    const front = slip.frontTyreData ? frontKartTyre(car.gripG, staticFront / 2)
+    const front: { force: (alpha: number, peakForce: number) => number; forceTan?: (tanAlpha: number, peakForce: number) => number; peakSlipDeg: number } = slip.frontTyreData ? frontKartTyre(car.gripG, staticFront / 2)
         : { force: magicFormula(slip.peakSlipDeg, slip.slideGrip), peakSlipDeg: slip.peakSlipDeg };
     return {
         a, b, staticFront, staticRear,
         frontTyreForce: front.force,
+        frontTyreForceTan: front.forceTan ?? null,
         frontPeakSlipDeg: front.peakSlipDeg,
         rollingForce: rollingForce(drive.rollingResistance, m),
         sinWheelLock: Math.sin(car.wheelLock * Math.PI / 180),

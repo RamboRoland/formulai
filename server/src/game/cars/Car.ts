@@ -8,7 +8,7 @@ import { clutchStep, startEngine } from "./physics/clutch";
 import { axleDrive, drivePush, fullPull, governed, liftOffForce, type DriveValues } from "./physics/drivetrain";
 import { airDrag } from "./physics/resistance";
 import { brakeTorque, type BrakeValues } from "./physics/brakes";
-import { axleSlip, newTmeasyLoad, peakGrip, slipSpeed, tmeasyForce, tmeasyLoad, wheelSlip } from "./physics/tyre";
+import { axleSlip, newTmeasyLoad, peakGrip, slipSpeed, tmeasyForce, tmeasyLoad, wheelSlip, wheelSlipTan } from "./physics/tyre";
 import { isLocked, outerBrakeMoment, rearAxleMoment, reverseBrake, slipRatio, spinStep, spoolForce } from "./physics/rearAxle";
 import { axleLoads, innerRearLift, jackingTransfer, lag, TRANSFER_SECONDS } from "./physics/loads";
 import { kartConstants } from "./physics/kartConstants";
@@ -401,13 +401,30 @@ export abstract class Car {
             // Their side forces in the body: side (+ = right) and drag (the
             // scrub, slows the car).
             const vyFront = body.vy + a * body.r;
-            const innerAlpha = wheelSlip(body.vx - body.r * innerAcross, vyFront, innerCos, innerSin);
-            const innerSide = frontTyreForce(-innerAlpha, innerFrontPeak);
+            // A front kart tyre takes tan α as it comes from the wheel's
+            // velocity (frontTyreForceTan); α itself only for the output, on
+            // the last substep.
+            const tanForce = constants.frontTyreForceTan, last = i === SLIP_SUBSTEPS - 1;
+            let innerAlpha = 0, innerSide: number;
+            if (tanForce) {
+                const tanAlpha = wheelSlipTan(body.vx - body.r * innerAcross, vyFront, innerCos, innerSin);
+                innerSide = tanForce(-tanAlpha, innerFrontPeak);
+                if (last) innerAlpha = Math.atan(tanAlpha);
+            } else {
+                innerAlpha = wheelSlip(body.vx - body.r * innerAcross, vyFront, innerCos, innerSin);
+                innerSide = frontTyreForce(-innerAlpha, innerFrontPeak);
+            }
             let frontSide = 0 + innerSide * innerCos, frontDrag = 0 + innerSide * innerSin;
             let outerAlpha = 0, outerSide = 0;
             if (twoFrontWheels) {
-                outerAlpha = wheelSlip(body.vx - body.r * outerAcross, vyFront, outerCos, outerSin);
-                outerSide = frontTyreForce(-outerAlpha, outerFrontPeak);
+                if (tanForce) {
+                    const tanAlpha = wheelSlipTan(body.vx - body.r * outerAcross, vyFront, outerCos, outerSin);
+                    outerSide = tanForce(-tanAlpha, outerFrontPeak);
+                    if (last) outerAlpha = Math.atan(tanAlpha);
+                } else {
+                    outerAlpha = wheelSlip(body.vx - body.r * outerAcross, vyFront, outerCos, outerSin);
+                    outerSide = frontTyreForce(-outerAlpha, outerFrontPeak);
+                }
                 frontSide += outerSide * outerCos;
                 frontDrag += outerSide * outerSin;
             }
