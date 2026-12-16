@@ -656,10 +656,13 @@ the last one out pauses it.
   Random spawns still check the whole body. "The track" = the DRIVABLE surface
   (2026-12-13, plan `.claude/tasks/kerbs-drivable.md`): the outline +
   every kerb's shape, raised and flat (`vector/drivable.ts`
-  DrivableSurface: a second TrackGeometry of `Track.kerbRings()` sharing
-  the tyre walls, 'anyRing' = inside ANY kerb, so overlapping kerbs stay
-  kerb (2026-12-16); a track without kerbs uses the outline geometry
-  itself; kerbs may be ATTACHED to another kerb's side, `vector/kerbRings.ts`,
+  drivableGeometry: since 2026-12-16 ONE TrackGeometry = the outline ∪
+  every kerb (Clipper union at 1e-6 px, each kerb simple by its own
+  even-odd, overlapping kerbs stay kerb), sharing the layout's tyre walls;
+  the union, the kerb rings and the kerb height grid are built once per
+  track FILE and shared by every lobby's Track (load 1–4 ms after the
+  first); vs the old two surfaces: 0 of 236 k near-edge points differ,
+  rays ≤ 1e-5 px; a track without kerbs uses the outline geometry itself; kerbs may be ATTACHED to another kerb's side, `vector/kerbRings.ts`,
   `.personal/vector-tracks.md` "Kerbs"). Grass beyond a kerb = crash. The rays and sector lines use it
   too; `Track.castRay` (random spawn, bot scripts) and drawing keep the
   outline. Kerbs still drive like flat asphalt until the kerb physics

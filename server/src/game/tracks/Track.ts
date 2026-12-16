@@ -11,7 +11,7 @@ import { buildKerbs } from './vector/kerbRings';
 import { checkeredCells, drawCheckeredLine } from './vector/checkered';
 import { drawTyreWalls, tyreCenters } from './vector/tyreWalls';
 import type { Bounds, TrackGeometry } from './vector/geometry';
-import { DrivableSurface } from './vector/drivable';
+import { drivableGeometry } from './vector/drivable';
 import { KerbGround } from './vector/kerbGround';
 import { kerbProfiles } from './vector/kerbProfile';
 import { fromMetersToPixels } from '../helper';
@@ -66,6 +66,11 @@ function anchorBounds(anchors: Anchor[]): Bounds {
 //
 // A Track instance is ONE layout of a track file: shared geometry + the
 // selected layout's sector lines, lap times and direction.
+// Per track file (the parsed JSON object; a newly published file is a new
+// object): what depends on the file alone, shared by every Track of it.
+const KERB_RINGS = new WeakMap<TrackJSON, { x: number; y: number }[][]>();
+const KERB_GROUND = new WeakMap<TrackJSON, KerbGround>();
+
 export class Track {
     // --- Author-authored fields (from JSON) ---
     public readonly name: string;
@@ -93,7 +98,7 @@ export class Track {
     // + the kerbs' shapes; without kerbs the outline geometry itself.
     // Crashes, the cars' rays and the sector lines use it; castRay (spawns,
     // bot scripts) and drawing keep the outline.
-    private readonly surface: TrackGeometry | DrivableSurface | null;
+    private readonly surface: TrackGeometry | null;
     // The raised kerbs' surface (heights), built on first use.
     private kerbGround: KerbGround | null = null;
 
@@ -149,8 +154,12 @@ export class Track {
     // Surface path, built on first draw (Path2D only exists in the browser).
     private surfacePath: Path2D | null = null;
 
+    // The track file this was built from (the per-file caches' key).
+    private readonly source: TrackJSON;
+
     // `layoutId` omitted or unknown → the file's first layout.
     constructor(json: TrackJSON, layoutId?: string) {
+        this.source = json;
         const data = deserializeTrack(json);
         const layout: Layout = data.layouts.find(l => l.id === layoutId) ?? data.layouts[0];
 
@@ -167,7 +176,7 @@ export class Track {
         this.kerbs = data.kerbs ?? [];
         // This layout's tyre walls collide, block rays and cut sector lines.
         this.geometry = this.outline ? buildOutlineGeometry(this.outline, layout.walls ?? []) : null;
-        this.surface = this.geometry && this.kerbs.length > 0 ? DrivableSurface.build(this.geometry, this.kerbRings()) : this.geometry;
+        this.surface = this.geometry && this.kerbs.length > 0 ? drivableGeometry(this.geometry, () => this.kerbRings(), json) : this.geometry;
         if (!this.outline) {
             console.error(`Track "${data.name}" has no outline — generate it in the editor (Outline tab). It can't be raced.`);
         }
@@ -400,10 +409,17 @@ export class Track {
     // drawing: a connected kerb follows the track edge between its points on
     // it — reaching in over the painted edge line, which it covers (Robin
     // 2026-12-11) — a free-standing one keeps its own curve (vector/edgeFollow).
+    // Built once per track file (the kerbs depend on nothing else; every
+    // lobby's Track of the file shares them — read only).
     public kerbRings(): { x: number; y: number }[][] {
         if (this.kerbs.length === 0) return [];
-        const edges = this.outline ? flattenOutline(this.outline) : [];
-        return buildKerbs(this.kerbs, edges, EDGE_PAINT_PX + 0.5).rings;
+        let rings = KERB_RINGS.get(this.source);
+        if (!rings) {
+            const edges = this.outline ? flattenOutline(this.outline) : [];
+            rings = buildKerbs(this.kerbs, edges, EDGE_PAINT_PX + 0.5).rings;
+            KERB_RINGS.set(this.source, rings);
+        }
+        return rings;
     }
 
     public tyres(): { x: number; y: number }[] {
@@ -443,9 +459,19 @@ export class Track {
     // the same surface the App draws and rides (engine/kerbGround.ts).
     public kerbHeightAt(x: number, y: number): number {
         if (this.kerbs.length === 0 || !this.geometry) return 0;
-        const profiles = kerbProfiles(this.kerbs);
-        this.kerbGround ??= new KerbGround(this.geometry.rings, this.kerbRings().map((ring, i) => ({ ring, profile: profiles[i] })));
+        this.kerbGround ??= this.buildKerbGround(this.geometry.rings);
         return this.kerbGround.heightAt(x, y) / fromMetersToPixels(1);
+    }
+
+    // The kerbs' height lookup: once per track file (outline + kerbs only).
+    private buildKerbGround(outlineRings: { x: number; y: number }[][]): KerbGround {
+        let ground = KERB_GROUND.get(this.source);
+        if (!ground) {
+            const profiles = kerbProfiles(this.kerbs);
+            ground = new KerbGround(outlineRings, this.kerbRings().map((ring, i) => ({ ring, profile: profiles[i] })));
+            KERB_GROUND.set(this.source, ground);
+        }
+        return ground;
     }
 
     // The same on the drivable surface (asphalt + kerbs): the cars' rays.

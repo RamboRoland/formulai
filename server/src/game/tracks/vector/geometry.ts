@@ -21,12 +21,6 @@ const X_ROUNDING_PX = 1e-6;
 // distance to the edge, and segment-vs-edge crossing for car collision. All
 // edges are bucketed into a uniform grid once, so each query only looks at
 // edges near it.
-// How the rings make the surface: 'evenOdd' = inside an odd number of rings
-// (a track's outline: the outer ring minus the infield's); 'anyRing' =
-// inside any ring, each ring on its own even-odd — separate areas that may
-// overlap, e.g. the kerbs (overlapping kerbs stay kerb, not a hole).
-export type RingFill = 'evenOdd' | 'anyRing';
-
 export class TrackGeometry {
     public readonly rings: Xy[][];
     public readonly bounds: Bounds;
@@ -36,8 +30,6 @@ export class TrackGeometry {
     private ay: Float64Array;
     private bx: Float64Array;
     private by: Float64Array;
-    // Edge i's ring (index in rings).
-    private edgeRing: Int32Array;
 
     private originX = 0;
     private originY = 0;
@@ -67,12 +59,6 @@ export class TrackGeometry {
     private bandDy: Float64Array = new Float64Array(0);
     private bandLoX: Float64Array = new Float64Array(0);
     private bandHiX: Float64Array = new Float64Array(0);
-    // 'anyRing' only: each band entry's ring, and per ring its parity in
-    // the current insideRings call: odd = ringOdd[ring] === ringStamp (a new
-    // stamp per call, so nothing needs clearing).
-    private bandRing: Int32Array = new Int32Array(0);
-    private ringOdd: Uint32Array = new Uint32Array(0);
-    private ringStamp = 0;
     // Visit stamps so an edge spanning several cells is tested once per
     // segment query.
     private seen: Uint32Array;
@@ -80,9 +66,8 @@ export class TrackGeometry {
 
     // Optional tyre walls (one layout's): off-track like outside the outline,
     // and rays / edge crossings stop at them. Empty = outline only.
-    public constructor(rings: Xy[][], public readonly walls: TyreWalls = new TyreWalls([]), private readonly fill: RingFill = 'evenOdd') {
+    public constructor(rings: Xy[][], public readonly walls: TyreWalls = new TyreWalls([])) {
         this.rings = rings;
-        this.ringOdd = new Uint32Array(fill === 'anyRing' ? rings.length : 0);
 
         let count = 0;
         for (const r of this.rings) count += r.length;
@@ -91,17 +76,14 @@ export class TrackGeometry {
         this.bx = new Float64Array(count);
         this.by = new Float64Array(count);
         this.seen = new Uint32Array(count);
-        this.edgeRing = new Int32Array(count);
 
         let k = 0;
         let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-        for (let ringIndex = 0; ringIndex < this.rings.length; ringIndex++) {
-            const ring = this.rings[ringIndex];
+        for (const ring of this.rings) {
             for (let i = 0; i < ring.length; i++) {
                 const a = ring[i];
                 const b = ring[(i + 1) % ring.length];
                 this.ax[k] = a.x; this.ay[k] = a.y; this.bx[k] = b.x; this.by[k] = b.y;
-                this.edgeRing[k] = ringIndex;
                 k++;
                 minX = Math.min(minX, a.x); minY = Math.min(minY, a.y);
                 maxX = Math.max(maxX, a.x); maxY = Math.max(maxY, a.y);
@@ -117,12 +99,11 @@ export class TrackGeometry {
         return this.insideRings(x, y) && !this.walls.contains(x, y);
     }
 
-    // True if (x, y) is inside the rings by the fill rule (the tyre walls
-    // not checked — DrivableSurface checks the shared walls once).
+    // True if (x, y) is inside an odd number of rings (the tyre walls not
+    // checked).
     public insideRings(x: number, y: number): boolean {
         const band = Math.floor((y - this.originY) / BAND);
         if (band < 0 || band >= this.bandStart.length - 1) return false;
-        if (this.fill === 'anyRing') return this.insideAnyRing(x, y, band);
         // Even-odd: flip for every edge that crosses the row y to the right
         // of x. Which edges are looked at doesn't change the result, only
         // each edge's own test: an edge whose x range ends left of x can't
@@ -139,27 +120,6 @@ export class TrackGeometry {
             if (ix > x) inside = !inside;
         }
         return inside;
-    }
-
-    // insideRings for 'anyRing': the same crossing test per edge, the parity
-    // kept per ring; inside = some ring's parity is odd.
-    private insideAnyRing(x: number, y: number, band: number): boolean {
-        const odd = this.ringOdd;
-        if (++this.ringStamp === 0xffffffff) { odd.fill(0); this.ringStamp = 1; }
-        const stamp = this.ringStamp;
-        let oddRings = 0;
-        const end = this.bandStart[band + 1];
-        for (let k = this.bandStart[band]; k < end; k++) {
-            if (this.bandHiX[k] <= x) break;
-            const ay = this.bandAy[k], by = this.bandBy[k];
-            if ((ay > y) === (by > y)) continue;
-            const crosses = this.bandLoX[k] > x || this.bandAx[k] + ((y - ay) / this.bandDy[k]) * this.bandDx[k] > x;
-            if (!crosses) continue;
-            const ring = this.bandRing[k];
-            if (odd[ring] === stamp) { odd[ring] = 0; oddRings--; }
-            else { odd[ring] = stamp; oddRings++; }
-        }
-        return oddRings > 0;
     }
 
     // Distance from (x, y) along `angleDeg` to the first outline edge or tyre
@@ -186,7 +146,7 @@ export class TrackGeometry {
 
     // The ray's distance to the first outline edge, or `best` if that is
     // nearer (castRay: the tyre wall hit, capped at maxLength). No on-track
-    // check (DrivableSurface does it once for both of its geometries).
+    // check (castRayFrom: the start point's answer is shared by the rays from it).
     public edgeHit(x: number, y: number, dx: number, dy: number, best: number, maxLength: number): number {
         // Walk the grid cells the ray passes through (Amanatides & Woo) and
         // stop once the best hit lies within the cells walked so far.
@@ -233,29 +193,6 @@ export class TrackGeometry {
             }
         }
         return false;
-    }
-
-    // Where segment (x1, y1) → (x2, y2) crosses outline edges: the segment
-    // parameters t (0..1), unsorted. Walls not included (DrivableSurface).
-    public segmentCrossingTs(x1: number, y1: number, x2: number, y2: number): number[] {
-        const out: number[] = [];
-        if (this.ax.length === 0) return out;
-        const c0 = Math.max(0, Math.floor((Math.min(x1, x2) - this.originX) / CELL));
-        const c1 = Math.min(this.cols - 1, Math.floor((Math.max(x1, x2) - this.originX) / CELL));
-        const r0 = Math.max(0, Math.floor((Math.min(y1, y2) - this.originY) / CELL));
-        const r1 = Math.min(this.rows - 1, Math.floor((Math.max(y1, y2) - this.originY) / CELL));
-        const stamp = this.nextStamp();
-        for (let r = r0; r <= r1; r++) {
-            for (let c = c0; c <= c1; c++) {
-                for (const e of this.cells[r * this.cols + c]) {
-                    if (this.seen[e] === stamp) continue;
-                    this.seen[e] = stamp;
-                    const t = segmentCrossT(x1, y1, x2, y2, this.ax[e], this.ay[e], this.bx[e], this.by[e]);
-                    if (t >= 0) out.push(t);
-                }
-            }
-        }
-        return out;
     }
 
     private buildGrid(): void {
@@ -314,7 +251,6 @@ export class TrackGeometry {
         this.bandDy = new Float64Array(total);
         this.bandLoX = new Float64Array(total);
         this.bandHiX = new Float64Array(total);
-        if (this.fill === 'anyRing') this.bandRing = new Int32Array(total);
         const right = (e: number) => Math.max(this.ax[e], this.bx[e]);
         let k = 0;
         for (let i = 0; i < bands.length; i++) {
@@ -327,7 +263,6 @@ export class TrackGeometry {
                 this.bandDy[k] = this.by[e] - this.ay[e];
                 this.bandLoX[k] = Math.min(this.ax[e], this.bx[e]) - X_ROUNDING_PX;
                 this.bandHiX[k] = right(e) + X_ROUNDING_PX;
-                if (this.fill === 'anyRing') this.bandRing[k] = this.edgeRing[e];
                 k++;
             }
         }
