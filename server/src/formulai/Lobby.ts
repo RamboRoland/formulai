@@ -46,6 +46,19 @@ const IDLE_CONTROLS: CarControls = { forward: 0, backward: 0, steering: 0, brake
 // Controls waiting for their lobby tick (input delay).
 type QueuedControls = { due: number; carId: string; controls: CarControls };
 
+// Sends a message to one connection. `text` (optional) = the message as
+// JSON, already written (exactly JSON.stringify(message)'s text; `message`
+// then only needs its ns + action): one text for many recipients, or one
+// put together from parts several recipients share (viewer frames).
+export type MessageHead = Pick<Message, 'ns' | 'action'>;
+export type Send = {
+    (message: Message): void;
+    (head: MessageHead, text: string): void;
+};
+const VIEW_FRAME: MessageHead = { ns: 'evt:view', action: 'frame' };
+// A value inside a message's JSON text, as JSON.stringify writes it.
+const json = (value: unknown): string => JSON.stringify(value);
+
 // Who owns cars in a lobby: an agent (one or more cars) or the App's
 // keyboard player (one car). `send` reaches its connection.
 type Owner = {
@@ -54,7 +67,7 @@ type Owner = {
     client: string;      // its name for viewers (LobbyMember.client)
     carIds: string[];
     token?: string;      // agents: rejoin later (phase 4)
-    send: (message: Message) => void;
+    send: Send;
     drop?: (reason: string) => void; // closes its connection (fast training timeout)
     // Agents in a normal lobby: the state every `stateMs`, on a fixed
     // schedule (`nextState`) — the time a step and the sending take doesn't
@@ -92,7 +105,7 @@ type Viewer = {
     timesSent: string | null; // the lap records it has (JSON of what was sent)
     carId: string | null; // the car it showed last (kept while all of a client's cars are crashed)
     driver: boolean; // drives in this lobby (Player mode): a frame every step
-    send: (message: Message) => void;
+    send: Send;
 };
 
 // One lobby: its race (LobbyGame) and who drives in it. The race starts
@@ -106,8 +119,9 @@ export class Lobby {
     // leaves, so a rejoin continues at its stage (until the lobby goes).
     private readonly progresses = new Map<string, SessionProgress>();
     private readonly members = new Map<string, Omit<LobbyMember, 'stage'>>(); // by carId
-    // The members' stages last sent (members are re-sent when one changes).
-    private memberStages = '';
+    // The members' stages last sent, in member order (members are re-sent
+    // when one changes).
+    private memberStages: { carId: string; stage: number }[] = [];
     private readonly viewers = new Map<string, Viewer>();      // by connection id
     private colorIndex = 0;
     private wired = false;
@@ -427,7 +441,7 @@ export class Lobby {
 
     // Watch the lobby: the render track now, then the frames (a driver
     // every step, others at 10/s).
-    public watch(viewerId: string, follow: Follow | null, send: (message: Message) => void, driver = false): void {
+    public watch(viewerId: string, follow: Follow | null, send: Send, driver = false): void {
         const carOwner = follow && 'car' in follow ? this.members.get(follow.car)?.ownerId ?? null : null;
         const viewer: Viewer = { follow, carOwner, trackKey: null, timesSent: null, carId: null, driver, send };
         this.viewers.set(viewerId, viewer);
@@ -497,8 +511,7 @@ export class Lobby {
                 });
             }
             // Someone changed stage (nextStage, auto-advance) → members again.
-            const stages = this.memberList().map(m => `${m.carId}:${m.stage}`).join(',');
-            if (stages !== this.memberStages) this.broadcastMembers();
+            if (this.membersMoved()) this.broadcastMembers();
         });
         engine.on('lapCompleted', ({ playerId, lapTime }) => this.recordLap(playerId, lapTime));
         engine.on('sessionCompleted', ({ playerId, stageTimes, totalTime }) => {
@@ -687,28 +700,34 @@ export class Lobby {
         const engine = this.game.getEngine();
         if (!engine) return;
         const cars: RenderCar[] = engine.renderCars();
+        // What viewers share is written once per frame: the cars of a stage
+        // (most of a frame) and the deltas of a stage + kart. Nothing in the
+        // lobby changes between two viewers here.
+        const carsText = new Map<number, string>();
+        const deltasText = new Map<string, string>();
         for (const viewer of due) {
             const view = this.view(viewer);
             const key = this.sendTrackIfNew(viewer, view.stage);
             this.sendTimesIfNew(viewer, view.stage, view.kart);
-            viewer.send({
-                ns: 'evt:view', action: 'frame', data: {
-                    tick: this.game.tick,
-                    key,
-                    // Only the cars on the watched stage (others are on other tracks).
-                    cars: cars.filter(c => this.game.players.get(c.id)?.currentStageId === view.stage),
-                    followed: {
-                        carId: view.player?.id ?? null,
-                        ownerId: view.ownerId,
-                        stage: view.stage,
-                        kart: view.kart,
-                    },
-                    hud: view.player ? this.hud(view.player) : null,
-                    // Player mode's own viewer shows no lap records.
-                    deltas: viewer.driver ? [] : this.deltas(view.stage, view.kart),
-                    sectors: viewer.driver || !view.player ? null : this.sectors.view(view.player),
-                },
-            });
+            let stageCars = carsText.get(view.stage);
+            if (stageCars === undefined) {
+                // Only the cars on the watched stage (others are on other tracks).
+                stageCars = json(cars.filter(c => this.game.players.get(c.id)?.currentStageId === view.stage));
+                carsText.set(view.stage, stageCars);
+            }
+            // Player mode's own viewer shows no lap records; no kart → none.
+            let deltas = '[]';
+            if (!viewer.driver && view.kart) {
+                const deltasKey = `${view.stage}:${view.kart}`;
+                deltas = deltasText.get(deltasKey) ?? json(this.deltas(view.stage, view.kart));
+                deltasText.set(deltasKey, deltas);
+            }
+            const followed = { carId: view.player?.id ?? null, ownerId: view.ownerId, stage: view.stage, kart: view.kart };
+            const hud = view.player ? this.hud(view.player) : null;
+            const sectors = viewer.driver || !view.player ? null : this.sectors.view(view.player);
+            // As JSON.stringify({ ns, action, data: { tick, key, cars,
+            // followed, hud, deltas, sectors } }) wrote it.
+            viewer.send(VIEW_FRAME, `{"ns":"evt:view","action":"frame","data":{"tick":${json(this.game.tick)},"key":${json(key)},"cars":${stageCars},"followed":${json(followed)},"hud":${json(hud)},"deltas":${deltas},"sectors":${json(sectors)}}}`);
         }
     }
 
@@ -767,11 +786,25 @@ export class Lobby {
         };
     }
 
+    // Whether the members or their stages differ from the ones last sent
+    // (after every step: no lists or strings built for it).
+    private membersMoved(): boolean {
+        if (this.memberStages.length !== this.members.size) return true;
+        let i = 0;
+        for (const m of this.members.values()) {
+            const sent = this.memberStages[i++];
+            if (sent.carId !== m.carId || sent.stage !== (this.game.players.get(m.carId)?.currentStageId ?? 0)) return true;
+        }
+        return false;
+    }
+
+    // One message, the same text to every owner and viewer.
     private broadcastMembers(): void {
         const members = this.memberList();
-        this.memberStages = members.map(m => `${m.carId}:${m.stage}`).join(',');
+        this.memberStages = members.map(m => ({ carId: m.carId, stage: m.stage }));
         const message: Message = { ns: 'evt:lobby', action: 'members', data: { lobbyId: this.id, members } };
-        for (const o of this.owners.values()) o.send(message);
-        for (const v of this.viewers.values()) v.send(message);
+        const text = JSON.stringify(message);
+        for (const o of this.owners.values()) o.send(message, text);
+        for (const v of this.viewers.values()) v.send(message, text);
     }
 }
