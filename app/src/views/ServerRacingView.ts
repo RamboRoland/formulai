@@ -21,13 +21,17 @@ const CAMERA_GLIDE_MS = 1000;
 // its tick on a smooth clock (tick × TICK_MS + an offset fitted slowly to
 // the arrival times, CLOCK_FIT of each new error; off by more than
 // CLOCK_RESYNC_MS, e.g. after a pause → set again), so arrival jitter
-// doesn't make the motion uneven. Fast training (frames more than
+// doesn't make the motion uneven. A late frame only nudges the clock (it
+// lands in the interpDelayMs buffer); the reset is for real breaks — at
+// 100 ms every late frame over the internet set the clock back, the next
+// one forward: the cars jumped back and forth (2026-12-16, a 5-minute
+// replay of live frames: 48 backward jumps → 0). Fast training (frames more than
 // FAST_TICKS ticks apart; a watcher's normal frames are 6 apart, the
 // server's VIEW_FRAME_TICKS): the arrival time. Frames older than
 // FRAME_KEEP_MS are dropped.
 const TICK_MS = 1000 / 60;
 const CLOCK_FIT = 0.05;
-const CLOCK_RESYNC_MS = 100;
+const CLOCK_RESYNC_MS = 1000;
 const FAST_TICKS = 6;
 const FRAME_KEEP_MS = 200;
 type RenderCar = Frame['cars'][number];
