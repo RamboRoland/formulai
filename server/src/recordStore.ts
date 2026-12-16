@@ -21,6 +21,14 @@ const records = new Map<string, TrackRecords>(); // track file stem → its file
 // Writes per file, one after the other (each writes the file as it is then)
 // — two new WRs close together can't land in S3 out of order.
 const writes = new Map<string, Promise<void>>();
+// trackFileStem by track name (a pure function of the name, three regexes;
+// the WR lookups run for every car after every step).
+const stems = new Map<string, string>();
+function stemOf(track: string): string {
+    let stem = stems.get(track);
+    if (stem === undefined) stems.set(track, stem = trackFileStem(track));
+    return stem;
+}
 
 // Called by loadGameFiles with the record files (by key) it read; each held
 // by its stem (records/<stem>.json), as trackFileStem(track name) finds it.
@@ -32,7 +40,7 @@ export function rememberRecordFiles(files: Record<string, unknown>): void {
 }
 
 function stored(track: string, layoutId: string, kart: string): StoredRecord | null {
-    const record = records.get(trackFileStem(track))?.[layoutId]?.[kart];
+    const record = records.get(stemOf(track))?.[layoutId]?.[kart];
     return record && record.lapTime > 0 ? record : null;
 }
 
@@ -54,7 +62,7 @@ export function worldRecordSplits(track: string, layoutId: string, kart: string)
 export function offerLap(track: string, layoutId: string, kart: string, lap: Omit<WorldRecord, 'at'>, splits: Splits | null): boolean {
     const old = worldRecord(track, layoutId, kart);
     if (old && old.lapTime <= lap.lapTime) return false;
-    const stem = trackFileStem(track);
+    const stem = stemOf(track);
     const file = records.get(stem) ?? {};
     records.set(stem, file);
     file[layoutId] = { ...file[layoutId], [kart]: { ...lap, at: new Date().toISOString(), ...(splits ? { splits } : {}) } };

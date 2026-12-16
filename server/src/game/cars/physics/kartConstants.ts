@@ -1,7 +1,8 @@
 import type { Car } from "../Car";
 import { staticLoads } from "./loads";
 import { brakeTorque, fullClampForce } from "./brakes";
-import { lockingBrake, rearBrakeLimit } from "./rearAxle";
+import { axleInertia, lockingBrake, rearBrakeLimit } from "./rearAxle";
+import { clutchConstants, type ClutchConstants } from "./clutch";
 import { rollingForce } from "./resistance";
 import { frontKartTyre, magicFormula } from "./tyre";
 
@@ -21,6 +22,7 @@ export type KartConstants = {
     staticFront: number;         // front axle load standing (N)
     staticRear: number;          // rear axle load standing (N)
     frontTyreForce: (alpha: number, peakForce: number) => number; // tyre.frontKartTyre (slip.frontTyreData) at the kart's grip + static front wheel load, else tyre.magicFormula
+    frontTyreForceTan: ((tanAlpha: number, peakForce: number) => number) | null; // the same from tan α (frontKartTyre only; null = magicFormula)
     frontPeakSlipDeg: number;    // its peak's slip angle (°; the keyboard aid's fallback, the lap bot)
     rollingForce: number;        // Crr·m·g (N)
     sinWheelLock: number;        // sin of the full-lock wheel angle (loads.innerRearLift)
@@ -29,6 +31,8 @@ export type KartConstants = {
     brakeClampForce: number;     // brakes.fullClampForce: each side of the disc at the full pedal (N)
     fullBrakeDeceleration: number; // the full pedal's brake force ÷ m (m/s²; at top speed — the scripts' braking plans)
     reverseBrakeMax: number;     // rearAxle.rearBrakeLimit × m (N, Car.longitudinal)
+    axleInertia: number;         // rearAxle.axleInertia (kg·m²; the axle's spin, Car.slide)
+    clutch?: ClutchConstants;    // clutch.clutchConstants (drive.clutch karts; clutch.clutchStep)
 };
 
 const byClass = new Map<Function, KartConstants>();
@@ -47,11 +51,12 @@ const compute = (car: Car): KartConstants => {
     const b = L * slip.rearShare, a = L - b;
     const clampForce = fullClampForce(car.brakes);
     const { front: staticFront, rear: staticRear } = staticLoads(m, a, b, L);
-    const front = slip.frontTyreData ? frontKartTyre(car.gripG, staticFront / 2)
+    const front: { force: (alpha: number, peakForce: number) => number; forceTan?: (tanAlpha: number, peakForce: number) => number; peakSlipDeg: number } = slip.frontTyreData ? frontKartTyre(car.gripG, staticFront / 2)
         : { force: magicFormula(slip.peakSlipDeg, slip.slideGrip), peakSlipDeg: slip.peakSlipDeg };
     return {
         a, b, staticFront, staticRear,
         frontTyreForce: front.force,
+        frontTyreForceTan: front.forceTan ?? null,
         frontPeakSlipDeg: front.peakSlipDeg,
         rollingForce: rollingForce(drive.rollingResistance, m),
         sinWheelLock: Math.sin(car.wheelLock * Math.PI / 180),
@@ -60,6 +65,8 @@ const compute = (car: Car): KartConstants => {
         brakeClampForce: clampForce,
         fullBrakeDeceleration: brakeTorque(1, clampForce, car.brakes, car.maxSpeed / 3.6 / drive.wheelRadiusMeters) / drive.wheelRadiusMeters / m,
         reverseBrakeMax: rearBrakeLimit(car.gripG, 1 - slip.rearShare, slip.cgHeightMeters / L) * m,
+        axleInertia: axleInertia(drive),
+        clutch: drive.clutch ? clutchConstants(drive, drive.clutch) : undefined,
     };
 };
 

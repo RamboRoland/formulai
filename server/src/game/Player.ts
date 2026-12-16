@@ -149,7 +149,8 @@ export class Player {
     // completedMeters counts first (lap 1): Track.leadIn from the car's grid
     // box; after a random start the route from the spawn (randomLeadIn).
     public leadIn(track: Track): number {
-        return this.stage().randomStart ? this.stage().randomLeadIn : track.leadIn(this.car.lengthPx, this.car.gridSlot);
+        const stage = this.stage();
+        return stage.randomStart ? stage.randomLeadIn : track.leadIn(this.car.lengthPx, this.car.gridSlot);
     }
 
     // Advance the lap + stage clocks. They only run while a lap is in
@@ -160,20 +161,20 @@ export class Player {
         const stage = this.stage();
         if (!stage.passedSectorLines[0] || this.isStageCompleted(stage)) return;
 
-        if (this.stage().lapTimes.length === 0) {
-            this.stage().lapTimes.push(0);
+        if (stage.lapTimes.length === 0) {
+            stage.lapTimes.push(0);
         }
 
-        const currentLapTimeIndex = this.stage().lapTimes.length - 1;
+        const currentLapTimeIndex = stage.lapTimes.length - 1;
 
-        if (this.stage().lapTimes[currentLapTimeIndex] === undefined) {
-            this.stage().lapTimes[currentLapTimeIndex] = lapTime / 1000;
+        if (stage.lapTimes[currentLapTimeIndex] === undefined) {
+            stage.lapTimes[currentLapTimeIndex] = lapTime / 1000;
         } else {
-            this.stage().lapTimes[currentLapTimeIndex] += lapTime / 1000;
+            stage.lapTimes[currentLapTimeIndex] += lapTime / 1000;
         }
 
         // Monotonic stage clock — survives resetLap, resets only in resetStage.
-        this.stage().stageTime += lapTime / 1000;
+        stage.stageTime += lapTime / 1000;
     }
 
     public lapTime(): number {

@@ -75,6 +75,10 @@ export class SectorTimer {
         }
         const ends = endsOf(player.progress.stage().track);
         const last = splits.length - 1;
+        const miniDue = car.minis.length < ends.minis.length && ends.minis[car.minis.length] <= last;
+        const mainDue = car.mains.length < 3 && ends.mains[car.mains.length] <= last;
+        // Most steps end no sector: the bests are only looked up when one does.
+        if (!miniDue && !mainDue) return;
         const session = this.best(this.session, `${car.stage}:${kart}`);
         const own = this.best(this.own, `${player.id}:${car.stage}`);
         while (car.minis.length < ends.minis.length && ends.minis[car.minis.length] <= last) {

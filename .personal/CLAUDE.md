@@ -351,7 +351,11 @@ the last one out pauses it.
   reference is Lot & Dal Bianco 2016 — fitted / copied / guessed unknown):
   κ at the peak 0.094 / 0.107 / 0.123 at 627 / 896 / 1165 N; tables every
   20 N to 3000 N, built once; side input sin α instead of its tan α
-  (identical < 10°). Peaks ours: gripG × load both ways (μx = μy, braking-
+  (identical < 10°); the shape factors Bx / By per wheel load from tables
+  every 1 N, linear between (2026-12-16, Robin "D2": ~1e-7 relative,
+  braking suite unchanged; formulas outside 0–3000 N). The front kart tyre
+  takes tan α straight from the wheel's velocity (`forceTan`, "D1": no
+  atan → tan round trip; α only for the output). Peaks ours: gripG × load both ways (μx = μy, braking-
   strength.md 1), with load sensitivity (loads). Sliding Fx = the data's
   locked (κ = −1) share of the peak; sliding side grip = `slideGrip`
   (Robin 2c — the data's 0.57 read at 45° is past any fit); sxS = syS = 1

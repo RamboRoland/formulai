@@ -3,7 +3,7 @@ import { steeringTable } from "../game/cars/steeringTable";
 import { brakeTable } from "../game/cars/brakeTable";
 import type { WebSocket } from 'ws';
 import type { CarControls, Message, SessionDefinition } from '../protocol';
-import { INPUT_DELAY, Lobby, STATE_MS } from './Lobby';
+import { INPUT_DELAY, Lobby, STATE_MS, type MessageHead } from './Lobby';
 import { config } from '../config';
 import { validateSession } from '../sessionStore';
 import type { SessionJSON } from '../game/sessions/types';
@@ -224,7 +224,7 @@ export class FormulaiServer {
                 const follow = d.follow && typeof d.follow.client === 'string' ? { client: d.follow.client }
                     : d.follow && typeof d.follow.stage === 'number' ? { stage: d.follow.stage }
                     : d.follow && typeof d.follow.car === 'string' ? { car: d.follow.car } : null;
-                lobby.watch(conn.id, follow, message => this.send(conn, message), conn.player?.lobby === lobby);
+                lobby.watch(conn.id, follow, (message: Message | MessageHead, text?: string) => this.send(conn, message, text), conn.player?.lobby === lobby);
                 return;
             }
             case 'req:view/stop':
@@ -340,7 +340,7 @@ export class FormulaiServer {
     private attachAgent(conn: Connection, lobby: Lobby, record: AgentRecord, token: string): string | null {
         const { agentId, client, cars, stateMs, repeat, inputDelay } = record;
         // Messages for this agent only while this connection still is it.
-        const send = (message: Message) => { if (conn.agent?.id === agentId) this.send(conn, message); };
+        const send = (message: Message | MessageHead, text?: string) => { if (conn.agent?.id === agentId) this.send(conn, message, text); };
         // Fast training timeout: say why, then close (its cars leave; the
         // token rejoins).
         const drop = (reason: string) => {
@@ -367,7 +367,7 @@ export class FormulaiServer {
         const playerId = newId();
         const carId = `${playerId}-1`;
         const name = typeof d.name === 'string' && d.name ? d.name : 'Player';
-        const send = (message: Message) => { if (conn.player?.id === playerId) this.send(conn, message); };
+        const send = (message: Message | MessageHead, text?: string) => { if (conn.player?.id === playerId) this.send(conn, message, text); };
         conn.player = { id: playerId, lobby };
         const error = lobby.join({ id: playerId, kind: 'player', client: name, send }, [{ carId, name, kart: String(d.kart) }]);
         if (error) {
@@ -394,7 +394,9 @@ export class FormulaiServer {
 
     // Fast training's states are never skipped: the lobby waits for the
     // agent's answer to each one (lockstep), so they can't pile up.
-    private send(conn: Connection, message: Message): void {
+    // `text`: the message already as JSON (Lobby's Send) — `message` is then
+    // only its ns + action.
+    private send(conn: Connection, message: Message | MessageHead, text?: string): void {
         const ws = conn.ws;
         if (ws.readyState !== ws.OPEN) return;
         if (ws.bufferedAmount > STUCK_BYTES) {
@@ -403,6 +405,6 @@ export class FormulaiServer {
             return;
         }
         if (ws.bufferedAmount > SKIP_BYTES && SKIPPABLE.has(`${message.ns}/${message.action}`) && !(message.ns === 'evt:agent' && conn.agent?.lobby.fast)) return;
-        ws.send(JSON.stringify(message));
+        ws.send(text ?? JSON.stringify(message));
     }
 }

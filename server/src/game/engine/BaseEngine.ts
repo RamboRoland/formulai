@@ -21,6 +21,11 @@ export abstract class BaseEngine<Events extends Record<string, unknown>> {
         if (idx !== -1) arr.splice(idx, 1);
     }
 
+    // True if anyone listens to `event` (skip building an unused payload).
+    protected hasListeners<K extends keyof Events>(event: K): boolean {
+        return (this.listeners[event]?.length ?? 0) > 0;
+    }
+
     protected emit<K extends keyof Events>(event: K, data: Events[K]): void {
         this.listeners[event]?.forEach(h => h(data));
     }

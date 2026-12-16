@@ -53,24 +53,38 @@ export const magicFormula = (peakSlipDeg: number, slideGrip: number): (alpha: nu
 // kart, nothing in it is rental-specific; 2026-12-10, step-out.md 6h;
 // HyrkartCentralen keeps magicFormula until checked against real lap times).
 const FRONT_C = 2.13, FRONT_E = 0.8, FRONT_PKY1 = 34.1, FRONT_PKY2 = 1.6, FRONT_PKY4 = 2.0, FRONT_FZ0 = 896 * 1.6;
-export const frontKartTyre = (gripG: number, wheelLoad: number): { force: (alpha: number, peakForce: number) => number; peakSlipDeg: number } => {
+// `forceTan` = the same force from tan α (Car.slide feeds tan α straight
+// from the wheel's velocity: no atan → tan round trip; Robin 2026-12-16,
+// "D1": equal to rounding — the cap |α| ≤ 1.5 rad is |tan α| ≤ tan 1.5).
+const TAN_CAP = Math.tan(1.5);
+export const frontKartTyre = (gripG: number, wheelLoad: number): {
+    force: (alpha: number, peakForce: number) => number;
+    forceTan: (tanAlpha: number, peakForce: number) => number;
+    peakSlipDeg: number;
+} => {
     const K = FRONT_PKY1 * FRONT_FZ0 * Math.sin(FRONT_PKY4 * Math.atan(wheelLoad / (FRONT_PKY2 * FRONT_FZ0)));
     const B = K / (FRONT_C * gripG * wheelLoad);
-    const shape = (alpha: number) => {
-        const x = B * Math.tan(Math.min(1.5, Math.abs(alpha)));
-        return Math.sign(alpha) * Math.sin(FRONT_C * Math.atan(x - FRONT_E * (x - Math.atan(x))));
-    };
+    // The curve over x = B · tan α (≥ 0).
+    const curve = (x: number) => Math.sin(FRONT_C * Math.atan(x - FRONT_E * (x - Math.atan(x))));
+    const shape = (alpha: number) => Math.sign(alpha) * curve(B * Math.tan(Math.min(1.5, Math.abs(alpha))));
+    const shapeTan = (tanAlpha: number) => Math.sign(tanAlpha) * curve(B * Math.min(TAN_CAP, Math.abs(tanAlpha)));
     let top = 0, peakSlipDeg = 0;
     for (let deg = 0.05; deg < 30; deg += 0.05) { const f = shape(deg * Math.PI / 180); if (f > top) { top = f; peakSlipDeg = deg; } }
-    return { force: (alpha, peakForce) => peakForce * shape(alpha) / top, peakSlipDeg };
+    return {
+        force: (alpha, peakForce) => peakForce * shape(alpha) / top,
+        forceTan: (tanAlpha, peakForce) => peakForce * shapeTan(tanAlpha) / top,
+        peakSlipDeg,
+    };
 };
 
 // A steered wheel's slip angle (rad, + = it moves to the right of where
 // it points): its velocity (vx along the nose, vy across, m/s) in its own
 // direction — the cos / sin of its wheel angle (Car.slide: once per tick).
 export const wheelSlip = (vx: number, vy: number, cosWheelAngle: number, sinWheelAngle: number): number =>
-    Math.atan((-vx * sinWheelAngle + vy * cosWheelAngle)
-        / slipSpeed(vx * cosWheelAngle + vy * sinWheelAngle));
+    Math.atan(wheelSlipTan(vx, vy, cosWheelAngle, sinWheelAngle));
+// Its tan (the front kart tyre's input, frontKartTyre.forceTan).
+export const wheelSlipTan = (vx: number, vy: number, cosWheelAngle: number, sinWheelAngle: number): number =>
+    (-vx * sinWheelAngle + vy * cosWheelAngle) / slipSpeed(vx * cosWheelAngle + vy * sinWheelAngle);
 
 // An unsteered axle's slip angle (rad): across / along (m/s).
 export const axleSlip = (across: number, along: number): number =>
@@ -164,6 +178,22 @@ const lookup = (table: number[], Fz: number) => {
 // TMeasy's names: dFx0 / dFy0 initial slope (N per unit slip), FxM / FyM
 // peak force, sxM / syM slip at the peak, FxS / FyS sliding force, sxS /
 // syS slip where full sliding starts.
+// The shape factors Bx, By per wheel load for tmeasyLoad (every wheel every
+// substep): from tables every 1 N, linear between (Robin 2026-12-16, "D2":
+// instead of exp / atan / sin each time — relative error ~1e-7, far below
+// anything the tyre's data says). Outside the tables: the formulas.
+const SHAPE_TABLE_MAX_N = 3000;
+const SHAPE_BX_BY_LOAD = new Float64Array(SHAPE_TABLE_MAX_N + 1), SHAPE_BY_BY_LOAD = new Float64Array(SHAPE_TABLE_MAX_N + 1);
+for (let n = 0; n <= SHAPE_TABLE_MAX_N; n++) {
+    SHAPE_BX_BY_LOAD[n] = fastestLapShapeBx(n);
+    SHAPE_BY_BY_LOAD[n] = fastestLapShapeBy(n);
+}
+const shapeFromTable = (table: Float64Array, exact: (Fz: number) => number, Fz: number): number => {
+    if (!(Fz >= 0 && Fz < SHAPE_TABLE_MAX_N)) return exact(Fz);
+    const i = Math.floor(Fz), f = Fz - i;
+    return table[i] + (table[i + 1] - table[i]) * f;
+};
+
 // The work is split in two (the same arithmetic, only not repeated): the
 // values that depend on the wheel's load alone (tmeasyLoad, once per wheel
 // per substep) and the force at a slip (tmeasyForce — Car calls it twice per
@@ -189,9 +219,9 @@ export const newTmeasyLoad = (): TmeasyLoad => ({
 export const tmeasyLoad = (out: TmeasyLoad, Fz: number, Dy: number, slideGrip: number): TmeasyLoad => {
     out.none = Fz <= 0 || Dy <= 0;
     if (out.none) return out;
-    const dFx0 = Dy * fastestLapShapeBx(Fz) * FASTEST_LAP_REAR.pCx1, FxM = Dy, sxM = lookup(PEAK_KAPPA_BY_LOAD, Fz),
+    const dFx0 = Dy * shapeFromTable(SHAPE_BX_BY_LOAD, fastestLapShapeBx, Fz) * FASTEST_LAP_REAR.pCx1, FxM = Dy, sxM = lookup(PEAK_KAPPA_BY_LOAD, Fz),
         FxS = Dy * lookup(LOCKED_FX_BY_LOAD, Fz), sxS = 1;
-    const dFy0 = Dy * fastestLapShapeBy(Fz) * FASTEST_LAP_REAR.pCy1, FyM = Dy, syM = lookup(PEAK_TAN_ALPHA_BY_LOAD, Fz),
+    const dFy0 = Dy * shapeFromTable(SHAPE_BY_BY_LOAD, fastestLapShapeBy, Fz) * FASTEST_LAP_REAR.pCy1, FyM = Dy, syM = lookup(PEAK_TAN_ALPHA_BY_LOAD, Fz),
         FyS = Dy * slideGrip, syS = 1;
     // Peak ÷ initial slope, along / sideways (part of the normalising).
     const peakSlopeRatioX = FxM / dFx0, peakSlopeRatioY = FyM / dFy0;
