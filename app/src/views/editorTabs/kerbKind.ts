@@ -3,8 +3,8 @@ import { KERB_DEFAULTS, type Kerb, type OutlineRing } from '~/tracks/types';
 import { flattenOutline } from '~/tracks/vector/outlineShape';
 import { kerbAlongEdge } from '~/tracks/vector/kerbBand';
 import { fromMetersToPixels } from '~/helper';
-import { EDGE_PAINT_M } from '~/tracks/vector/grid';
-import { checkbox, numberInput, select, shapePath, type AreaKind } from './AreaEditor';
+import { checkbox, numberInput, ringPath, select, type AreaKind } from './AreaEditor';
+import { detachFrom, kerbShape, nearestKerbSide, refreshKerbs, relinkTo } from './kerbAttach';
 import type { VectorTrackState } from './EditorTab';
 
 type Xy = { x: number; y: number };
@@ -23,6 +23,7 @@ export function rebuildBand(kerb: Kerb, state: VectorTrackState): boolean {
     kerb.nodes = r.nodes;
     band.side = r.side;
     builtFor.set(kerb, outlineKey(state.outline));
+    relinkTo(state, kerb);   // its points are new: the points attached to it find their place again
     return true;
 }
 
@@ -78,7 +79,7 @@ export const kerbKind: AreaKind<Kerb> = {
         ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
         ctx.lineWidth = 1.5 / zoom;
         if (kerb.flat) ctx.setLineDash([5 / zoom, 4 / zoom]);
-        shapePath(ctx, kerb.nodes, state);   // a connected kerb runs along the edge
+        ringPath(ctx, kerbShape(state, kerb, false));   // a connected kerb runs along the edge, an attached side along its kerb
         ctx.stroke();
         // Connected: how far the game draws it — in over the painted edge
         // line (Track.kerbRings' inset), dashed yellow.
@@ -87,12 +88,19 @@ export const kerbKind: AreaKind<Kerb> = {
             ctx.strokeStyle = 'rgba(255, 207, 51, 0.9)';
             ctx.lineWidth = 1 / zoom;
             ctx.setLineDash([3 / zoom, 3 / zoom]);
-            shapePath(ctx, kerb.nodes, state, fromMetersToPixels(EDGE_PAINT_M) + 0.5);
+            ringPath(ctx, kerbShape(state, kerb, true));
             ctx.stroke();
         }
         ctx.restore();
     },
     rowLabel: (kerb, m2) => `${kerb.band ? 'along edge · ' : ''}${kerb.flat ? 'flat' : 'raised'} · ${kerb.stripes === 'along' ? 'along' : 'across'} · ${m2.toFixed(1)} m²`,
+    attach: {
+        refresh: state => { refreshKerbs(state); },
+        shape: (state, kerb) => kerbShape(state, kerb, true),
+        nearest: (state, self, p, reach) => nearestKerbSide(state, self, p, reach),
+        structureChanged: (state, kerb) => relinkTo(state, kerb),
+        removed: (state, kerb) => detachFrom(state, kerb),
+    },
     handles(kerb, state) {
         const band = kerb.band;
         if (!band) return null;
@@ -115,10 +123,15 @@ export const kerbKind: AreaKind<Kerb> = {
         }
         // Flat (painted at track level) or raised (the profile below).
         el.appendChild(checkbox('Flat (no rise)', !!k.flat, on => { if (on) k.flat = true; else delete k.flat; changed(); }));
+        // Attached to a raised kerb: level at its top (kerbProfiles).
+        if (k.nodes.some(n => n.on)) {
+            el.appendChild(checkbox('Inherit height (level at the top of the kerb it is attached to)', !!k.inheritHeight,
+                on => { if (on) k.inheritHeight = true; else delete k.inheritHeight; changed(); }));
+        }
         // Stripes across the edge (apex kerbs) or along it (wide run-off kerbs).
         el.appendChild(select('Stripes', [['across', 'Across the edge'], ['along', 'Along the edge']], k.stripes ?? 'across',
             v => { if (v === 'along') k.stripes = 'along'; else delete k.stripes; changed(); }));
-        if (k.flat) return;
+        if (k.flat || (k.inheritHeight && k.nodes.some(n => n.on))) return;   // no rise / the height comes from its kerb
         const sub = document.createElement('div');
         sub.textContent = 'Profile (from the kerb inner edge, over the edge line):';
         Object.assign(sub.style, { opacity: '0.7', marginTop: '4px' });

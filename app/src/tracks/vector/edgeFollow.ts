@@ -10,19 +10,32 @@ import { ringToCubics } from './outlineShape';
 // `edges` = the outline flattened (flattenOutline). `insetPx` > 0 moves the
 // points on the edge that far INTO the track (drawing: a connected kerb
 // covers the painted edge line, Robin 2026-12-11). Same file on the server.
+// `attached` (kerbs, vector/kerbRings.ts): per node, the built ring of the
+// kerb it is attached to (null = none); a side whose two nodes are attached
+// to the same ring follows THAT ring between them (the shorter way), with
+// its very points — two kerbs meet without a gap; those points are never
+// inset. `sideStarts` (optional, filled): where each side starts in the
+// returned polygon (side i = node i → node i + 1).
 
 type Xy = { x: number; y: number };
 
 const ON_EDGE_PX = 0.5;    // a point this close to an edge ring lies on it
 
-export function followEdge(area: OutlineNode[], edges: Xy[][], insetPx = 0): Xy[] {
+export function followEdge(area: OutlineNode[], edges: Xy[][], insetPx = 0, attached: readonly (Xy[] | null)[] = [], sideStarts?: number[]): Xy[] {
     const ringOf = (p: Xy) => edges.findIndex(ring => distToRing(p, ring) <= ON_EDGE_PX);
     const on = area.map(n => ringOf(n.pos));
     const out: Xy[] = [];
     const onEdge = new Set<Xy>();    // the points that lie on the edge (inset when drawing)
     ringToCubics(area).forEach((c, i) => {
         const j = (i + 1) % area.length, r = on[i];
+        sideStarts?.push(out.length);
         out.push(c[0]);
+        const target = attached[i];
+        if (target) {
+            if (target === attached[j]) out.push(...alongRing(target, c[0], c[3]));
+            else sampleCubic(c, out);
+            return;
+        }
         if (r >= 0) onEdge.add(c[0]);
         if (r >= 0 && r === on[j]) {
             const ring = edges[r], ia = nearestIndex(ring, c[0]), ib = nearestIndex(ring, c[3]);
@@ -35,11 +48,42 @@ export function followEdge(area: OutlineNode[], edges: Xy[][], insetPx = 0): Xy[
             out.push(...along);
             return;
         }
-        const steps = Math.max(2, Math.ceil(Math.hypot(c[3].x - c[0].x, c[3].y - c[0].y) / 2));
-        for (let k = 1; k < steps; k++) out.push(cubicAt(c, k / steps));
+        sampleCubic(c, out);
     });
     if (insetPx <= 0 || onEdge.size === 0) return out;
     return out.map(p => onEdge.has(p) ? intoTrack(p, edges, insetPx) : p);
+}
+
+// A side's own curve, ~2 px samples (its end point is the next side's start).
+function sampleCubic(c: [Xy, Xy, Xy, Xy], out: Xy[]): void {
+    const steps = Math.max(2, Math.ceil(Math.hypot(c[3].x - c[0].x, c[3].y - c[0].y) / 2));
+    for (let k = 1; k < steps; k++) out.push(cubicAt(c, k / steps));
+}
+
+// The points of closed polyline `ring` strictly between a and b (both on
+// it), the shorter way round: a on segment sa (ring[sa] → ring[sa + 1]),
+// b on sb; forward = ring[sa + 1] … ring[sb], backward = ring[sa] …
+// ring[sb + 1]. One segment → none (a straight piece of it).
+function alongRing(ring: Xy[], a: Xy, b: Xy): Xy[] {
+    const n = ring.length, sa = nearestSegment(ring, a), sb = nearestSegment(ring, b);
+    if (sa === sb) return [];
+    const forward: Xy[] = [], backward: Xy[] = [];
+    for (let k = (sa + 1) % n; ; k = (k + 1) % n) { forward.push(ring[k]); if (k === sb) break; }
+    for (let k = sa; ; k = (k - 1 + n) % n) { backward.push(ring[k]); if (k === (sb + 1) % n) break; }
+    return pathLength([a, ...forward, b]) <= pathLength([a, ...backward, b]) ? forward : backward;
+}
+
+// The index of the segment (ring[i] → ring[i + 1]) nearest to p.
+function nearestSegment(ring: Xy[], p: Xy): number {
+    let best = 0, bestD = Infinity;
+    for (let i = 0; i < ring.length; i++) {
+        const a = ring[i], b = ring[(i + 1) % ring.length];
+        const ex = b.x - a.x, ey = b.y - a.y, l2 = ex * ex + ey * ey;
+        const t = l2 < 1e-12 ? 0 : Math.max(0, Math.min(1, ((p.x - a.x) * ex + (p.y - a.y) * ey) / l2));
+        const d = Math.hypot(p.x - (a.x + ex * t), p.y - (a.y + ey * t));
+        if (d < bestD) { bestD = d; best = i; }
+    }
+    return best;
 }
 
 // p (on an edge ring) moved `d` px into the track: along the ring's normal
