@@ -55,11 +55,13 @@ export class TyreWalls {
     }
 
     // Distance along the unit ray (x, y) + t·(dx, dy) to the first wall
-    // band, or Infinity. The start point must be outside every band.
+    // band, at most `maxT` (Infinity: no cap). The start point must be
+    // outside every band.
     // A wall whose box the ray misses (or reaches only beyond the best hit
-    // so far) is skipped: every capsule hit lies inside its wall's box.
-    public rayHit(x: number, y: number, dx: number, dy: number): number {
-        let best = Infinity;
+    // so far, or beyond maxT) is skipped: every capsule hit lies inside its
+    // wall's box.
+    public rayHit(x: number, y: number, dx: number, dy: number, maxT: number = Infinity): number {
+        let best = maxT;
         for (const w of this.walls) {
             if (rayBoxEntry(x, y, dx, dy, w) >= best) continue;
             for (let i = w.s0; i < w.s1; i++) {

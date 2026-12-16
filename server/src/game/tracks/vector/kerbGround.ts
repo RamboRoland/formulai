@@ -127,9 +127,22 @@ type GroundKerb = { ring: Xy[]; box: ReturnType<typeof bounds>; near: EdgeSegmen
 // flattened (Track.geometry.rings — what RenderTrack sends the App),
 // `kerbs` = each kerb's shape (Track.kerbRings) + its resolved profile
 // (null = flat: no height).
+// The lookup grid's cell (world px): each cell lists the raised kerbs whose
+// bounding box reaches into it.
+const CELL_PX = fromMetersToPixels(4);
+
 export class KerbGround {
     private readonly kerbs: GroundKerb[];
     private readonly rings: Xy[][];
+    // A grid over the kerbs' bounding boxes (built once): a point only
+    // checks the kerbs listed in its cell, in their order — the others'
+    // boxes don't hold it (floor is monotone: a box's cells cover every
+    // point in it), so the height is the same. Outside the grid: no kerb.
+    private readonly originX: number;
+    private readonly originY: number;
+    private readonly columns: number;
+    private readonly rows: number;
+    private readonly cells: GroundKerb[][];
 
     constructor(rings: Xy[][], kerbs: { ring: Xy[]; profile: KerbProfile | null }[]) {
         this.rings = rings;
@@ -137,12 +150,27 @@ export class KerbGround {
         this.kerbs = kerbs
             .filter(k => k.profile && k.ring.length >= 3)
             .map(k => ({ ring: k.ring, box: bounds(k.ring), near: edgesNear(k.ring, all), profile: k.profile! }));
+        this.originX = Math.min(...this.kerbs.map(k => k.box.minX));
+        this.originY = Math.min(...this.kerbs.map(k => k.box.minY));
+        this.columns = this.kerbs.length ? Math.floor((Math.max(...this.kerbs.map(k => k.box.maxX)) - this.originX) / CELL_PX) + 1 : 0;
+        this.rows = this.kerbs.length ? Math.floor((Math.max(...this.kerbs.map(k => k.box.maxY)) - this.originY) / CELL_PX) + 1 : 0;
+        this.cells = Array.from({ length: this.columns * this.rows }, () => []);
+        for (const k of this.kerbs) {
+            for (let row = this.row(k.box.minY); row <= this.row(k.box.maxY); row++)
+                for (let column = this.column(k.box.minX); column <= this.column(k.box.maxX); column++)
+                    this.cells[row * this.columns + column].push(k);
+        }
     }
+
+    private column(x: number): number { return Math.floor((x - this.originX) / CELL_PX); }
+    private row(y: number): number { return Math.floor((y - this.originY) / CELL_PX); }
 
     // Ground height (world px) at (x, y): the highest raised kerb there, else 0.
     public heightAt(x: number, y: number): number {
         let h = 0;
-        for (const k of this.kerbs) {
+        const column = this.column(x), row = this.row(y);
+        if (!(column >= 0 && column < this.columns && row >= 0 && row < this.rows)) return h;
+        for (const k of this.cells[row * this.columns + column]) {
             if (x < k.box.minX || x > k.box.maxX || y < k.box.minY || y > k.box.maxY) continue;
             const p = { x, y };
             if (!inside(p, k.ring)) continue;

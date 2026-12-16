@@ -452,6 +452,17 @@ export class Track {
         return this.surface ? this.surface.castRay(x, y, angleDeg, maxLength) : maxLength;
     }
 
+    // castDrivableRay in two parts, for rays that share a start point (a
+    // car's rays, RAY_ORIGINS): what the point is on, once …
+    public drivableRayStart(x: number, y: number): number {
+        return this.surface ? this.surface.rayStart(x, y) : 0;
+    }
+
+    // … then each ray from it.
+    public castDrivableRayFrom(x: number, y: number, start: number, angleDeg: number, maxLength: number): number {
+        return this.surface ? this.surface.castRayFrom(x, y, start, angleDeg, maxLength) : maxLength;
+    }
+
     // True if the segment (x1, y1) → (x2, y2) leaves the drivable surface
     // (asphalt + kerbs) — e.g. a sharp inner corner poking into the side of a
     // car. No outline → false.

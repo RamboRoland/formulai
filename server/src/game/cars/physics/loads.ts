@@ -31,7 +31,7 @@ export const axleLoads = (staticFront: number, staticRear: number, massKg: numbe
 // lifted. Roll moves side force × cgHeight / mean track across the kart,
 // the rear its static share; the steering's caster jacking adds `jacking`
 // of the wheel's static load at full lock (delta = front wheel angle,
-// rad). Lifted when the two take all the inner wheel's load (lateralG of
+// rad; `jackingRear` = jackingTransfer(...).rear, the tick's). Lifted when the two take all the inner wheel's load (lateralG of
 // the last substep; braking unloads the rear → it lifts sooner). Roll
 // alone lifts it fully only past ~2 g (partly before: ~0.42 of the load
 // moved per g on the rental karts, braking-strength 2f): in a kart the steering does it, in slow
@@ -40,9 +40,9 @@ export const axleLoads = (staticFront: number, staticRear: number, massKg: numbe
 // liftSeconds (lag). `extraRear` (N) = more taken off the inner rear: a
 // raised kerb's frame twist (physics/kerb.ts; − = pressed on).
 export const innerRearLift = (slip: SlipValues, rearWheelLoad: number, lateralG: number, staticFront: number, staticRear: number,
-    delta: number, sinWheelLock: number, meanTrackMeters: number, extraRear = 0): number => {
+    jackingRear: number, meanTrackMeters: number, extraRear = 0): number => {
     const rollLoadTransfer = Math.abs(lateralG) * slip.massKg * G * slip.cgHeightMeters / meanTrackMeters;
-    const jackingLoad = jackingTransfer(slip, staticRear, delta, sinWheelLock).rear + extraRear;
+    const jackingLoad = jackingRear + extraRear;
     return rearWheelLoad > 0 ? Math.max(0, 1 - (rollLoadTransfer * staticRear / (staticFront + staticRear) + jackingLoad) / rearWheelLoad) : 0;
 };
 

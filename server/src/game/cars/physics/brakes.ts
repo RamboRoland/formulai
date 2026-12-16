@@ -55,5 +55,8 @@ export const stribeck = (rubbingSpeed: number): number => 1 + STRIBECK_RISE * Ma
 // The brake torque on the axle (N·m): 2 pad faces × μ × Stribeck(rubbing
 // speed) × clamp × pad radius. pedal 0..1, clampForce = fullClampForce,
 // omega the axle's spin (rad/s; 0 = the static end).
+// No pedal → no torque: the same ±0 the product gives (every other factor is
+// finite and positive), without Stribeck's exp.
 export const brakeTorque = (pedal: number, clampForce: number, brakes: BrakeValues, omega: number): number =>
-    2 * brakes.padFriction * stribeck(omega * brakes.padRadiusMeters) * pedal * clampForce * brakes.padRadiusMeters;
+    pedal === 0 ? pedal
+        : 2 * brakes.padFriction * stribeck(omega * brakes.padRadiusMeters) * pedal * clampForce * brakes.padRadiusMeters;

@@ -27,13 +27,6 @@ export const alongNose = (speed: number, driveForce: number, resistance: number,
     return Math.sign(pushed) * slowed;
 };
 
-// The front wheels' forces (each in its own direction `angle`, rad) in
-// the body: side (N, + = right) and drag (N, the scrub, slows the car).
-export const frontForces = (wheels: { side: number; angle: number }[]): { side: number; drag: number } => ({
-    side: wheels.reduce((sum, wheel) => sum + wheel.side * Math.cos(wheel.angle), 0),
-    drag: wheels.reduce((sum, wheel) => sum + wheel.side * Math.sin(wheel.angle), 0),
-});
-
 // One substep of the dynamic bicycle model: the axles' side forces (N),
 // `longitudinalAccel` (m/s², the forces along the nose ÷ m: rear tyres, front scrub,
 // rolling, drag), the rear axle's own moment (N·m); a / b = CoG → front /

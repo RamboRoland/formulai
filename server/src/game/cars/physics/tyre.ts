@@ -5,6 +5,8 @@
 // (.claude/tasks/braking-strength.md 1c–2c). Short math names (kappa,
 // alpha, Fz, B / C / E, the TMeasy values): SYMBOLS.md.
 
+import { hypot } from "./hypot";
+
 // The lowest speed the slips are worked out with (m/s; no ÷ 0 near
 // standstill): slip angles and the rear's slip ratio κ.
 const SLIP_MIN_SPEED = 1;
@@ -65,10 +67,10 @@ export const frontKartTyre = (gripG: number, wheelLoad: number): { force: (alpha
 
 // A steered wheel's slip angle (rad, + = it moves to the right of where
 // it points): its velocity (vx along the nose, vy across, m/s) in its own
-// direction wheelAngle (rad).
-export const wheelSlip = (vx: number, vy: number, wheelAngle: number): number =>
-    Math.atan((-vx * Math.sin(wheelAngle) + vy * Math.cos(wheelAngle))
-        / slipSpeed(vx * Math.cos(wheelAngle) + vy * Math.sin(wheelAngle)));
+// direction — the cos / sin of its wheel angle (Car.slide: once per tick).
+export const wheelSlip = (vx: number, vy: number, cosWheelAngle: number, sinWheelAngle: number): number =>
+    Math.atan((-vx * sinWheelAngle + vy * cosWheelAngle)
+        / slipSpeed(vx * cosWheelAngle + vy * sinWheelAngle));
 
 // An unsteered axle's slip angle (rad): across / along (m/s).
 export const axleSlip = (across: number, along: number): number =>
@@ -162,11 +164,31 @@ const lookup = (table: number[], Fz: number) => {
 // TMeasy's names: dFx0 / dFy0 initial slope (N per unit slip), FxM / FyM
 // peak force, sxM / syM slip at the peak, FxS / FyS sliding force, sxS /
 // syS slip where full sliding starts.
-// Returns [Fx, Fy, dFx/dκ at κ = 0 (rearAxle.spinStep)] in one reused
-// tuple (no allocation per substep) — read it at once.
-const forces: [number, number, number] = [0, 0, 0];
-export const tmeasy = (kappa: number, tanAlpha: number, Fz: number, Dy: number, slideGrip: number): [number, number, number] => {
-    if (Fz <= 0 || Dy <= 0) { forces[0] = 0; forces[1] = 0; forces[2] = 0; return forces; }
+// The work is split in two (the same arithmetic, only not repeated): the
+// values that depend on the wheel's load alone (tmeasyLoad, once per wheel
+// per substep) and the force at a slip (tmeasyForce — Car calls it twice per
+// wheel at one load: the force, and at κ + a step for the axle's slope).
+// tmeasy = both in one call.
+// tmeasyForce returns [Fx, Fy, dFx/dκ at κ = 0 (rearAxle.spinStep)] in one
+// reused tuple (no allocation per substep) — read it at once.
+export type TmeasyLoad = {
+    // Fz <= 0 or Dy <= 0: no force at all.
+    none: boolean;
+    dFx0: number; FxM: number; FxS: number; dFy0: number; FyM: number; FyS: number;
+    // The normalising factors (carpy: hsxn / hsyn).
+    normaliseX: number; normaliseY: number;
+    // In normalised units: dFx0 / dFy0 × the factor, the peaks' and the
+    // full-sliding slips ÷ the factor.
+    slopeX: number; slopeY: number; peakX: number; peakY: number; slideX: number; slideY: number;
+};
+export const newTmeasyLoad = (): TmeasyLoad => ({
+    none: true, dFx0: 0, FxM: 0, FxS: 0, dFy0: 0, FyM: 0, FyS: 0,
+    normaliseX: 1, normaliseY: 1, slopeX: 0, slopeY: 0, peakX: 0, peakY: 0, slideX: 0, slideY: 0,
+});
+// Fills `out` for this load (Fz, N) and peak (Dy, N); returns it.
+export const tmeasyLoad = (out: TmeasyLoad, Fz: number, Dy: number, slideGrip: number): TmeasyLoad => {
+    out.none = Fz <= 0 || Dy <= 0;
+    if (out.none) return out;
     const dFx0 = Dy * fastestLapShapeBx(Fz) * FASTEST_LAP_REAR.pCx1, FxM = Dy, sxM = lookup(PEAK_KAPPA_BY_LOAD, Fz),
         FxS = Dy * lookup(LOCKED_FX_BY_LOAD, Fz), sxS = 1;
     const dFy0 = Dy * fastestLapShapeBy(Fz) * FASTEST_LAP_REAR.pCy1, FyM = Dy, syM = lookup(PEAK_TAN_ALPHA_BY_LOAD, Fz),
@@ -177,21 +199,33 @@ export const tmeasy = (kappa: number, tanAlpha: number, Fz: number, Dy: number, 
     // hsyn).
     const normaliseX = sxM / (sxM + syM) + peakSlopeRatioX / (peakSlopeRatioX + peakSlopeRatioY);
     const normaliseY = syM / (sxM + syM) + peakSlopeRatioY / (peakSlopeRatioX + peakSlopeRatioY);
+    out.dFx0 = dFx0; out.FxM = FxM; out.FxS = FxS; out.dFy0 = dFy0; out.FyM = FyM; out.FyS = FyS;
+    out.normaliseX = normaliseX; out.normaliseY = normaliseY;
+    out.slopeX = dFx0 * normaliseX; out.slopeY = dFy0 * normaliseY;
+    out.peakX = sxM / normaliseX; out.peakY = syM / normaliseY;
+    out.slideX = sxS / normaliseX; out.slideY = syS / normaliseY;
+    return out;
+};
+const forces: [number, number, number] = [0, 0, 0];
+// The force at slip ratio κ and tan α (+ = the force pushes +) for a wheel
+// whose load part is `load`.
+export const tmeasyForce = (load: TmeasyLoad, kappa: number, tanAlpha: number): [number, number, number] => {
+    if (load.none) { forces[0] = 0; forces[1] = 0; forces[2] = 0; return forces; }
     // sxn / syn: the normalised slips ŝx, ŝy (carpy: Sxn / Syn); s: the
     // combined slip (≥ 0).
-    const sxn = kappa / normaliseX, syn = tanAlpha / normaliseY;
+    const sxn = kappa / load.normaliseX, syn = tanAlpha / load.normaliseY;
     const s = Math.sqrt(sxn * sxn + syn * syn);
-    forces[2] = dFx0;
+    forces[2] = load.dFx0;
     if (s < 1e-9) { forces[0] = 0; forces[1] = 0; return forces; }
     // φ: the direction of the combined slip.
     const cosPhi = sxn / s, sinPhi = syn / s;
     // In that direction: dF0 initial slope, FM / sM peak force and its slip,
     // FS / sS sliding force and the slip where sliding starts; F the force.
-    const dF0 = Math.hypot(dFx0 * normaliseX * cosPhi, dFy0 * normaliseY * sinPhi);
-    const FM = Math.hypot(FxM * cosPhi, FyM * sinPhi);
-    const sM = Math.hypot(sxM / normaliseX * cosPhi, syM / normaliseY * sinPhi);
-    const FS = Math.hypot(FxS * cosPhi, FyS * sinPhi);
-    const sS = Math.hypot(sxS / normaliseX * cosPhi, syS / normaliseY * sinPhi);
+    const dF0 = hypot(load.slopeX * cosPhi, load.slopeY * sinPhi);
+    const FM = hypot(load.FxM * cosPhi, load.FyM * sinPhi);
+    const sM = hypot(load.peakX * cosPhi, load.peakY * sinPhi);
+    const FS = hypot(load.FxS * cosPhi, load.FyS * sinPhi);
+    const sS = hypot(load.slideX * cosPhi, load.slideY * sinPhi);
     let F: number;
     // sigma: where s sits within the current curve piece (0..1).
     if (s <= sM) {
@@ -206,3 +240,6 @@ export const tmeasy = (kappa: number, tanAlpha: number, Fz: number, Dy: number, 
     forces[0] = F * cosPhi; forces[1] = F * sinPhi;
     return forces;
 };
+const oneWheel = newTmeasyLoad();
+export const tmeasy = (kappa: number, tanAlpha: number, Fz: number, Dy: number, slideGrip: number): [number, number, number] =>
+    tmeasyForce(tmeasyLoad(oneWheel, Fz, Dy, slideGrip), kappa, tanAlpha);
