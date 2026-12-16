@@ -40,14 +40,26 @@ export const engineTorque = (drive: DriveValues, clutch: ClutchValues, gas: numb
     return throttle * available - (engineSpin > 0 ? (1 - throttle) * clutch.frictionNm : 0);
 };
 
+// What a kart's clutch works out from its own values alone (once per kart
+// class, kartConstants): ω_engage (rad/s) and its square, lock² − engage²,
+// the engine's torque at lockRpm, and the locked inertia (the axle + the
+// engine through the gearing, rearAxle.axleInertia).
+export type ClutchConstants = { engage: number; engageSquared: number; range: number; atLock: number; lockedInertia: number };
+export const clutchConstants = (drive: DriveValues, clutch: ClutchValues): ClutchConstants => {
+    const engage = clutch.engageRpm * RAD_PER_RPM, lock = clutch.lockRpm * RAD_PER_RPM;
+    return {
+        engage, engageSquared: engage * engage, range: lock * lock - engage * engage,
+        atLock: drive.torqueCurve ? torqueAt(drive.torqueCurve, clutch.lockRpm) : drive.torqueNm!,
+        lockedInertia: axleInertia(drive),
+    };
+};
+
 // What the clutch can pass (N·m) at engineSpin: 0 below engageRpm, ∝ (ω² −
 // ω_engage²) above, the engine's torque at lockRpm there (so locked from
 // lockRpm on at full gas).
-export const clutchCapacity = (drive: DriveValues, clutch: ClutchValues, engineSpin: number): number => {
-    const engage = clutch.engageRpm * RAD_PER_RPM, lock = clutch.lockRpm * RAD_PER_RPM;
-    if (engineSpin <= engage) return 0;
-    const atLock = drive.torqueCurve ? torqueAt(drive.torqueCurve, clutch.lockRpm) : drive.torqueNm!;
-    return atLock * (engineSpin * engineSpin - engage * engage) / (lock * lock - engage * engage);
+export const clutchCapacity = (parts: ClutchConstants, engineSpin: number): number => {
+    if (engineSpin <= parts.engage) return 0;
+    return parts.atLock * (engineSpin * engineSpin - parts.engageSquared) / parts.range;
 };
 
 export const idleSpin = (clutch: ClutchValues): number => clutch.idleRpm * RAD_PER_RPM;
@@ -63,15 +75,16 @@ export type EngineAxle = { wheelSpin: number; engineSpin: number; clutchLocked: 
 // on its own (the engine: I·ω̇ = torque − passed); the slip closing with the
 // shoes grabbing → locked again. brake, Fx, longitudinalStiffness, vx, dvx:
 // as rearAxle.spinStep; governed: the governor / limiter cuts the throttle.
-export const clutchStep = (state: EngineAxle, drive: DriveValues, clutch: ClutchValues, gas: number, governed: boolean, dt: number,
+// parts: the kart's clutchConstants.
+export const clutchStep = (state: EngineAxle, drive: DriveValues, clutch: ClutchValues, parts: ClutchConstants, gas: number, governed: boolean, dt: number,
     brake: number, Fx: number, longitudinalStiffness: number, vx: number, dvx: number, wheelRadius: number): void => {
     const ratio = drive.gearRatio, engineInertia = drive.engineInertia ?? 0;
     const torque = engineTorque(drive, clutch, gas, state.engineSpin, governed);
-    const capacity = clutchCapacity(drive, clutch, state.engineSpin);
+    const capacity = clutchCapacity(parts, state.engineSpin);
     const toTyre = ratio * drive.efficiency / wheelRadius; // N at the tyre per N·m at the crank
     let locked = state.clutchLocked;
     if (locked) {
-        const spin = spinStep(state.wheelSpin, dt, torque * toTyre, brake, Fx, longitudinalStiffness, vx, dvx, wheelRadius, axleInertia(drive));
+        const spin = spinStep(state.wheelSpin, dt, torque * toTyre, brake, Fx, longitudinalStiffness, vx, dvx, wheelRadius, parts.lockedInertia);
         const through = torque - engineInertia * ratio * (spin - state.wheelSpin) / dt; // what the clutch must pass
         if (Math.abs(through) <= capacity) { state.wheelSpin = spin; state.engineSpin = spin * ratio; }
         else locked = false;

@@ -9,17 +9,20 @@ import { axleDrive, drivePush, fullPull, governed, liftOffForce, type DriveValue
 import { airDrag } from "./physics/resistance";
 import { brakeTorque, type BrakeValues } from "./physics/brakes";
 import { axleSlip, newTmeasyLoad, peakGrip, slipSpeed, tmeasyForce, tmeasyLoad, wheelSlip } from "./physics/tyre";
-import { axleInertia, isLocked, outerBrakeMoment, rearAxleMoment, reverseBrake, slipRatio, spinStep, spoolForce } from "./physics/rearAxle";
+import { isLocked, outerBrakeMoment, rearAxleMoment, reverseBrake, slipRatio, spinStep, spoolForce } from "./physics/rearAxle";
 import { axleLoads, innerRearLift, jackingTransfer, lag, TRANSFER_SECONDS } from "./physics/loads";
 import { kartConstants } from "./physics/kartConstants";
 import { kerbDiagonal, kerbWarpLoads } from "./physics/kerb";
-import { carPointAt } from "../engine/carBody";
+import { carPointsAt } from "../engine/carBody";
 import { frontWheels, steeringWheel, wheelAngleFrom } from "./physics/steering";
 import { alongNose, integrate, kinematicBlend, SLIP_SUBSTEPS, steer, toDegrees, type Body } from "./physics/chassis";
 
 // The rear wheels' TMeasy load parts (tyre.tmeasyLoad): scratch, filled and
 // read within one substep (no allocation per substep).
 const INNER_REAR_TYRE = newTmeasyLoad(), OUTER_REAR_TYRE = newTmeasyLoad();
+// The four wheels' places (kerbDiagonalAt: [fx, fy, …] in, [x, y, …] px
+// out): scratch, filled and read within one call.
+const WHEEL_PLACES = [0, 0, 0, 0, 0, 0, 0, 0], WHEEL_POINTS = [0, 0, 0, 0, 0, 0, 0, 0];
 
 // The physics, one module per part (physics/): tyre (slip + load → force:
 // front Magic Formula, rear TMeasy combined slip, load sensitivity), loads
@@ -425,26 +428,33 @@ export abstract class Car {
             const sideSlip = -rearAcross / slipSpeed(body.vx);
             const innerShare = Math.max(0, Math.min(2, this.rearLift));
             const innerLoad = rearWheelLoad * innerShare, outerLoad = rearWheelLoad * (2 - innerShare);
+            // Both wheels on the same load (the inner one fully down, rearLift
+            // 1: driving straight) → the same peak and forces (the same
+            // functions of the same numbers): the outer wheel's are the inner's.
+            const sameLoad = innerLoad === outerLoad;
             const innerPeak = peakGrip(this.gripG, innerLoad, staticRear / 2, loadSensitivity);
-            const outerPeak = peakGrip(this.gripG, outerLoad, staticRear / 2, loadSensitivity);
+            const outerPeak = sameLoad ? innerPeak : peakGrip(this.gripG, outerLoad, staticRear / 2, loadSensitivity);
             // Each wheel's load part once (tyre.tmeasyLoad), its force at κ
             // and at κ + a step (the slope below). tmeasyForce returns one
             // reused tuple: read each wheel's numbers at once.
             const innerTyre = tmeasyLoad(INNER_REAR_TYRE, innerLoad, innerPeak, slip.slideGrip);
-            const outerTyre = tmeasyLoad(OUTER_REAR_TYRE, outerLoad, outerPeak, slip.slideGrip);
+            const outerTyre = sameLoad ? innerTyre : tmeasyLoad(OUTER_REAR_TYRE, outerLoad, outerPeak, slip.slideGrip);
             const innerForces = tmeasyForce(innerTyre, kappa, sideSlip);
             const innerFx = innerForces[0], innerFy = innerForces[1];
-            const outerForces = tmeasyForce(outerTyre, kappa, sideSlip);
-            const outerFx = outerForces[0], outerFy = outerForces[1];
+            let outerFx = innerFx, outerFy = innerFy;
+            if (!sameLoad) {
+                const outerForces = tmeasyForce(outerTyre, kappa, sideSlip);
+                outerFx = outerForces[0]; outerFy = outerForces[1];
+            }
             const Fx = innerFx + outerFx, rearSide = innerFy + outerFy, rearPeak = innerPeak + outerPeak;
             // The axle's spin is linearised with the tyres' LOCAL slope dFx/dκ
             // (the Jacobian a linearly implicit Euler step uses), at least 0:
             // past the peak the force falls and the wheel runs away — the
             // slope at κ = 0 there would act as extra axle inertia (2e / 2f).
             const kappaStep = 1e-3;
-            const longitudinalStiffness = Math.max(0,
-                (tmeasyForce(innerTyre, kappa + kappaStep, sideSlip)[0]
-                    + tmeasyForce(outerTyre, kappa + kappaStep, sideSlip)[0] - Fx) / kappaStep);
+            const innerFxStepped = tmeasyForce(innerTyre, kappa + kappaStep, sideSlip)[0];
+            const outerFxStepped = sameLoad ? innerFxStepped : tmeasyForce(outerTyre, kappa + kappaStep, sideSlip)[0];
+            const longitudinalStiffness = Math.max(0, (innerFxStepped + outerFxStepped - Fx) / kappaStep);
             // Along the nose: rear tyres, front scrub, rolling + drag (only
             // while moving forward).
             const resistance = body.vx > 0 ? constants.rollingForce + airDrag(drive.dragArea, body.vx) : 0;
@@ -460,8 +470,8 @@ export abstract class Car {
             // A kart with a centrifugal clutch: its engine spins on its own
             // (physics/clutch); without: the drive straight on the axle.
             const dvx = (longitudinalAccel + body.vy * body.r) * dt;
-            if (drive.clutch) clutchStep(this, drive, drive.clutch, gas, wheelSpeed >= this.maxSpeed / 3.6, dt, brakingForce, Fx, longitudinalStiffness, body.vx, dvx, wheelRadius);
-            else this.wheelSpin = spinStep(this.wheelSpin, dt, axleDrive(drive, gas, wheelSpeed, this.maxSpeed), brakingForce, Fx, longitudinalStiffness, body.vx, dvx, wheelRadius, axleInertia(drive));
+            if (drive.clutch) clutchStep(this, drive, drive.clutch, constants.clutch!, gas, wheelSpeed >= this.maxSpeed / 3.6, dt, brakingForce, Fx, longitudinalStiffness, body.vx, dvx, wheelRadius);
+            else this.wheelSpin = spinStep(this.wheelSpin, dt, axleDrive(drive, gas, wheelSpeed, this.maxSpeed), brakingForce, Fx, longitudinalStiffness, body.vx, dvx, wheelRadius, constants.axleInertia);
             const innerLoadMoved = 1 - this.rearLift;
             const spoolWheelForce = spoolForce(slip.axleStiffness, rearWheelLoad, body.r, slip.rearTrackMeters, body.vx, this.gripG, innerLoadMoved, this.rearLift);
             const outerBrake = outerBrakeMoment(-Fx, innerLoadMoved, slip.rearTrackMeters); // braking (−Fx > 0) against the turn, gas (Fx > 0) into it
@@ -534,9 +544,14 @@ export abstract class Car {
         if (typeof this.track?.kerbHeightAt !== 'function') return { innerFront: 0, innerRear: 0 };
         const fx = this.wheelbaseMeters / this.lengthM;
         const rad = (this.angle * Math.PI) / 180, cos = Math.cos(rad), sin = Math.sin(rad); // one pose: carBody.carPoint's cos / sin once
-        const z = (along: number, across: number) => { const p = carPointAt(this, along, across / this.widthM, cos, sin); return this.track.kerbHeightAt(p.x, p.y); };
-        const zFL = z(fx, -slip.frontTrackMeters), zFR = z(fx, slip.frontTrackMeters);
-        const zRL = z(-fx, -slip.rearTrackMeters), zRR = z(-fx, slip.rearTrackMeters);
+        const widthM = this.widthM, places = WHEEL_PLACES;
+        places[0] = fx; places[1] = -slip.frontTrackMeters / widthM;   // FL
+        places[2] = fx; places[3] = slip.frontTrackMeters / widthM;    // FR
+        places[4] = -fx; places[5] = -slip.rearTrackMeters / widthM;   // RL
+        places[6] = -fx; places[7] = slip.rearTrackMeters / widthM;    // RR
+        const p = carPointsAt(this, places, cos, sin, WHEEL_POINTS);
+        const zFL = this.track.kerbHeightAt(p[0], p[1]), zFR = this.track.kerbHeightAt(p[2], p[3]);
+        const zRL = this.track.kerbHeightAt(p[4], p[5]), zRR = this.track.kerbHeightAt(p[6], p[7]);
         if (zFL + zFR + zRL + zRR === 0) return { innerFront: 0, innerRear: 0 };
         return kerbDiagonal(kerbWarpLoads(slip, zFL, zFR, zRL, zRR), delta);
     }

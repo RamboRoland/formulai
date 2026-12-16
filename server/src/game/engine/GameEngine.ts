@@ -8,7 +8,7 @@ import type { ControlsState } from '../types';
 import type { CarRenderState, CarStatsSnapshot } from './RenderSnapshot';
 import { fromKmhToPixels, fromMetersToPixels, fromPixelsToMeters } from '../helper';
 import { RAY_ANGLE_OFFSETS, RAY_START_INDEX, RAY_START_POINTS } from './rays';
-import { carPoint } from './carBody';
+import { carPointAt } from './carBody';
 import { pointAtArc, type RouteLeg } from '../tracks/vector/route';
 
 // One step of game time: the game always advances in exactly this much
@@ -20,6 +20,10 @@ export const STEP_SECONDS = 1 / 60;
 export const MAX_CATCH_UP_STEPS = 10;
 
 const RAY_LENGTH = 1000;
+// tickPlayer's ray start points (x, y, what each is on), reused every tick.
+const rayStartX = new Float64Array(RAY_START_POINTS.length);
+const rayStartY = new Float64Array(RAY_START_POINTS.length);
+const rayStartOn = new Float64Array(RAY_START_POINTS.length);
 // completedMeters: how far ahead of its best point a car is looked for on
 // the route leg each tick (far more than a car moves in one frame).
 const METERS_WINDOW_PX = fromMetersToPixels(10);
@@ -194,8 +198,9 @@ export class GameEngine extends BaseEngine<GameEngineEvents> {
         // Views draw the frame now (after all actors ticked, before 'stats').
         this.emit('stepped', { deltaTimeSeconds });
 
-        // Stats event per player — HUD subscribers filter by playerId.
-        for (const player of this.players.values()) {
+        // Stats event per player — HUD subscribers filter by playerId. Built
+        // only when someone listens (the server doesn't; the getters are pure).
+        if (this.hasListeners('stats')) for (const player of this.players.values()) {
             const stageTime = player.stage().stageTime;
             this.emit('stats', {
                 playerId: player.id,
@@ -282,16 +287,24 @@ export class GameEngine extends BaseEngine<GameEngineEvents> {
         // RAY_ORIGINS) to the edge of the drivable surface (outline + kerbs,
         // Robin 2026-12-13: kerbs drivable) or a tyre wall.
         // Rays from one point share what it is on (drivableRayStart).
+        // One cos / sin for every start point (carPoint's own, same rad).
         const track = player.progress.stage().track;
-        const starts = RAY_START_POINTS.map(([fx, fy]) => {
-            const origin = carPoint(player.car, fx, fy);
-            return { x: origin.x, y: origin.y, on: track.drivableRayStart(origin.x, origin.y) };
-        });
-        player.car.rays = RAY_ANGLE_OFFSETS.map((offset, i) => {
-            const origin = starts[RAY_START_INDEX[i]];
-            const d = track.castDrivableRayFrom(origin.x, origin.y, origin.on, player.car.angle + offset, RAY_LENGTH);
-            return Math.round(d * 100) / 100;
-        });
+        const car = player.car;
+        const rayRad = (car.angle * Math.PI) / 180;
+        const rayCos = Math.cos(rayRad), raySin = Math.sin(rayRad);
+        for (let k = 0; k < RAY_START_POINTS.length; k++) {
+            const origin = carPointAt(car, RAY_START_POINTS[k][0], RAY_START_POINTS[k][1], rayCos, raySin);
+            rayStartX[k] = origin.x;
+            rayStartY[k] = origin.y;
+            rayStartOn[k] = track.drivableRayStart(origin.x, origin.y);
+        }
+        const rays: number[] = [];
+        for (let i = 0; i < RAY_ANGLE_OFFSETS.length; i++) {
+            const k = RAY_START_INDEX[i];
+            const d = track.castDrivableRayFrom(rayStartX[k], rayStartY[k], rayStartOn[k], car.angle + RAY_ANGLE_OFFSETS[i], RAY_LENGTH);
+            rays.push(Math.round(d * 100) / 100);
+        }
+        car.rays = rays;
 
         // Player lap-time bucket (Player expects ms).
         player.addLapTime(deltaTimeSeconds * 1000);
@@ -500,29 +513,34 @@ export class GameEngine extends BaseEngine<GameEngineEvents> {
         const cos = Math.cos(rad), sin = Math.sin(rad);
         const centerX = x + car.widthPx / 2;
         const centerY = y + car.lengthPx / 2;
-        // (along the nose, to the right) px → world, around the box's centre.
-        const at = (along: number, right: number) => ({ x: centerX + along * cos - right * sin, y: centerY + along * sin + right * cos });
-        const ring = (points: { x: number; y: number }[], crosses: (a: { x: number; y: number }, b: { x: number; y: number }) => boolean) =>
-            points.some((a, i) => crosses(a, points[(i + 1) % points.length]));
         const track = car.track;
 
         // The tyres' outer sides: ± half the wheelbase along, ± half the track
-        // + half the tyre width across (front / rear their own).
+        // + half the tyre width across (front / rear their own). Corners
+        // (along the nose, to the right) px → world, around the box's centre,
+        // in ring order: front-left, front-right, rear-right, rear-left.
         const halfBase = fromMetersToPixels(car.wheelbaseMeters) / 2;
         const frontTrack = car.slip?.frontTrackMeters ?? car.widthM * 0.8, rearTrack = car.slip?.rearTrackMeters ?? car.widthM * 0.8;
         const [frontTyre, rearTyre] = car.tyreWidthMeters;
         const frontOut = fromMetersToPixels(frontTrack + frontTyre) / 2, rearOut = fromMetersToPixels(rearTrack + rearTyre) / 2;
-        const wheels = [at(halfBase, -frontOut), at(halfBase, frontOut), at(-halfBase, rearOut), at(-halfBase, -rearOut)];
-        if (wheels.some(w => track.isPointColliding(w.x, w.y))) return true;
-        if (ring(wheels, (a, b) => track.segmentCrossesEdge(a.x, a.y, b.x, b.y))) return true;
+        quadCorners(centerX, centerY, cos, sin, halfBase, -frontOut, halfBase, frontOut, -halfBase, rearOut, -halfBase, -rearOut);
+        for (let i = 0; i < 4; i++) if (track.isPointColliding(quad[2 * i], quad[2 * i + 1])) return true;
+        for (let i = 0; i < 4; i++) {
+            const j = (i + 1) % 4;
+            if (track.segmentCrossesEdge(quad[2 * i], quad[2 * i + 1], quad[2 * j], quad[2 * j + 1])) return true;
+        }
 
         // The body against the tyre walls.
         const walls = track.geometry?.walls;
         if (!walls) return false;
         const halfLength = car.lengthPx / 2, halfWidth = car.widthPx / 2;
-        const body = [at(-halfLength, -halfWidth), at(halfLength, -halfWidth), at(halfLength, halfWidth), at(-halfLength, halfWidth)];
-        if (body.some(c => walls.contains(c.x, c.y))) return true;
-        return ring(body, (a, b) => walls.segmentHits(a.x, a.y, b.x, b.y));
+        quadCorners(centerX, centerY, cos, sin, -halfLength, -halfWidth, halfLength, -halfWidth, halfLength, halfWidth, -halfLength, halfWidth);
+        for (let i = 0; i < 4; i++) if (walls.contains(quad[2 * i], quad[2 * i + 1])) return true;
+        for (let i = 0; i < 4; i++) {
+            const j = (i + 1) % 4;
+            if (walls.segmentHits(quad[2 * i], quad[2 * i + 1], quad[2 * j], quad[2 * j + 1])) return true;
+        }
+        return false;
     }
 
     private checkSectorLinePass(player: Player): void {
@@ -591,6 +609,20 @@ export class GameEngine extends BaseEngine<GameEngineEvents> {
 }
 
 
+// checkCarCollision's four corners (x, y interleaved), reused every call.
+const quad = new Float64Array(8);
+
+// Fills `quad` with four points given as (along the nose, to the right) px
+// around (centerX, centerY) — the same sums as checkCarCollision always
+// made.
+function quadCorners(centerX: number, centerY: number, cos: number, sin: number,
+    a0: number, r0: number, a1: number, r1: number, a2: number, r2: number, a3: number, r3: number): void {
+    quad[0] = centerX + a0 * cos - r0 * sin; quad[1] = centerY + a0 * sin + r0 * cos;
+    quad[2] = centerX + a1 * cos - r1 * sin; quad[3] = centerY + a1 * sin + r1 * cos;
+    quad[4] = centerX + a2 * cos - r2 * sin; quad[5] = centerY + a2 * sin + r2 * cos;
+    quad[6] = centerX + a3 * cos - r3 * sin; quad[7] = centerY + a3 * sin + r3 * cos;
+}
+
 // Slack for the skip below (px): arcs are sums of hypot lengths, rounded
 // ~1e-9 px — far less.
 const SKIP_EPS_PX = 1e-6;
@@ -654,6 +686,9 @@ function nearOnNeighbourLeg(legs: RouteLeg[], routeArcs: number[][], leg: number
 // segment `seed` (one near the car, inside the window) before that — it
 // only decides what is skipped; the scan keeps its order and its strict <,
 // so the winner, a tie and their numbers are what the full scan gives.
+// The skip test measures |C - points[i]| with sqrt, not hypot (~3× faster
+// in V8): the two differ by an ulp, far inside SKIP_EPS_PX, so the skip
+// stays safe and only what is skipped could move — never the result.
 function nearestOnLeg(points: { x: number; y: number }[], arcs: number[], cx: number, cy: number, from: number, ref: number, limit: number, seed = from): { dist: number; arc: number; seg: number } {
     const last = points.length - 1;
     const inWindow = seed >= from && seed < last && arcs[seed] - ref <= limit;
@@ -661,17 +696,19 @@ function nearestOnLeg(points: { x: number; y: number }[], arcs: number[], cx: nu
     let dist = Infinity, arc = 0, seg = from;
     for (let i = from; i < last && arcs[i] - ref <= limit; i++) {
         const a = points[i], b = points[i + 1];
-        const r = Math.hypot(cx - a.x, cy - a.y) - bound - SKIP_EPS_PX;
+        const ax = cx - a.x, ay = cy - a.y;
+        const r = Math.sqrt(ax * ax + ay * ay) - bound - SKIP_EPS_PX;
         if (r > 0 && arcs[i + 1] - arcs[i] < r) {
+            const start = arcs[i];
             let j = i + 1;
-            while (j < last && arcs[j + 1] - arcs[i] < r) j++;
+            while (j < last && arcs[j + 1] - start < r) j++;
             i = j - 1;
             continue;
         }
         const dx = b.x - a.x, dy = b.y - a.y;
         const len2 = dx * dx + dy * dy;
         if (len2 < 1e-12) continue;
-        const t = Math.max(0, Math.min(1, ((cx - a.x) * dx + (cy - a.y) * dy) / len2));
+        const t = Math.max(0, Math.min(1, (ax * dx + ay * dy) / len2));
         const d = Math.hypot(cx - (a.x + dx * t), cy - (a.y + dy * t));
         if (d < dist) {
             dist = d;

@@ -123,8 +123,10 @@ export class Track {
     // The start sector line's path and where the start line sits on it
     // (behindStart). null without a start sector line.
     private readonly startOnPath: { path: FlatPath; s: number; dir: 1 | -1 } | null;
-    // leadIn cache, by car length + box.
-    private readonly leadIns = new Map<string, number>();
+    // leadIn cache, by car length, then box (number keys: no key string
+    // built per call — Map's SameValueZero tells the same lengths apart as
+    // their strings did).
+    private readonly leadIns = new Map<number, Map<number, number>>();
     // Sector lines in lap order (start first, finish last on one-way):
     // straight across the track at each sector line, edge to edge of the
     // outline (same code as the editor's Layout tab).
@@ -359,12 +361,14 @@ export class Track {
     // same measure as the counting, so a fresh spawn is exactly 0 — in a
     // curve the columns sit a bit off `back + half length`). Cached.
     public leadIn(carLengthPx: number, slot = 0): number {
-        const key = `${carLengthPx}:${this.grid.length > 0 ? slot % this.grid.length : 0}`;
-        let d = this.leadIns.get(key);
+        const box = this.grid.length > 0 ? slot % this.grid.length : 0;
+        let byBox = this.leadIns.get(carLengthPx);
+        if (!byBox) this.leadIns.set(carLengthPx, byBox = new Map());
+        let d = byBox.get(box);
         if (d === undefined) {
             const s = this.spawn(carLengthPx, slot);
             d = this.behindStart(s.x, s.y) ?? (this.gridBox(slot)?.back ?? SPAWN_GAP_PX) + carLengthPx / 2;
-            this.leadIns.set(key, d);
+            byBox.set(box, d);
         }
         return d;
     }

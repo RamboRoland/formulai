@@ -29,8 +29,7 @@ export const wheelAngleFrom = (steeringAngle: number, wheelLock: number, steerin
 // whole axle; each carries 1 / length of the axle's grip).
 export const frontWheels = (delta: number, L: number, frontTrackMeters: number): number[] => {
     const radius = Math.abs(delta) > 1e-4 ? L / Math.tan(Math.abs(delta)) : 0;
-    return radius > 0
-        ? [Math.atan(L / Math.max(radius - frontTrackMeters / 2, 1e-3)), Math.atan(L / (radius + frontTrackMeters / 2))]
-            .map(wheelAngle => Math.sign(delta) * wheelAngle)
-        : [0];
+    if (!(radius > 0)) return [0];
+    const side = Math.sign(delta);
+    return [side * Math.atan(L / Math.max(radius - frontTrackMeters / 2, 1e-3)), side * Math.atan(L / (radius + frontTrackMeters / 2))];
 };
