@@ -76,7 +76,14 @@ export type OutlineNode = {
     in?: Vector;
     out?: Vector;
     asymmetric?: boolean;
+    on?: KerbLink;     // kerb nodes only: attached to another kerb's side
 };
+
+// A kerb node attached to another kerb (.claude/tasks/kerb-attach.md): it
+// sits on kerb `kerb` (its id)'s side `side` (that kerb's node side → side
+// + 1) at share `t` (0..1) of that side's length as built
+// (vector/kerbRings.ts) — it follows that kerb when it changes.
+export type KerbLink = { kerb: string; side: number; t: number };
 
 // A row of tyres (0.6 m each) along an OPEN bezier chain of bend points —
 // same node shape as the outline. Collides as a smooth band; drawn as tyres.
@@ -96,6 +103,7 @@ export type TyreWall = {
 // "a toggle on flat or not") is painted at track level: no rise, its
 // profile ignored.
 export type Kerb = {
+    id?: string;               // stable id (other kerbs attach to it by this); unique per track
     nodes: OutlineNode[];      // ≥ 3; closed (the last connects back to the first)
     flat?: boolean;            // true = no rise (painted at track level); omitted = raised
     band?: KerbBand;           // a kerb ALONG the edge (its points are rebuilt from this + the edge); omitted = free (hand-placed points)

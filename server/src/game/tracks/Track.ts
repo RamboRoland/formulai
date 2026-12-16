@@ -7,7 +7,7 @@ import { buildRoute, pathLength, pointAtArc, type Route } from './vector/route';
 import { carCorners } from '../engine/carBody';
 import { drawGridLines, gridLines, gridSlots, EDGE_PAINT_M, GRID_PAINT_M, type GridSlot } from './vector/grid';
 import { buildOutlineGeometry, flattenOutline, sectorLineEnds, outlinePath } from './vector/outlineShape';
-import { followEdge } from './vector/edgeFollow';
+import { buildKerbs } from './vector/kerbRings';
 import { checkeredCells, drawCheckeredLine } from './vector/checkered';
 import { drawTyreWalls, tyreCenters } from './vector/tyreWalls';
 import type { Bounds, TrackGeometry } from './vector/geometry';
@@ -403,7 +403,7 @@ export class Track {
     public kerbRings(): { x: number; y: number }[][] {
         if (this.kerbs.length === 0) return [];
         const edges = this.outline ? flattenOutline(this.outline) : [];
-        return this.kerbs.map(k => followEdge(k.nodes, edges, EDGE_PAINT_PX + 0.5));
+        return buildKerbs(this.kerbs, edges, EDGE_PAINT_PX + 0.5).rings;
     }
 
     public tyres(): { x: number; y: number }[] {

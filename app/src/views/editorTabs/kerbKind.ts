@@ -3,8 +3,8 @@ import { KERB_DEFAULTS, type Kerb, type OutlineRing } from '~/tracks/types';
 import { flattenOutline } from '~/tracks/vector/outlineShape';
 import { kerbAlongEdge } from '~/tracks/vector/kerbBand';
 import { fromMetersToPixels } from '~/helper';
-import { EDGE_PAINT_M } from '~/tracks/vector/grid';
-import { checkbox, numberInput, select, shapePath, type AreaKind } from './AreaEditor';
+import { checkbox, numberInput, ringPath, select, type AreaKind } from './AreaEditor';
+import { detachFrom, kerbShape, nearestKerbSide, refreshKerbs, relinkTo } from './kerbAttach';
 import type { VectorTrackState } from './EditorTab';
 
 type Xy = { x: number; y: number };
@@ -23,6 +23,7 @@ export function rebuildBand(kerb: Kerb, state: VectorTrackState): boolean {
     kerb.nodes = r.nodes;
     band.side = r.side;
     builtFor.set(kerb, outlineKey(state.outline));
+    relinkTo(state, kerb);   // its points are new: the points attached to it find their place again
     return true;
 }
 
@@ -78,7 +79,7 @@ export const kerbKind: AreaKind<Kerb> = {
         ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
         ctx.lineWidth = 1.5 / zoom;
         if (kerb.flat) ctx.setLineDash([5 / zoom, 4 / zoom]);
-        shapePath(ctx, kerb.nodes, state);   // a connected kerb runs along the edge
+        ringPath(ctx, kerbShape(state, kerb, false));   // a connected kerb runs along the edge, an attached side along its kerb
         ctx.stroke();
         // Connected: how far the game draws it — in over the painted edge
         // line (Track.kerbRings' inset), dashed yellow.
@@ -87,12 +88,19 @@ export const kerbKind: AreaKind<Kerb> = {
             ctx.strokeStyle = 'rgba(255, 207, 51, 0.9)';
             ctx.lineWidth = 1 / zoom;
             ctx.setLineDash([3 / zoom, 3 / zoom]);
-            shapePath(ctx, kerb.nodes, state, fromMetersToPixels(EDGE_PAINT_M) + 0.5);
+            ringPath(ctx, kerbShape(state, kerb, true));
             ctx.stroke();
         }
         ctx.restore();
     },
     rowLabel: (kerb, m2) => `${kerb.band ? 'along edge · ' : ''}${kerb.flat ? 'flat' : 'raised'} · ${kerb.stripes === 'along' ? 'along' : 'across'} · ${m2.toFixed(1)} m²`,
+    attach: {
+        refresh: state => { refreshKerbs(state); },
+        shape: (state, kerb) => kerbShape(state, kerb, true),
+        nearest: (state, self, p, reach) => nearestKerbSide(state, self, p, reach),
+        structureChanged: (state, kerb) => relinkTo(state, kerb),
+        removed: (state, kerb) => detachFrom(state, kerb),
+    },
     handles(kerb, state) {
         const band = kerb.band;
         if (!band) return null;

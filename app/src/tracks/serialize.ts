@@ -1,5 +1,5 @@
 import { Vector } from '~/components/Vector';
-import { mainPath, type Anchor, type SectorLine, type GridSettings, type Kerb, type KerbBand, type TrackArea, type Layout, type MainSectorLine, type OutlineNode, type OutlineRing, type TrackJSON, type TrackPath, type TyreWall } from './types';
+import { mainPath, type Anchor, type SectorLine, type GridSettings, type Kerb, type KerbBand, type KerbLink, type TrackArea, type Layout, type MainSectorLine, type OutlineNode, type OutlineRing, type TrackJSON, type TrackPath, type TyreWall } from './types';
 import { normalizeLapOrder, normalizeStartFinish } from './vector/layout';
 import { GRID_MIN_SLOTS } from './vector/grid';
 
@@ -203,6 +203,12 @@ export function deserializeTrack(raw: unknown): TrackData {
     if (j.vector.kerbs !== undefined) {
         if (!Array.isArray(j.vector.kerbs)) throw new Error('"vector.kerbs" must be a list.');
         kerbs = j.vector.kerbs.map((k: Partial<Kerb> | null, i) => readKerb(k, `Kerb ${i + 1}`));
+        const kerbIds = new Set<string>();
+        for (const k of kerbs) {
+            if (k.id === undefined) continue;
+            if (kerbIds.has(k.id)) throw new Error(`Kerb id "${k.id}" is used twice.`);
+            kerbIds.add(k.id);
+        }
     }
 
     let areas: TrackArea[] | undefined;
@@ -276,7 +282,13 @@ const KERB_NUMBERS = ['heightM', 'firstAngleDeg', 'firstWidthM', 'secondAngleDeg
 
 // Kerb → JSON (nodes as the outline's, the profile only where set).
 function writeKerb(k: Kerb): Kerb {
-    const out: Kerb = { nodes: k.nodes.map(writeNode) };
+    const out = {} as Kerb;
+    if (k.id !== undefined) out.id = k.id;
+    out.nodes = k.nodes.map(n => {
+        const node = writeNode(n);
+        if (n.on) node.on = { kerb: n.on.kerb, side: n.on.side, t: Math.round(n.on.t * 1e6) / 1e6 };
+        return node;
+    });
     if (k.flat) out.flat = true;
     if (k.band) out.band = { start: vec(k.band.start), end: vec(k.band.end), widthM: Math.round(k.band.widthM * 1000) / 1000, taperM: Math.round(k.band.taperM * 1000) / 1000, side: k.band.side };
     if (k.stripes === 'along') out.stripes = 'along';
@@ -287,7 +299,20 @@ function writeKerb(k: Kerb): Kerb {
 // JSON → kerb: ≥ 3 nodes (a closed area), the profile's numbers checked.
 function readKerb(k: Partial<Kerb> | null, label: string): Kerb {
     if (!k || !Array.isArray(k.nodes) || k.nodes.length < 3) throw new Error(`${label} needs at least 3 nodes.`);
-    const kerb: Kerb = { nodes: k.nodes.map((n, m) => readNode(n, `${label}, node ${m + 1}`)) };
+    const kerb: Kerb = { nodes: k.nodes.map((n, m) => {
+        const node = readNode(n, `${label}, node ${m + 1}`);
+        const on = (n as Partial<OutlineNode> | null)?.on as Partial<KerbLink> | null | undefined;
+        if (on !== undefined) {
+            if (!on || typeof on.kerb !== 'string' || !on.kerb || !Number.isInteger(on.side) || on.side! < 0
+                || typeof on.t !== 'number' || !(on.t >= 0 && on.t <= 1)) throw new Error(`${label}, node ${m + 1}: "on" is malformed.`);
+            node.on = { kerb: on.kerb, side: on.side!, t: on.t };
+        }
+        return node;
+    }) };
+    if (k.id !== undefined) {
+        if (typeof k.id !== 'string' || !k.id) throw new Error(`${label}: "id" must be a non-empty string.`);
+        kerb.id = k.id;
+    }
     if (k.flat !== undefined) {
         if (typeof k.flat !== 'boolean') throw new Error(`${label}: "flat" must be true or false.`);
         if (k.flat) kerb.flat = true;

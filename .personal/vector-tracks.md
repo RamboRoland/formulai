@@ -271,6 +271,20 @@ draws the real ones in the live editor first, the physics comes later).
   follows the edge (`vector/edgeFollow.ts`, both copies: the server sends
   that shape as `RenderTrack.kerbs[].ring`), so a connected kerb reaches
   the asphalt exactly; every other side keeps its drawn curve.
+- **Attached to another kerb** (2026-12-16, plan
+  `.claude/tasks/kerb-attach.md`; a grass seam between two kerbs at Genk —
+  each kerb's own curve, a few cm apart): a kerb point can be ATTACHED to
+  another kerb's side — stored as `node.on = { kerb: <id>, side, t }` (the
+  other kerb's `id`, its side node `side` → `side + 1`, share `t` of that
+  side's length as built); kerbs get a stable `id` (unique per track) when
+  something attaches to them. `vector/kerbRings.ts` (both copies) builds
+  every kerb: a kerb after the kerbs it is attached to, attached points ON
+  their kerb (they follow it when it changes), a side whose two points are
+  attached to the same kerb = that kerb's polygon between them (the same
+  points → no gap). Links that would loop, to a missing kerb or to itself
+  are ignored. Kerbs without links: bit-identical to before. Overlapping
+  kerbs are drivable kerb (2026-12-16: the kerb surface is "inside ANY
+  kerb", `TrackGeometry` fill 'anyRing'; it was one even-odd = a hole).
 - **Kerb along edge** (Robin: "the outer side isn't parallel"; settings
   per kerb): two clicks ON the edge (start, end); the track side follows
   the edge, the outer side runs parallel at `widthM` (default 1 m) on
@@ -337,8 +351,10 @@ draws the real ones in the live editor first, the physics comes later).
 - **Editor** (Outline tab, `editorTabs/KerbEditor.ts`, over the trace
   background): "Add kerb" — click the area's points (grid snap, Shift =
   free; near another kerb's point or an outline node = exactly on it; hold
-  Alt = onto the nearest point of the track edge, unless a point is that
-  close); Enter / double-click / Finish closes it (< 3 points = cancelled).
+  Alt = onto the nearest point of the track edge or another kerb's side —
+  the nearer one; on a kerb = ATTACHED, drawn green; dragged without Alt =
+  free again; inserting / deleting a kerb's points or rebuilding a band
+  kerb re-places the points attached to it, deleting a kerb frees them); Enter / double-click / Finish closes it (< 3 points = cancelled).
   Click a kerb's edge or inside it (or its row in the "Kerbs" list) to
   select; drag points / handles (mirrored, Alt = independent); click the
   selected kerb's edge to insert a point; Delete = the point (≥ 3 kept)

@@ -691,7 +691,7 @@ export class OutlineTab implements EditorTab {
                 ? 'Kerb along edge: now click where it ENDS on the edge (Esc cancels).'
                 : 'Kerb along edge: click where it STARTS on the track edge. Its outer side runs parallel to the edge (width, taper, side in the inspector).');
         } else if (this.kerbs.placing) {
-            this.hintEl.textContent = 'Kerb: click its points around the area (near another kerb\'s point or an outline node = joined to it; hold Alt = onto the track edge). Enter / double-click closes it, Esc cancels under 3 points.';
+            this.hintEl.textContent = 'Kerb: click its points around the area (near another kerb\'s point or an outline node = joined to it; hold Alt = onto the track edge or another kerb\'s side: attached there, green). Enter / double-click closes it, Esc cancels under 3 points.';
         } else if (!canGenerate) {
             this.hintEl.textContent = 'Draw the track on the Track tab first.';
         } else if (!outline) {

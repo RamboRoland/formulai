@@ -657,8 +657,10 @@ the last one out pauses it.
   (2026-12-13, plan `.claude/tasks/kerbs-drivable.md`): the outline +
   every kerb's shape, raised and flat (`vector/drivable.ts`
   DrivableSurface: a second TrackGeometry of `Track.kerbRings()` sharing
-  the tyre walls; a track without kerbs uses the outline geometry
-  itself). Grass beyond a kerb = crash. The rays and sector lines use it
+  the tyre walls, 'anyRing' = inside ANY kerb, so overlapping kerbs stay
+  kerb (2026-12-16); a track without kerbs uses the outline geometry
+  itself; kerbs may be ATTACHED to another kerb's side, `vector/kerbRings.ts`,
+  `.personal/vector-tracks.md` "Kerbs"). Grass beyond a kerb = crash. The rays and sector lines use it
   too; `Track.castRay` (random spawn, bot scripts) and drawing keep the
   outline. Kerbs still drive like flat asphalt until the kerb physics
   (not deployed until then, Robin's D2)

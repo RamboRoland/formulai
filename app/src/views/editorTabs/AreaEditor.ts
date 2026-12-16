@@ -1,5 +1,5 @@
 import { Vector } from '~/components/Vector';
-import type { OutlineNode } from '~/tracks/types';
+import type { KerbLink, OutlineNode } from '~/tracks/types';
 import { flattenOutline, ringToCubics } from '~/tracks/vector/outlineShape';
 import { followEdge } from '~/tracks/vector/edgeFollow';
 import { fromPixelsToMeters } from '~/helper';
@@ -62,6 +62,15 @@ export type AreaKind<T extends Item> = {
     // outline (kerbs). Set = only this edge: the stored outline and its
     // nodes are left out (Track tab areas snap to the road edge shown there).
     edge?(state: VectorTrackState): Xy[][];
+    // Kerbs: points attached to another item's side (Alt), kept on it
+    // (.claude/tasks/kerb-attach.md). Not set = no attaching (track areas).
+    attach?: {
+        refresh(state: VectorTrackState): void;                     // once per frame: attached points onto their items
+        shape(state: VectorTrackState, item: T): Xy[];              // the shape as built
+        nearest(state: VectorTrackState, self: T | null, p: Xy, reach: number): { pos: Vector; link: KerbLink; distance: number } | null;
+        structureChanged(state: VectorTrackState, item: T): void;   // points added / removed
+        removed(state: VectorTrackState, item: T): void;            // deleted
+    };
 };
 
 export type Button = (label: string, disabled: boolean, onClick: () => void) => HTMLButtonElement;
@@ -72,7 +81,10 @@ export type Button = (label: string, disabled: boolean, onClick: () => void) => 
 // - "Add …": click the area's points (grid snap like anchors, Shift = free;
 //   near another area's point or an outline node = exactly on it, so areas
 //   meet / sit on the edge; Alt held = onto the nearest point of the track
-//   edge itself, unless such a point is that close — Robin 2026-12-11).
+//   edge itself, unless such a point is that close — Robin 2026-12-11;
+//   kinds with `attach` (kerbs): Alt = the nearer of the track edge and
+//   another kerb's side, ATTACHED there — it stays on that side when the
+//   other kerb changes; dragging it without Alt lets it go).
 //   Enter, double-click or the button closes the area; Esc too (≥ 3
 //   points, fewer = cancelled).
 // - Select one by clicking its edge or inside it (or its row in the list);
@@ -95,6 +107,7 @@ export class AreaEditor<T extends Item> {
     private hasDragged = false;
     private listScrollTop = 0;            // the list's scroll, kept across rebuilds
     private altDuringDrag = false;
+    private placedLink: KerbLink | null = null;   // set by place(): attached there (null = free)
 
     public constructor(private readonly host: AreaHost, private readonly kind: AreaKind<T>) {}
 
@@ -132,6 +145,7 @@ export class AreaEditor<T extends Item> {
 
     public render(ctx: CanvasRenderingContext2D, zoom: number): void {
         if (!this.host.ctx()) return;
+        this.kind.attach?.refresh(this.host.ctx()!.trackState);
         for (const item of this.items()) {
             if (item === this.drawing || item.nodes.length < MIN_NODES) continue;
             this.kind.draw(ctx, item, zoom, this.host.ctx()!.trackState);
@@ -159,7 +173,8 @@ export class AreaEditor<T extends Item> {
         ctx.save();
         ctx.strokeStyle = '#ff8a1f';
         ctx.lineWidth = 2 / zoom;
-        shapePath(ctx, sel.nodes, this.host.ctx()!.trackState);   // the shape it gets (connected sides follow the edge)
+        if (this.kind.attach) ringPath(ctx, this.kind.attach.shape(this.host.ctx()!.trackState, sel));   // as built (attached sides follow their kerb)
+        else shapePath(ctx, sel.nodes, this.host.ctx()!.trackState);   // the shape it gets (connected sides follow the edge)
         ctx.stroke();
         const fixed = this.kind.handles?.(sel, this.host.ctx()!.trackState);
         if (fixed) {
@@ -169,7 +184,8 @@ export class AreaEditor<T extends Item> {
         }
         const selNode = this.node !== null ? sel.nodes[this.node] : null;
         if (selNode) this.drawHandles(ctx, selNode, zoom);
-        for (const n of sel.nodes) this.dot(ctx, n.pos, zoom, n === selNode ? '#ffcf33' : '#ff8a1f', n === selNode, !!n.asymmetric);
+        // Attached points green (they sit on another kerb's side).
+        for (const n of sel.nodes) this.dot(ctx, n.pos, zoom, n === selNode ? '#ffcf33' : n.on ? '#4ade80' : '#ff8a1f', n === selNode, !!n.asymmetric);
         ctx.restore();
     }
 
@@ -298,6 +314,9 @@ export class AreaEditor<T extends Item> {
             const s = this.place(world, sel, e.altKey);
             const dx = s.x - node.pos.x, dy = s.y - node.pos.y;
             node.pos = new Vector(s.x, s.y);
+            // Alt onto another kerb's side = attached there; else free.
+            if (this.placedLink) node.on = this.placedLink;
+            else delete node.on;
             if (node.in) node.in = new Vector(node.in.x + dx, node.in.y + dy);
             if (node.out) node.out = new Vector(node.out.x + dx, node.out.y + dy);
             return true;
@@ -381,6 +400,21 @@ export class AreaEditor<T extends Item> {
 
     private place(world: Xy, except: T | null, onEdge = false): Vector {
         const zoom = this.host.zoom();
+        this.placedLink = null;
+        // Alt with attaching kinds: the nearer of the track edge and another
+        // item's side (attached there).
+        const attach = this.kind.attach;
+        if (onEdge && attach) {
+            const state = this.host.ctx()!.trackState, reach = EDGE_SNAP_RADIUS_CSS / zoom;
+            const rings = this.edgeRings();
+            const edge = rings ? nearestOnRings(rings, world, reach) : null;
+            const side = attach.nearest(state, except ?? this.drawing, world, reach);
+            if (side && (!edge || side.distance < dist(edge, world))) {
+                this.placedLink = side.link;
+                return side.pos;
+            }
+            if (edge) return new Vector(edge.x, edge.y);
+        }
         // The stored outline's nodes only when the kind snaps to that outline.
         const outline = this.kind.edge ? null : this.host.ctx()?.trackState.outline;
         // A nearby point first (another area's point, an outline node) —
@@ -415,11 +449,12 @@ export class AreaEditor<T extends Item> {
             return;
         }
         const p = this.place(ctx.worldFromClient(e.clientX, e.clientY), null, e.altKey);
+        const link = this.placedLink;
         if (!this.drawing) {
             this.drawing = this.kind.create();
             this.items().push(this.drawing);
         }
-        this.drawing.nodes.push({ pos: p });
+        this.drawing.nodes.push(link ? { pos: p, on: link } : { pos: p });
         this.host.changed();
     }
 
@@ -444,6 +479,8 @@ export class AreaEditor<T extends Item> {
         const list = this.items();
         const i = list.indexOf(item);
         if (i >= 0) list.splice(i, 1);
+        const ctx = this.host.ctx();
+        if (ctx) this.kind.attach?.removed(ctx.trackState, item);
         if (item === this.area) this.select(null);
         else this.host.changed();
     }
@@ -451,6 +488,8 @@ export class AreaEditor<T extends Item> {
     private deleteNode(): void {
         if (!this.area || this.node === null || this.area.nodes.length <= MIN_NODES) return;
         this.area.nodes.splice(this.node, 1);
+        const ctx = this.host.ctx();
+        if (ctx) this.kind.attach?.structureChanged(ctx.trackState, this.area);
         this.select(this.area);
     }
 
@@ -497,6 +536,8 @@ export class AreaEditor<T extends Item> {
             node = { pos: lerp(r0, r1, t), in: r0, out: r1 };
         }
         item.nodes.splice(side + 1, 0, node);
+        const ctx = this.host.ctx();
+        if (ctx) this.kind.attach?.structureChanged(ctx.trackState, item);
         return side + 1;
     }
 
@@ -658,6 +699,13 @@ function areaM2(k: Item): number {
 // edge (edgeFollow), the rest is its own curve. Caller strokes / fills.
 export function shapePath(ctx: CanvasRenderingContext2D, nodes: OutlineNode[], state: VectorTrackState, insetPx = 0): void {
     const ring = followEdge(nodes, state.outline ? flattenOutline(state.outline) : [], insetPx);
+    ctx.beginPath();
+    ring.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+    ctx.closePath();
+}
+
+// A built polygon's path (closed). Caller strokes / fills.
+export function ringPath(ctx: CanvasRenderingContext2D, ring: Xy[]): void {
     ctx.beginPath();
     ring.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
     ctx.closePath();
