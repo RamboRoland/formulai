@@ -70,7 +70,17 @@ export type SessionEntry = SessionDefinition;
 export type SessionList = { sessions: SessionEntry[] };
 export type SessionSaved = { ok: true };
 export type SessionDeleted = { ok: true };
-export type KartList = { karts: string[] };
+// GET /api/karts: `karts` = the class names (as before); `kartSpecs` = per
+// class, from the server's kart physics (6 decimals, rounded down):
+//   brakeLock          0..1 pedal: the lowest brake at which the rear locks
+//                      in a straight line on asphalt, gas up, over the speeds
+//   steeringLockDeg    ° the steering wheel turns at steering ±1
+//   wheelLockDeg       ° the front wheels turn at steering ±1
+//   maxBrakeDecelMps2  m/s²: the hardest straight-line braking with the rear
+//                      at its tyres' peak (not locked), the lowest over the
+//                      speeds — an outcome of the physics (quasi-static)
+export type KartSpec = { name: string; brakeLock: number; steeringLockDeg: number; wheelLockDeg: number; maxBrakeDecelMps2: number };
+export type KartList = { karts: string[]; kartSpecs: KartSpec[] };
 
 // ---- Ping (open) -----------------------------------------------------------
 //   GET    /api/ping                           → Pong (answers at once; for

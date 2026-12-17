@@ -225,7 +225,7 @@ sequenceDiagram
 |---|---|---|
 | `GET /api/sessions`, `GET /api/sessions/:name` | open | every session (in the server's S3 bucket) |
 | `PUT` / `DELETE /api/sessions/:name` | open | save / delete any session |
-| `GET /api/karts` | open | kart classes |
+| `GET /api/karts` | open | kart classes + `kartSpecs` (brakeLock, steeringLockDeg, wheelLockDeg, maxBrakeDecelMps2) |
 | `GET /api/ping` | open | `{ ok: true }` at once — latency check |
 | `GET /api/tracks/layouts` | open | track + layout names, loop, expected lap times |
 | `GET /api/tracks` | `X-Editor-Password` | drafts + published files |

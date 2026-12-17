@@ -431,10 +431,13 @@ the last one out pauses it.
   r), − lift-off, ÷ the full pedal's torque at that speed (brakes); the
   LOWEST over 5 km/h → top (kartConstants: drag moves load forward at the
   top, the pads bite more as the disc slows; the engine's inertia
-  through the gearing, `rearAxle.axleInertia`) → Centralen 0.338, 270cc
-  0.481, 390cc 0.519, Racingkart 0.234 (2026-12-11). The lock pedal
-  falls a little as the kart slows (270cc 0.50 at 80 km/h → 0.49 at 20):
-  brake hard at speed, ease off as it slows. Spool moment
+  through the gearing, `rearAxle.axleInertia`) → e.g. 270cc ≈ 0.49
+  (exact values: `GET /api/karts` kartSpecs, below; they move with every
+  grip / brake change). The lock pedal falls a little as the kart slows
+  (e.g. 270cc ≈ 0.52 at 60–80 km/h → ≈ 0.49 near standstill): brake hard
+  at speed, ease off as it slows. `rearAxle.straightBrakingLimit` = the
+  same peak-grip loop alone → its deceleration, the lowest over the same
+  speeds = `kartConstants.maxStraightBraking` (an outcome, quasi-static). Spool moment
   (`spoolForce`): both wheels at one speed, the ground under them differs
   by r × track → a moment against the turn ∝ 1 − u² (u = share of the
   inner load moved across = 1 − rearLift; Milliken, Race Car Vehicle
@@ -1166,7 +1169,11 @@ agents send `Authorization: Basic …`. ONE subprotocol:
 
 **HTTP API** (`server/src/httpApi.ts`, types in `protocol/http.ts`):
 - Session API (open): `GET /api/sessions`, `GET/PUT/DELETE
-  /api/sessions/:name` (any session), `GET /api/karts`
+  /api/sessions/:name` (any session), `GET /api/karts` (`karts` names +
+  `kartSpecs` per class: brakeLock, steeringLockDeg, wheelLockDeg,
+  maxBrakeDecelMps2 — `game/cars/kartSpecs.ts`, from the kart files +
+  kartConstants, 6 decimals rounded down, built once on a stub track;
+  the agents' source of truth, 2026-12-17)
 - Ping (open): `GET /api/ping` → `{ ok: true }` at once (latency check;
   reuse the connection, a new one mostly measures the TLS handshake)
 - Track API (`X-Editor-Password` = `EDITOR_PASSWORD`; wrong → 401, unset

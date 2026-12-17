@@ -1,7 +1,7 @@
 import type { Car } from "../Car";
 import { staticLoads } from "./loads";
 import { brakeTorque, fullClampForce } from "./brakes";
-import { axleInertia, lockingBrake, rearBrakeLimit } from "./rearAxle";
+import { axleInertia, lockingBrake, rearBrakeLimit, straightBrakingLimit } from "./rearAxle";
 import { clutchConstants, type ClutchConstants } from "./clutch";
 import { rollingForce } from "./resistance";
 import { frontKartTyre, magicFormula } from "./tyre";
@@ -28,6 +28,7 @@ export type KartConstants = {
     sinWheelLock: number;        // sin of the full-lock wheel angle (loads.innerRearLift)
     meanTrackMeters: number;     // (rear + front track) / 2 (roll, loads.innerRearLift)
     brakeLock: number;           // rearAxle.lockingBrake, the lowest over the speeds (Car.brakeLock)
+    maxStraightBraking: number;  // rearAxle.straightBrakingLimit, the lowest over the same speeds (m/s²; GET /api/karts)
     brakeClampForce: number;     // brakes.fullClampForce: each side of the disc at the full pedal (N)
     fullBrakeDeceleration: number; // the full pedal's brake force ÷ m (m/s²; at top speed — the scripts' braking plans)
     reverseBrakeMax: number;     // rearAxle.rearBrakeLimit × m (N, Car.longitudinal)
@@ -62,6 +63,8 @@ const compute = (car: Car): KartConstants => {
         sinWheelLock: Math.sin(car.wheelLock * Math.PI / 180),
         meanTrackMeters: (slip.rearTrackMeters + slip.frontTrackMeters) / 2,
         brakeLock: lockLowest(car, clampForce),
+        maxStraightBraking: Math.min(...lockSpeeds(car).map(kmh =>
+            straightBrakingLimit(slip, drive, car.gripG, L, kmh / 3.6).deceleration)),
         brakeClampForce: clampForce,
         fullBrakeDeceleration: brakeTorque(1, clampForce, car.brakes, car.maxSpeed / 3.6 / drive.wheelRadiusMeters) / drive.wheelRadiusMeters / m,
         reverseBrakeMax: rearBrakeLimit(car.gripG, 1 - slip.rearShare, slip.cgHeightMeters / L) * m,
@@ -75,12 +78,15 @@ const compute = (car: Car): KartConstants => {
 // top speed's drag moves load forward, the slower disc's pads grip more
 // (Stribeck): the worst case can sit at either end.
 const LOCK_SPEED_STEP_KMH = 5;
-const lockLowest = (car: Car, clampForce: number): number => {
-    const slip = car.slip!, drive = car.drive, wheelRadius = drive.wheelRadiusMeters;
+const lockSpeeds = (car: Car): number[] => {
     const speeds: number[] = [];
     for (let kmh = LOCK_SPEED_STEP_KMH; kmh < car.maxSpeed; kmh += LOCK_SPEED_STEP_KMH) speeds.push(kmh);
     speeds.push(car.maxSpeed);
-    return Math.min(...speeds.map(kmh => {
+    return speeds;
+};
+const lockLowest = (car: Car, clampForce: number): number => {
+    const slip = car.slip!, drive = car.drive, wheelRadius = drive.wheelRadiusMeters;
+    return Math.min(...lockSpeeds(car).map(kmh => {
         const v = kmh / 3.6;
         const fullTorque = brakeTorque(1, clampForce, car.brakes, v / wheelRadius);
         return lockingBrake(slip, drive, car.gripG, car.wheelbaseMeters, v, fullTorque);

@@ -112,6 +112,25 @@ curl -s -u <user>:<password> -o /dev/null -w "%{time_total}\n" \
   Hyrkart270cc, Hyrkart390cc, Racingkart125cc — `Hyrkart240cc` was renamed `Hyrkart270cc`,
   its engine is a 270 cc Honda GX270; the old name is refused); tracks +
   layouts (names, loop / one-way, expected lap times): `GET /api/tracks/layouts`.
+- Kart values: `GET /api/karts` → `{ karts: string[], kartSpecs: [{ name,
+  brakeLock, steeringLockDeg, wheelLockDeg, maxBrakeDecelMps2 }] }` —
+  worked out by the server from its own kart physics, so they always match
+  the karts you drive (read them at start; don't copy them into your
+  code). Numbers have 6 decimals, rounded DOWN (a limit is never
+  overstated):
+
+  | Field | Unit | Meaning |
+  |---|---|---|
+  | `name` | string | kart class (as in `karts`) |
+  | `brakeLock` | 0..1 pedal | the lowest `brake` at which the rear locks in a straight line on asphalt, gas up, over the kart's speeds (5 km/h steps to top speed). Stay below it to brake without locking |
+  | `steeringLockDeg` | ° | how far the steering wheel turns at `steering` ±1 (per side) |
+  | `wheelLockDeg` | ° | how far the front wheels turn at `steering` ±1 (per side; the angle for turn-radius maths) |
+  | `maxBrakeDecelMps2` | m/s² | the hardest straight-line braking on asphalt with the rear tyres at their peak (not locked), the lowest over the speeds (at low speed; air drag adds 5–18 % at top speed). An outcome of the physics, quasi-static: the real stop also needs time for the load to shift and the axle to respond |
+
+  An entry looks like (example — the numbers change when the physics
+  does; always read them from the server):
+  `{ "name": "Hyrkart270cc", "brakeLock": 0.491991, "steeringLockDeg": 90,
+  "wheelLockDeg": 32, "maxBrakeDecelMps2": 6.964232 }`
 - A whole session in `req:lobby/create` doesn't have to be saved; it's
   checked like a saved one (known karts, at least one stage, laps ≥ 1, every
   track and layout exists).
@@ -206,12 +225,12 @@ req:agent/controls  { tick, cars: [ { carId, forward, backward, steering, brake 
   `brake` is the driver's foot: 1 = a full-strength push, the same foot
   in every kart, through each kart's own brake (pedal lever, hydraulics,
   pads) — so the pedal where the rear locks differs per kart. In a
-  straight line the rear locks from `brake` ≈ 0.34 on HyrkartCentralen
-  (its regen uses rear grip too), 0.48 on Hyrkart270cc, 0.52 on
-  Hyrkart390cc, 0.23 on Racingkart125cc (the lowest over its speeds).
+  straight line the rear locks from `kartSpecs[].brakeLock` (`GET
+  /api/karts`; the lowest over the kart's speeds — e.g. ≈ 0.49 on
+  Hyrkart270cc; HyrkartCentralen's regen uses rear grip too).
   The pads bite a little harder as the kart slows: brake hard at speed
-  and ease off as it slows down (270cc: ≈ 0.50 locks at 80 km/h, ≈ 0.49
-  at 20). The petrol rental karts (Hyrkart270cc, Hyrkart390cc) have a
+  and ease off as it slows down (e.g. 270cc: ≈ 0.52 locks at 60–80 km/h,
+  ≈ 0.49 near standstill). The petrol rental karts (Hyrkart270cc, Hyrkart390cc) have a
   centrifugal clutch: brake below ~26 km/h (270cc) and the engine drops
   to idle; back on the gas it bogs for a moment while it revs up and the
   clutch grabs — keep the speed (and revs) up. Full brake (`1` / `true`) locks every kart. A locked kart

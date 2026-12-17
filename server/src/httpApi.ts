@@ -6,6 +6,7 @@ import { deleteTrack, listTracks, readTrack, saveTrack } from './trackStore';
 import { SESSION_REGISTRY } from './game/sessions/registry';
 import { TRACK_REGISTRY, createTrack, trackRef } from './game/tracks/registry';
 import { CAR_CLASSES } from './game/tracks/serialize';
+import { kartSpecs } from './game/cars/kartSpecs';
 import { deleteSession, saveSession } from './sessionStore';
 import { deleteBackground, listBackgrounds, MAX_BACKGROUND_BYTES, readBackground, saveBackground } from './backgroundStore';
 
@@ -130,7 +131,7 @@ async function route(req: IncomingMessage, res: ServerResponse): Promise<void> {
         }
     }
     if (req.method === 'GET' && path === '/api/karts') {
-        return send<KartList>(res, 200, { karts: [...CAR_CLASSES] });
+        return send<KartList>(res, 200, { karts: [...CAR_CLASSES], kartSpecs: kartSpecs() });
     }
     send<ApiError>(res, 404, { error: `No route ${req.method} ${path}.` });
 }

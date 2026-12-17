@@ -67,17 +67,15 @@ export const spinStep = (omega: number, dt: number, drive: number, brake: number
         : omegaUnbraked < -brakeOmegaStep ? omegaUnbraked + brakeOmegaStep : 0);
 };
 
-// The brake (0..1) at which the rear wheels lock with the gas up (1 =
-// never), straight at speed v (m/s): the axle's peak Fx (two wheels at half
-// the axle load, tyre.peakGrip) under the transfer its own braking makes
-// (drag + rolling move load forward too). The brake torque at the lock =
-// the tyres' peak × wheelRadius + slowing the axle with the kart (I·a / r);
-// engine braking / regen (drivetrain.liftOffForce, gas up) adds its own. fullBrakeTorque: the brake's torque
-// at the full pedal at this speed (N·m; brakes.brakeTorque, ω = v / r) — kartConstants takes the worst case
-// over the speeds (the pads grip more as the disc slows: Stribeck).
-export const lockingBrake = (slip: SlipValues, drive: DriveValues, gripG: number, wheelbaseMeters: number,
-    v: number, fullBrakeTorque: number): number => {
-    const m = slip.massKg, wheelRadius = drive.wheelRadiusMeters;
+// The hardest straight-line braking at speed v (m/s) with the rear tyres
+// at their peak, not locked: the axle's peak Fx (two wheels at half the
+// axle load, tyre.peakGrip) under the transfer its own braking makes (drag
+// + rolling move load forward too). rearPeak = that Fx (N); deceleration =
+// (rearPeak + rolling + drag) ÷ m (m/s²). Quasi-static (no lag, no
+// steering): an outcome of the physics, not a kart value.
+export const straightBrakingLimit = (slip: SlipValues, drive: DriveValues, gripG: number, wheelbaseMeters: number,
+    v: number): { rearPeak: number; deceleration: number } => {
+    const m = slip.massKg;
     const staticRear = m * G * (1 - slip.rearShare);
     const resistance = rollingForce(drive.rollingResistance, m) + airDrag(drive.dragArea, v);
     let deceleration = 0, rearPeak = 0;
@@ -86,7 +84,22 @@ export const lockingBrake = (slip: SlipValues, drive: DriveValues, gripG: number
         rearPeak = 2 * peakGrip(gripG, Fz, staticRear / 2, slip.loadSensitivity ?? 0);
         deceleration = (rearPeak + resistance) / m;
     }
-    deceleration = rearPeak / m; // the axle's own slowing (I·ω̇)
+    return { rearPeak, deceleration };
+};
+
+// The brake (0..1) at which the rear wheels lock with the gas up (1 =
+// never), straight at speed v (m/s): the brake torque at the lock = the
+// tyres' peak (straightBrakingLimit) × wheelRadius + slowing the axle with
+// the kart (I·a / r); engine braking / regen (drivetrain.liftOffForce, gas
+// up) adds its own. fullBrakeTorque: the brake's torque at the full pedal
+// at this speed (N·m; brakes.brakeTorque, ω = v / r) — kartConstants takes
+// the worst case over the speeds (the pads grip more as the disc slows:
+// Stribeck).
+export const lockingBrake = (slip: SlipValues, drive: DriveValues, gripG: number, wheelbaseMeters: number,
+    v: number, fullBrakeTorque: number): number => {
+    const m = slip.massKg, wheelRadius = drive.wheelRadiusMeters;
+    const { rearPeak } = straightBrakingLimit(slip, drive, gripG, wheelbaseMeters, v);
+    const deceleration = rearPeak / m; // the axle's own slowing (I·ω̇)
     const lockTorque = rearPeak * wheelRadius + axleInertia(drive) * deceleration / wheelRadius;
     return Math.max(0, Math.min(1, (lockTorque - liftOffForce(drive, v, 0, m) * wheelRadius) / fullBrakeTorque));
 };
